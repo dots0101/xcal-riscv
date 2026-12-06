@@ -1,0 +1,244 @@
+{
+  "timestamp": "2026-12-06T21:17:11.202317+08:00",
+  "scope": "Live host computation and supplied ELF interpretation. Stored certificates are checked arithmetically, not regenerated.",
+  "passed": true,
+  "archive_manifest_checks": 339,
+  "live_elf_pairs": [
+    {
+      "baseline": {
+        "retired": 6523,
+        "custom_count": 0,
+        "stdout_hex": "4c4143580000000000000000ffffff7f000000000000000080000000c9e63c1b"
+      },
+      "custom": {
+        "retired": 3230,
+        "custom_count": 128,
+        "stdout_hex": "4c4143580000000000000000ffffff7f000000000000000080000000c9e63c1b"
+      },
+      "kind": 0
+    },
+    {
+      "baseline": {
+        "retired": 6753,
+        "custom_count": 0,
+        "stdout_hex": "4c41435801000000ffffffffffffff7f000000000000000080000000c9e63c1b"
+      },
+      "custom": {
+        "retired": 3230,
+        "custom_count": 128,
+        "stdout_hex": "4c41435801000000ffffffffffffff7f000000000000000080000000c9e63c1b"
+      },
+      "kind": 1
+    },
+    {
+      "baseline": {
+        "retired": 8052,
+        "custom_count": 0,
+        "stdout_hex": "4c414358020000000000000000000080000000000000000080000000c9e63c1b"
+      },
+      "custom": {
+        "retired": 3231,
+        "custom_count": 128,
+        "stdout_hex": "4c414358020000000000000000000080000000000000000080000000c9e63c1b"
+      },
+      "kind": 2
+    },
+    {
+      "baseline": {
+        "retired": 78641,
+        "custom_count": 0,
+        "stdout_hex": "4c41435803000000e233198df699e200000000000000000080000000c9e63c1b"
+      },
+      "custom": {
+        "retired": 3231,
+        "custom_count": 128,
+        "stdout_hex": "4c41435803000000e233198df699e200000000000000000080000000c9e63c1b"
+      },
+      "kind": 3
+    },
+    {
+      "baseline": {
+        "retired": 93474,
+        "custom_count": 0,
+        "stdout_hex": "4c41435804000000e233198df699e200000000000000000080000000c9e63c1b"
+      },
+      "custom": {
+        "retired": 3231,
+        "custom_count": 128,
+        "stdout_hex": "4c41435804000000e233198df699e200000000000000000080000000c9e63c1b"
+      },
+      "kind": 4
+    },
+    {
+      "baseline": {
+        "retired": 67564,
+        "custom_count": 0,
+        "stdout_hex": "4c414358050000005d6bd82957440000000000000000000080000000c9e63c1b"
+      },
+      "custom": {
+        "retired": 5686,
+        "custom_count": 2048,
+        "stdout_hex": "4c414358050000005d6bd82957440000000000000000000080000000c9e63c1b"
+      },
+      "kind": 5
+    },
+    {
+      "baseline": {
+        "retired": 9244,
+        "custom_count": 0,
+        "stdout_hex": "4c414358060000009a11b7f517410000174100000000000080000000d8e8282a"
+      },
+      "custom": {
+        "retired": 5411,
+        "custom_count": 384,
+        "stdout_hex": "4c414358060000009a11b7f517410000174100000000000080000000d8e8282a"
+      },
+      "kind": 6
+    },
+    {
+      "baseline": {
+        "retired": 143420,
+        "custom_count": 0,
+        "stdout_hex": "4c414358070000000000000000000500000000000000000080000000c9e63c1b"
+      },
+      "custom": {
+        "retired": 4643,
+        "custom_count": 384,
+        "stdout_hex": "4c414358070000000000000000000500000000000000000080000000c9e63c1b"
+      },
+      "kind": 7
+    },
+    {
+      "baseline": {
+        "retired": 3871,
+        "custom_count": 0,
+        "stdout_hex": "4c41435808000000253ebabc0cae2d13000000000000000080000000c9e63c1b"
+      },
+      "custom": {
+        "retired": 3487,
+        "custom_count": 256,
+        "stdout_hex": "4c41435808000000253ebabc0cae2d13000000000000000080000000c9e63c1b"
+      },
+      "kind": 8
+    }
+  ],
+  "live_host_mp": [
+    {
+      "precision_bits": 128,
+      "li_root": "1.4513692348833810502839684858920",
+      "li_residual": "-5.65808337044e-39",
+      "gaussian_integral": "0.74682413281242702539946743613185",
+      "euler_gamma": "0.57721566490153286060651209008240",
+      "root_iterations": 8,
+      "li_quadrature_calls": 11,
+      "li_integrand_evaluations": 4155,
+      "total_quadrature_calls": 12,
+      "total_integrand_evaluations": 4438,
+      "generated_nodes": 950,
+      "reused_nodes": 1275,
+      "cache_evictions": 0,
+      "status": 16
+    },
+    {
+      "precision_bits": 256,
+      "li_root": "1.4513692348833810502839684858920274494930322836480158630930045576624256",
+      "li_residual": "1.75145860179e-77",
+      "gaussian_integral": "0.74682413281242702539946743613185300535449968681260632902765449895860533",
+      "euler_gamma": "0.57721566490153286060651209008240243104215933593992359880576723488486773",
+      "root_iterations": 10,
+      "li_quadrature_calls": 13,
+      "li_integrand_evaluations": 6017,
+      "total_quadrature_calls": 14,
+      "total_integrand_evaluations": 6650,
+      "generated_nodes": 1652,
+      "reused_nodes": 1680,
+      "cache_evictions": 0,
+      "status": 16
+    },
+    {
+      "precision_bits": 512,
+      "li_root": "1.451369234883381050283968485892027449493032283648015863093004557662425595754517835659531357711086828847040751570970649203071433570204234784883190039",
+      "li_residual": "-1.20846731085e-154",
+      "gaussian_integral": "0.7468241328124270253994674361318530053544996868126063290276544989586053275617728314978484298229019197306189540170894713494980971314910486626273521470",
+      "euler_gamma": "0.5772156649015328606065120900824024310421593359399235988057672348848677267776646709369470632917467495146314472498070824809605040144865428362241739976",
+      "root_iterations": 12,
+      "li_quadrature_calls": 15,
+      "li_integrand_evaluations": 12823,
+      "total_quadrature_calls": 16,
+      "total_integrand_evaluations": 14240,
+      "generated_nodes": 3549,
+      "reused_nodes": 3579,
+      "cache_evictions": 1,
+      "status": 16
+    }
+  ],
+  "live_host_ablations": {
+    "old_newton": {
+      "precision_bits": 512,
+      "li_root": "1.451369234883381050283968485892027449493032283648015863093004557662425595754517835659531357711086828847040751570970649203071433570204234784883190039",
+      "li_residual": "-1.20846731085e-154",
+      "gaussian_integral": "0.7468241328124270253994674361318530053544996868126063290276544989586053275617728314978484298229019197306189540170894713494980971314910486626273521470",
+      "euler_gamma": "0.5772156649015328606065120900824024310421593359399235988057672348848677267776646709369470632917467495146314472498070824809605040144865428362241739976",
+      "root_iterations": 26,
+      "li_quadrature_calls": 29,
+      "li_integrand_evaluations": 33249,
+      "total_quadrature_calls": 30,
+      "total_integrand_evaluations": 34666,
+      "generated_nodes": 3549,
+      "reused_nodes": 13799,
+      "cache_evictions": 1,
+      "status": 16
+    },
+    "no_cache": {
+      "precision_bits": 512,
+      "li_root": "1.451369234883381050283968485892027449493032283648015863093004557662425595754517835659531357711086828847040751570970649203071433570204234784883190039",
+      "li_residual": "-1.20846731085e-154",
+      "gaussian_integral": "0.7468241328124270253994674361318530053544996868126063290276544989586053275617728314978484298229019197306189540170894713494980971314910486626273521470",
+      "euler_gamma": "0.5772156649015328606065120900824024310421593359399235988057672348848677267776646709369470632917467495146314472498070824809605040144865428362241739976",
+      "root_iterations": 12,
+      "li_quadrature_calls": 15,
+      "li_integrand_evaluations": 12823,
+      "total_quadrature_calls": 16,
+      "total_integrand_evaluations": 14240,
+      "generated_nodes": 7128,
+      "reused_nodes": 0,
+      "cache_evictions": 0,
+      "status": 16
+    },
+    "optimized": {
+      "precision_bits": 512,
+      "li_root": "1.451369234883381050283968485892027449493032283648015863093004557662425595754517835659531357711086828847040751570970649203071433570204234784883190039",
+      "li_residual": "-1.20846731085e-154",
+      "gaussian_integral": "0.7468241328124270253994674361318530053544996868126063290276544989586053275617728314978484298229019197306189540170894713494980971314910486626273521470",
+      "euler_gamma": "0.5772156649015328606065120900824024310421593359399235988057672348848677267776646709369470632917467495146314472498070824809605040144865428362241739976",
+      "root_iterations": 12,
+      "li_quadrature_calls": 15,
+      "li_integrand_evaluations": 12823,
+      "total_quadrature_calls": 16,
+      "total_integrand_evaluations": 14240,
+      "generated_nodes": 3549,
+      "reused_nodes": 3579,
+      "cache_evictions": 1,
+      "status": 16
+    },
+    "callback_reduction_percent": 61.43342656922013
+  },
+  "fresh_strings_vs_stored_intervals": 6,
+  "live_mp_suites": [
+    {
+      "bits": 128,
+      "cases": 60,
+      "matched": true
+    },
+    {
+      "bits": 256,
+      "cases": 60,
+      "matched": true
+    },
+    {
+      "bits": 512,
+      "cases": 60,
+      "matched": true
+    }
+  ]
+}

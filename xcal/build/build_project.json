@@ -1,0 +1,78 @@
+{
+  "compiler": "riscv64-unknown-elf-gcc (14.2.0+19) 14.2.0",
+  "bench_count": 128,
+  "targets": [
+    {
+      "file": "build/bench/0_baseline.elf",
+      "bytes": 5448
+    },
+    {
+      "file": "build/bench/0_custom.elf",
+      "bytes": 5192
+    },
+    {
+      "file": "build/bench/1_baseline.elf",
+      "bytes": 5448
+    },
+    {
+      "file": "build/bench/1_custom.elf",
+      "bytes": 5192
+    },
+    {
+      "file": "build/bench/2_baseline.elf",
+      "bytes": 5432
+    },
+    {
+      "file": "build/bench/2_custom.elf",
+      "bytes": 5192
+    },
+    {
+      "file": "build/bench/3_baseline.elf",
+      "bytes": 5368
+    },
+    {
+      "file": "build/bench/3_custom.elf",
+      "bytes": 5192
+    },
+    {
+      "file": "build/bench/4_baseline.elf",
+      "bytes": 15416
+    },
+    {
+      "file": "build/bench/4_custom.elf",
+      "bytes": 5192
+    },
+    {
+      "file": "build/bench/5_baseline.elf",
+      "bytes": 6216
+    },
+    {
+      "file": "build/bench/5_custom.elf",
+      "bytes": 5368
+    },
+    {
+      "file": "build/bench/6_baseline.elf",
+      "bytes": 5512
+    },
+    {
+      "file": "build/bench/6_custom.elf",
+      "bytes": 5272
+    },
+    {
+      "file": "build/bench/7_baseline.elf",
+      "bytes": 5820
+    },
+    {
+      "file": "build/bench/7_custom.elf",
+      "bytes": 5356
+    },
+    {
+      "file": "build/bench/8_baseline.elf",
+      "bytes": 5208
+    },
+    {
+      "file": "build/bench/8_custom.elf",
+      "bytes": 5208
+    }
+  ]
+}

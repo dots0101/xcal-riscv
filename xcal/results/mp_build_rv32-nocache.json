@@ -1,0 +1,15 @@
+{
+  "target": "rv32",
+  "compiler": "riscv64-unknown-elf-gcc (14.2.0+19) 14.2.0",
+  "precision_bits": [
+    512
+  ],
+  "outputs": [
+    "build/mp-rv32-nocache/mp_demo_512.elf"
+  ],
+  "source": "libbf 2025-06-03, archived upstream core + generated portability adapter + local calculus and target support",
+  "system_libm_linked": false,
+  "xcal_native": false,
+  "xumac_source_sites": 0,
+  "node_cache": false
+}

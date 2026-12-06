@@ -1,0 +1,347 @@
+{
+  "seed": 20261125,
+  "oracle": "mpmath 1.3.0 at 110 decimal digits + exact Fraction for remainder operations",
+  "total_cases": 15874,
+  "functions": {
+    "exp": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "exp2": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "expm1": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "log": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "log2": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "log10": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "log1p": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "sqrt": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "cbrt": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "sin": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "cos": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "tan": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "asin": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "acos": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "atan": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "sinh": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "cosh": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "tanh": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "asinh": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "acosh": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "atanh": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "floor": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "ceil": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "trunc": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "round": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "fabs": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "sec": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "csc": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "cot": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "asec": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "acsc": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "acot": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "sech": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "csch": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "coth": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "asech": {
+      "cases": 289,
+      "max_ulp": 2,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "acsch": {
+      "cases": 289,
+      "max_ulp": 2,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "acoth": {
+      "cases": 289,
+      "max_ulp": 1,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "pow": {
+      "cases": 275,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "atan2": {
+      "cases": 270,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "hypot": {
+      "cases": 270,
+      "max_ulp": 1,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "copysign": {
+      "cases": 270,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "fmod": {
+      "cases": 270,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "remainder": {
+      "cases": 270,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "nextafter": {
+      "cases": 270,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "fmax": {
+      "cases": 270,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "fmin": {
+      "cases": 270,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "fdim": {
+      "cases": 270,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "logbase": {
+      "cases": 274,
+      "max_ulp": 1,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "rootn": {
+      "cases": 271,
+      "max_ulp": 1,
+      "limit_ulp": 4,
+      "failures": 0
+    },
+    "powi": {
+      "cases": 271,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "scalbn": {
+      "cases": 271,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "scalbln": {
+      "cases": 271,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "ldexp": {
+      "cases": 271,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "frexp": {
+      "cases": 289,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    },
+    "remquo": {
+      "cases": 256,
+      "max_ulp": 0,
+      "limit_ulp": 2,
+      "failures": 0
+    }
+  },
+  "signed_zero_cases": 13,
+  "failures": [],
+  "passed": true,
+  "scope": "Deterministic directed and randomized validation; recorded ULP maxima are observed maxima in this corpus."
+}

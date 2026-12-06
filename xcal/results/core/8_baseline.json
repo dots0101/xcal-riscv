@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "implementation": "Clocked synthesizable RV32IM multicycle core with actual Xcal RTL",
+  "elf": "8_baseline.elf",
+  "elf_sha256": "dc429a6d447783cb9b86b3d9eb6e56c62d18be001c92bd0dc92b84377b8a17bf",
+  "loaded_words": 65,
+  "entry": 65536,
+  "memory_wait_cycles": 0,
+  "reset_state": -1,
+  "reset_performed": false,
+  "xcal_enabled": true,
+  "simulation_host_seconds": 2.3064258820013492,
+  "stdout_file": "/workspace/scratch/1fb6ac0ce087/xcal/build/core/8_baseline.bin",
+  "log_file": "/workspace/scratch/1fb6ac0ce087/xcal/build/8_baseline_core.log",
+  "exit_code": 0,
+  "cycles": 15756,
+  "retired_instructions": 3871,
+  "ecalls": 2,
+  "stdout_size_bytes": 32,
+  "stdout_sha256": "3da501096c150457b68a49c33ab0a0ffc17b98ced56e2c76394b55a397bc15f4",
+  "stdout_hex": "4c41435808000000253ebabc0cae2d13000000000000000080000000c9e63c1b"
+}

@@ -1,0 +1,207 @@
+{
+  "scope": "Fresh host ablations and exact rational consistency checks of supplied certificates. No fresh FLINT integration, RISC-V instruction count, RTL or synthesis run.",
+  "no_cache": {
+    "precision_bits": 512,
+    "li_root": "1.451369234883381050283968485892027449493032283648015863093004557662425595754517835659531357711086828847040751570970649203071433570204234784883190039",
+    "li_residual": "-1.20846731085e-154",
+    "gaussian_integral": "0.7468241328124270253994674361318530053544996868126063290276544989586053275617728314978484298229019197306189540170894713494980971314910486626273521470",
+    "euler_gamma": "0.5772156649015328606065120900824024310421593359399235988057672348848677267776646709369470632917467495146314472498070824809605040144865428362241739976",
+    "root_iterations": 12,
+    "li_quadrature_calls": 15,
+    "li_integrand_evaluations": 12823,
+    "total_quadrature_calls": 16,
+    "total_integrand_evaluations": 14240,
+    "generated_nodes": 7128,
+    "reused_nodes": 0,
+    "cache_evictions": 0,
+    "status": 16
+  },
+  "old_newton": {
+    "precision_bits": 512,
+    "li_root": "1.451369234883381050283968485892027449493032283648015863093004557662425595754517835659531357711086828847040751570970649203071433570204234784883190039",
+    "li_residual": "-1.20846731085e-154",
+    "gaussian_integral": "0.7468241328124270253994674361318530053544996868126063290276544989586053275617728314978484298229019197306189540170894713494980971314910486626273521470",
+    "euler_gamma": "0.5772156649015328606065120900824024310421593359399235988057672348848677267776646709369470632917467495146314472498070824809605040144865428362241739976",
+    "root_iterations": 26,
+    "li_quadrature_calls": 29,
+    "li_integrand_evaluations": 33249,
+    "total_quadrature_calls": 30,
+    "total_integrand_evaluations": 34666,
+    "generated_nodes": 3549,
+    "reused_nodes": 13799,
+    "cache_evictions": 1,
+    "status": 16
+  },
+  "optimized": {
+    "precision_bits": 512,
+    "li_root": "1.451369234883381050283968485892027449493032283648015863093004557662425595754517835659531357711086828847040751570970649203071433570204234784883190039",
+    "li_residual": "-1.20846731085e-154",
+    "gaussian_integral": "0.7468241328124270253994674361318530053544996868126063290276544989586053275617728314978484298229019197306189540170894713494980971314910486626273521470",
+    "euler_gamma": "0.5772156649015328606065120900824024310421593359399235988057672348848677267776646709369470632917467495146314472498070824809605040144865428362241739976",
+    "root_iterations": 12,
+    "li_quadrature_calls": 15,
+    "li_integrand_evaluations": 12823,
+    "total_quadrature_calls": 16,
+    "total_integrand_evaluations": 14240,
+    "generated_nodes": 3549,
+    "reused_nodes": 3579,
+    "cache_evictions": 1,
+    "status": 16
+  },
+  "same_numerical_output": true,
+  "newton_evaluation_reduction_percent": 61.43342656922013,
+  "stored_certificate_bound_checks": [
+    {
+      "case": "gaussian_finite",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "fresnel",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "sine_integral",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "log_integral_2_10",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "log_endpoint",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "inverse_sqrt",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "interior_inverse_sqrt",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "weighted_log_endpoint",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "exponential_tail",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "gaussian_whole_line",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "cauchy_whole_line",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "pv_symmetric",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "pv_asymmetric",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "pv_shifted",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "pv_multiple",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "pv_exp",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "pv_general_remainder",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "pv_odd_third_order",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "pv_mixed_odd_orders",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "pv_infinity",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "li_standard_pv",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "cancellation",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "gaussian_50_digits",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "gaussian_200_digits",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "gaussian_512_digits",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "li_root_100_digits",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "li_root_200_digits",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "li_root_512_digits",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "generic_integral_defined_root",
+      "arithmetic_consistent": true
+    },
+    {
+      "case": "root_at_symbolic_midpoint",
+      "arithmetic_consistent": true
+    }
+  ],
+  "fresh_output_vs_recorded_intervals": [
+    {
+      "bits": 128,
+      "field": "li_root",
+      "fresh_string_contains_recorded_reference_interval_in_rounding_cell": true
+    },
+    {
+      "bits": 128,
+      "field": "gaussian_integral",
+      "fresh_string_contains_recorded_reference_interval_in_rounding_cell": true
+    },
+    {
+      "bits": 256,
+      "field": "li_root",
+      "fresh_string_contains_recorded_reference_interval_in_rounding_cell": true
+    },
+    {
+      "bits": 256,
+      "field": "gaussian_integral",
+      "fresh_string_contains_recorded_reference_interval_in_rounding_cell": true
+    },
+    {
+      "bits": 512,
+      "field": "li_root",
+      "fresh_string_contains_recorded_reference_interval_in_rounding_cell": true
+    },
+    {
+      "bits": 512,
+      "field": "gaussian_integral",
+      "fresh_string_contains_recorded_reference_interval_in_rounding_cell": true
+    }
+  ]
+}

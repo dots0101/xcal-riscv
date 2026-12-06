@@ -6,6 +6,7 @@ Xcal 是一套包含 **RV32IM 多週期 CPU、六條自訂指令、定點與任�
 
 | 入口 | 內容 |
 |---|---|
+| [HackMD 閱讀版](https://hackmd.io/@dots0101/SydAbk7lXg) | 可直接分享的專題報告；所有人可閱讀，只有作者可編輯 |
 | [專題進度報告](docs/PROJECT_ZH_TW.md) | 研究問題、完整架構、實作貢獻、結果、限制、週二展示及後續實驗 |
 | [原專案 README](xcal/README.md) | 完整建置與數值工具使用方式 |
 | [ISA 規格](xcal/SPEC.md) | 六條指令的編碼、捨入、飽和與暫存器規則 |

@@ -1,0 +1,146 @@
+
+/workspace/scratch/1fb6ac0ce087/xcal/build/bench/6_baseline.elf:     file format elf32-littleriscv
+
+
+Disassembly of section .text:
+
+00010000 <_start>:
+   10000:	00001197          	auipc	gp,0x1
+   10004:	a3018193          	addi	gp,gp,-1488 # 10a30 <__global_pointer$>
+   10008:	007f0117          	auipc	sp,0x7f0
+   1000c:	ff810113          	addi	sp,sp,-8 # 800000 <__stack_top>
+   10010:	010000ef          	jal	10020 <main>
+   10014:	05d00893          	li	a7,93
+   10018:	00000073          	ecall
+   1001c:	0000006f          	j	1001c <_start+0x1c>
+
+00010020 <main>:
+   10020:	ff010113          	addi	sp,sp,-16
+   10024:	000107b7          	lui	a5,0x10
+   10028:	00020eb7          	lui	t4,0x20
+   1002c:	2307a503          	lw	a0,560(a5) # 10230 <input_seed>
+   10030:	00812623          	sw	s0,12(sp)
+   10034:	fffe8e93          	addi	t4,t4,-1 # 1ffff <__global_pointer$+0xf5cf>
+   10038:	00000693          	li	a3,0
+   1003c:	00000893          	li	a7,0
+   10040:	00000813          	li	a6,0
+   10044:	00000f93          	li	t6,0
+   10048:	00000613          	li	a2,0
+   1004c:	000085b7          	lui	a1,0x8
+   10050:	00010337          	lui	t1,0x10
+   10054:	08000f13          	li	t5,128
+   10058:	00004e37          	lui	t3,0x4
+   1005c:	0ac0006f          	j	10108 <main+0xe8>
+   10060:	00b41663          	bne	s0,a1,1006c <main+0x4c>
+   10064:	00177793          	andi	a5,a4,1
+   10068:	00f70733          	add	a4,a4,a5
+   1006c:	00d387b3          	add	a5,t2,a3
+   10070:	02f782b3          	mul	t0,a5,a5
+   10074:	02f797b3          	mulh	a5,a5,a5
+   10078:	01029413          	slli	s0,t0,0x10
+   1007c:	01045413          	srli	s0,s0,0x10
+   10080:	0102d293          	srli	t0,t0,0x10
+   10084:	00178793          	addi	a5,a5,1
+   10088:	01079793          	slli	a5,a5,0x10
+   1008c:	0057e2b3          	or	t0,a5,t0
+   10090:	1285e463          	bltu	a1,s0,101b8 <main+0x198>
+   10094:	00e287b3          	add	a5,t0,a4
+   10098:	00b41863          	bne	s0,a1,100a8 <main+0x88>
+   1009c:	0012f793          	andi	a5,t0,1
+   100a0:	005787b3          	add	a5,a5,t0
+   100a4:	00e787b3          	add	a5,a5,a4
+   100a8:	027782b3          	mul	t0,a5,t2
+   100ac:	0277b7b3          	mulhu	a5,a5,t2
+   100b0:	0112d713          	srli	a4,t0,0x11
+   100b4:	01d2f2b3          	and	t0,t0,t4
+   100b8:	00f79393          	slli	t2,a5,0xf
+   100bc:	00e3e733          	or	a4,t2,a4
+   100c0:	0117d793          	srli	a5,a5,0x11
+   100c4:	0c537c63          	bgeu	t1,t0,1019c <main+0x17c>
+   100c8:	00170713          	addi	a4,a4,1
+   100cc:	00000793          	li	a5,0
+   100d0:	00e80733          	add	a4,a6,a4
+   100d4:	01b65413          	srli	s0,a2,0x1b
+   100d8:	08068293          	addi	t0,a3,128
+   100dc:	00561613          	slli	a2,a2,0x5
+   100e0:	010733b3          	sltu	t2,a4,a6
+   100e4:	00ff87b3          	add	a5,t6,a5
+   100e8:	00070813          	mv	a6,a4
+   100ec:	00866633          	or	a2,a2,s0
+   100f0:	00d2b733          	sltu	a4,t0,a3
+   100f4:	00f38fb3          	add	t6,t2,a5
+   100f8:	00028693          	mv	a3,t0
+   100fc:	01064633          	xor	a2,a2,a6
+   10100:	011708b3          	add	a7,a4,a7
+   10104:	0dc28063          	beq	t0,t3,101c4 <main+0x1a4>
+   10108:	00d51713          	slli	a4,a0,0xd
+   1010c:	00a74733          	xor	a4,a4,a0
+   10110:	01175793          	srli	a5,a4,0x11
+   10114:	00e7c7b3          	xor	a5,a5,a4
+   10118:	00579713          	slli	a4,a5,0x5
+   1011c:	00f74733          	xor	a4,a4,a5
+   10120:	00d71793          	slli	a5,a4,0xd
+   10124:	00e7c7b3          	xor	a5,a5,a4
+   10128:	0117d713          	srli	a4,a5,0x11
+   1012c:	00f74733          	xor	a4,a4,a5
+   10130:	00571793          	slli	a5,a4,0x5
+   10134:	00e7c7b3          	xor	a5,a5,a4
+   10138:	00d79513          	slli	a0,a5,0xd
+   1013c:	00f54533          	xor	a0,a0,a5
+   10140:	01155793          	srli	a5,a0,0x11
+   10144:	00a7c7b3          	xor	a5,a5,a0
+   10148:	00579513          	slli	a0,a5,0x5
+   1014c:	00f54533          	xor	a0,a0,a5
+   10150:	00d51793          	slli	a5,a0,0xd
+   10154:	00a7c7b3          	xor	a5,a5,a0
+   10158:	0117d293          	srli	t0,a5,0x11
+   1015c:	00f2c2b3          	xor	t0,t0,a5
+   10160:	02d68733          	mul	a4,a3,a3
+   10164:	00529513          	slli	a0,t0,0x5
+   10168:	00554533          	xor	a0,a0,t0
+   1016c:	07f57393          	andi	t2,a0,127
+   10170:	04038393          	addi	t2,t2,64
+   10174:	02d697b3          	mulh	a5,a3,a3
+   10178:	01071413          	slli	s0,a4,0x10
+   1017c:	01045413          	srli	s0,s0,0x10
+   10180:	01075713          	srli	a4,a4,0x10
+   10184:	00178793          	addi	a5,a5,1
+   10188:	01079793          	slli	a5,a5,0x10
+   1018c:	00e7e733          	or	a4,a5,a4
+   10190:	ec85f8e3          	bgeu	a1,s0,10060 <main+0x40>
+   10194:	00170713          	addi	a4,a4,1
+   10198:	ed5ff06f          	j	1006c <main+0x4c>
+   1019c:	f2629ae3          	bne	t0,t1,100d0 <main+0xb0>
+   101a0:	00177293          	andi	t0,a4,1
+   101a4:	005702b3          	add	t0,a4,t0
+   101a8:	00e2b733          	sltu	a4,t0,a4
+   101ac:	00f707b3          	add	a5,a4,a5
+   101b0:	00028713          	mv	a4,t0
+   101b4:	f1dff06f          	j	100d0 <main+0xb0>
+   101b8:	00128293          	addi	t0,t0,1
+   101bc:	00e287b3          	add	a5,t0,a4
+   101c0:	ee9ff06f          	j	100a8 <main+0x88>
+   101c4:	f40892e3          	bnez	a7,10108 <main+0xe8>
+   101c8:	000105b7          	lui	a1,0x10
+   101cc:	58434737          	lui	a4,0x58434
+   101d0:	24058793          	addi	a5,a1,576 # 10240 <results>
+   101d4:	14c70713          	addi	a4,a4,332 # 5843414c <__stack_top+0x57c3414c>
+   101d8:	00600693          	li	a3,6
+   101dc:	00c7a423          	sw	a2,8(a5)
+   101e0:	00a7ae23          	sw	a0,28(a5)
+   101e4:	0107a623          	sw	a6,12(a5)
+   101e8:	0107a823          	sw	a6,16(a5)
+   101ec:	01f7aa23          	sw	t6,20(a5)
+   101f0:	01e7ac23          	sw	t5,24(a5)
+   101f4:	24058593          	addi	a1,a1,576
+   101f8:	00e7a023          	sw	a4,0(a5)
+   101fc:	00d7a223          	sw	a3,4(a5)
+   10200:	00100513          	li	a0,1
+   10204:	02000613          	li	a2,32
+   10208:	04000893          	li	a7,64
+   1020c:	00000073          	ecall
+   10210:	00c12403          	lw	s0,12(sp)
+   10214:	fe050513          	addi	a0,a0,-32
+   10218:	00a03533          	snez	a0,a0
+   1021c:	01010113          	addi	sp,sp,16
+   10220:	00008067          	ret

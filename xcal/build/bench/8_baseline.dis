@@ -1,0 +1,73 @@
+
+/workspace/scratch/1fb6ac0ce087/xcal/build/bench/8_baseline.elf:     file format elf32-littleriscv
+
+
+Disassembly of section .text:
+
+00010000 <_start>:
+   10000:	00001197          	auipc	gp,0x1
+   10004:	90018193          	addi	gp,gp,-1792 # 10900 <__global_pointer$>
+   10008:	007f0117          	auipc	sp,0x7f0
+   1000c:	ff810113          	addi	sp,sp,-8 # 800000 <__stack_top>
+   10010:	010000ef          	jal	10020 <main>
+   10014:	05d00893          	li	a7,93
+   10018:	00000073          	ecall
+   1001c:	0000006f          	j	1001c <_start+0x1c>
+
+00010020 <main>:
+   10020:	000107b7          	lui	a5,0x10
+   10024:	1007a683          	lw	a3,256(a5) # 10100 <input_seed>
+   10028:	08000513          	li	a0,128
+   1002c:	00000593          	li	a1,0
+   10030:	00d69793          	slli	a5,a3,0xd
+   10034:	00d7c7b3          	xor	a5,a5,a3
+   10038:	0117d713          	srli	a4,a5,0x11
+   1003c:	00e7c7b3          	xor	a5,a5,a4
+   10040:	00579713          	slli	a4,a5,0x5
+   10044:	00e7c7b3          	xor	a5,a5,a4
+   10048:	00d79713          	slli	a4,a5,0xd
+   1004c:	00f74733          	xor	a4,a4,a5
+   10050:	01175693          	srli	a3,a4,0x11
+   10054:	00d74733          	xor	a4,a4,a3
+   10058:	00571693          	slli	a3,a4,0x5
+   1005c:	00d74733          	xor	a4,a4,a3
+   10060:	02e78633          	mul	a2,a5,a4
+   10064:	00d71693          	slli	a3,a4,0xd
+   10068:	00e6c6b3          	xor	a3,a3,a4
+   1006c:	0116d813          	srli	a6,a3,0x11
+   10070:	0106c6b3          	xor	a3,a3,a6
+   10074:	00569813          	slli	a6,a3,0x5
+   10078:	0106c6b3          	xor	a3,a3,a6
+   1007c:	01b5d813          	srli	a6,a1,0x1b
+   10080:	00559593          	slli	a1,a1,0x5
+   10084:	0105e5b3          	or	a1,a1,a6
+   10088:	02e7b7b3          	mulhu	a5,a5,a4
+   1008c:	00d60733          	add	a4,a2,a3
+   10090:	00c73633          	sltu	a2,a4,a2
+   10094:	fff50513          	addi	a0,a0,-1
+   10098:	00f60633          	add	a2,a2,a5
+   1009c:	00e64633          	xor	a2,a2,a4
+   100a0:	00b645b3          	xor	a1,a2,a1
+   100a4:	f80516e3          	bnez	a0,10030 <main+0x10>
+   100a8:	00010537          	lui	a0,0x10
+   100ac:	58434737          	lui	a4,0x58434
+   100b0:	11050793          	addi	a5,a0,272 # 10110 <results>
+   100b4:	14c70713          	addi	a4,a4,332 # 5843414c <__stack_top+0x57c3414c>
+   100b8:	00800893          	li	a7,8
+   100bc:	08000813          	li	a6,128
+   100c0:	00c7a623          	sw	a2,12(a5)
+   100c4:	00b7a423          	sw	a1,8(a5)
+   100c8:	0117a223          	sw	a7,4(a5)
+   100cc:	11050593          	addi	a1,a0,272
+   100d0:	0007a823          	sw	zero,16(a5)
+   100d4:	0007aa23          	sw	zero,20(a5)
+   100d8:	00d7ae23          	sw	a3,28(a5)
+   100dc:	00e7a023          	sw	a4,0(a5)
+   100e0:	0107ac23          	sw	a6,24(a5)
+   100e4:	00100513          	li	a0,1
+   100e8:	02000613          	li	a2,32
+   100ec:	04000893          	li	a7,64
+   100f0:	00000073          	ecall
+   100f4:	fe050513          	addi	a0,a0,-32
+   100f8:	00a03533          	snez	a0,a0
+   100fc:	00008067          	ret

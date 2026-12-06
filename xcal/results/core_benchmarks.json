@@ -1,0 +1,104 @@
+{
+  "passed": true,
+  "measurement": "Actual clocked synthesizable RV32IM/Xcal RTL",
+  "memory_wait_cycles": 0,
+  "memory_model": "Single unified 32-bit port; each asserted request completes in its current FETCH or MEMORY cycle, zero inserted wait cycles",
+  "ecall_accounting": "ECALL traps do not increment instret; two execution-environment calls per benchmark",
+  "source_hashes": {
+    "rtl/xcal_unit.sv": "112514f7b7382017240d20199e816a6d56ac6c5d536257cd94e8ac55b3f237e8",
+    "rtl/rv32_xcal_core.sv": "9c1f391683a4a32b6971e74da3344744110a23b16384210e2b1f4e4adc4ba6c8",
+    "tests/tb_core.sv": "370ed9dbe942f254ec3c1aeef320144cfdb2a63832a2dbda9017e8f70dacbb1e"
+  },
+  "benchmarks": [
+    {
+      "kind": 0,
+      "baseline_cycles": 26364,
+      "custom_cycles": 13320,
+      "cycle_speedup": 1.9792792792792793,
+      "baseline_instret": 6523,
+      "custom_instret": 3230,
+      "outputs_equal": true,
+      "output_hex": "4c4143580000000000000000ffffff7f000000000000000080000000c9e63c1b"
+    },
+    {
+      "kind": 1,
+      "baseline_cycles": 27540,
+      "custom_cycles": 13320,
+      "cycle_speedup": 2.0675675675675675,
+      "baseline_instret": 6753,
+      "custom_instret": 3230,
+      "outputs_equal": true,
+      "output_hex": "4c41435801000000ffffffffffffff7f000000000000000080000000c9e63c1b"
+    },
+    {
+      "kind": 2,
+      "baseline_cycles": 32736,
+      "custom_cycles": 13324,
+      "cycle_speedup": 2.4569198438907236,
+      "baseline_instret": 8052,
+      "custom_instret": 3231,
+      "outputs_equal": true,
+      "output_hex": "4c414358020000000000000000000080000000000000000080000000c9e63c1b"
+    },
+    {
+      "kind": 3,
+      "baseline_cycles": 314588,
+      "custom_cycles": 16140,
+      "cycle_speedup": 19.4912019826518,
+      "baseline_instret": 78641,
+      "custom_instret": 3231,
+      "outputs_equal": true,
+      "output_hex": "4c41435803000000e233198df699e200000000000000000080000000c9e63c1b"
+    },
+    {
+      "kind": 4,
+      "baseline_cycles": 449910,
+      "custom_cycles": 16140,
+      "cycle_speedup": 27.87546468401487,
+      "baseline_instret": 93474,
+      "custom_instret": 3231,
+      "outputs_equal": true,
+      "output_hex": "4c41435804000000e233198df699e200000000000000000080000000c9e63c1b"
+    },
+    {
+      "kind": 5,
+      "baseline_cycles": 278625,
+      "custom_cycles": 28908,
+      "cycle_speedup": 9.638335408883353,
+      "baseline_instret": 67564,
+      "custom_instret": 5686,
+      "outputs_equal": true,
+      "output_hex": "4c414358050000005d6bd82957440000000000000000000080000000c9e63c1b"
+    },
+    {
+      "kind": 6,
+      "baseline_cycles": 37762,
+      "custom_cycles": 22812,
+      "cycle_speedup": 1.655356829738734,
+      "baseline_instret": 9244,
+      "custom_instret": 5411,
+      "outputs_equal": true,
+      "output_hex": "4c414358060000009a11b7f517410000174100000000000080000000d8e8282a"
+    },
+    {
+      "kind": 7,
+      "baseline_cycles": 574484,
+      "custom_cycles": 25884,
+      "cycle_speedup": 22.19456034615979,
+      "baseline_instret": 143420,
+      "custom_instret": 4643,
+      "outputs_equal": true,
+      "output_hex": "4c414358070000000000000000000500000000000000000080000000c9e63c1b"
+    },
+    {
+      "kind": 8,
+      "baseline_cycles": 15756,
+      "custom_cycles": 14732,
+      "cycle_speedup": 1.069508552810209,
+      "baseline_instret": 3871,
+      "custom_instret": 3487,
+      "outputs_equal": true,
+      "output_hex": "4c41435808000000253ebabc0cae2d13000000000000000080000000c9e63c1b"
+    }
+  ]
+}

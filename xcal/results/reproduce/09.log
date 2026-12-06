@@ -1,0 +1,14 @@
+.....................
+----------------------------------------------------------------------
+Ran 21 tests in 2.437s
+
+OK
+{
+  "output": "/workspace/scratch/1fb6ac0ce087/xcal/results/highprec.json",
+  "tests": 21,
+  "integrals": 25,
+  "roots": 5,
+  "rejections": 25,
+  "native_mp_strings": 12,
+  "passed": true
+}

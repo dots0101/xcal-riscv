@@ -1,0 +1,3262 @@
+{
+  "passed": true,
+  "oracle": "mpmath 200 decimal digits; independent comparison is numerical validation, separate Arb interval certificate supplies certification",
+  "root_definition": "li(x)=gamma+log(abs(log(x)))+generic_integrate(expm1(t)/t,0,log(x))",
+  "records": [
+    {
+      "precision_bits": 128,
+      "host": {
+        "precision_bits": 128,
+        "li_root": "1.4513692348833810502839684858920",
+        "li_residual": "-5.65808337044e-39",
+        "gaussian_integral": "0.74682413281242702539946743613185",
+        "euler_gamma": "0.57721566490153286060651209008240",
+        "root_iterations": 8,
+        "li_quadrature_calls": 11,
+        "li_integrand_evaluations": 4155,
+        "total_quadrature_calls": 12,
+        "total_integrand_evaluations": 4438,
+        "generated_nodes": 950,
+        "reused_nodes": 1275,
+        "cache_evictions": 0,
+        "status": 16
+      },
+      "host_seconds": 0.07351418299731449,
+      "independent_reference_passed": true,
+      "printed_significant_digits": 32,
+      "rv32": {
+        "precision_bits": 128,
+        "li_root": "1.4513692348833810502839684858920",
+        "li_residual": "-5.65808337044e-39",
+        "gaussian_integral": "0.74682413281242702539946743613185",
+        "euler_gamma": "0.57721566490153286060651209008240",
+        "root_iterations": 8,
+        "li_quadrature_calls": 11,
+        "li_integrand_evaluations": 4155,
+        "total_quadrature_calls": 12,
+        "total_integrand_evaluations": 4438,
+        "generated_nodes": 950,
+        "reused_nodes": 1275,
+        "cache_evictions": 0,
+        "status": 16
+      },
+      "rv32_seconds": 0.6437846990011167,
+      "host_target_identical": true,
+      "xcal_comparison": {
+        "baseline": {
+          "exit_code": 0,
+          "retired_instructions": 1139382887,
+          "executed_instructions_including_ecall": 1139382917,
+          "serviced_ecalls": 30,
+          "custom_count": 0,
+          "custom_histogram": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+          "opcode_histogram": {
+            "0x03": 180399730,
+            "0x13": 324049088,
+            "0x17": 4881582,
+            "0x23": 125915478,
+            "0x33": 311073231,
+            "0x37": 15915747,
+            "0x63": 134694964,
+            "0x67": 17375925,
+            "0x6f": 25077142,
+            "0x73": 30
+          },
+          "elf": "build/mp-rv32/mp_demo_128.elf",
+          "elf_sha256": "c1017fe17b51ad4491518a8aafddcad3c29d2c39c3afbca7019545fa34b1239d",
+          "program_output": [
+            {
+              "precision_bits": 128,
+              "li_root": "1.4513692348833810502839684858920",
+              "li_residual": "-5.65808337044e-39",
+              "gaussian_integral": "0.74682413281242702539946743613185",
+              "euler_gamma": "0.57721566490153286060651209008240",
+              "root_iterations": 8,
+              "li_quadrature_calls": 11,
+              "li_integrand_evaluations": 4155,
+              "total_quadrature_calls": 12,
+              "total_integrand_evaluations": 4438,
+              "generated_nodes": 950,
+              "reused_nodes": 1275,
+              "cache_evictions": 0,
+              "status": 16
+            }
+          ],
+          "output_identical": true,
+          "output_origin": "Retained from the successful identical-output assertion observed in final test execution session 41200 before narrowing the unfinished expensive 512-bit rejection case. The completed stage executable has not changed; expected output was rechecked on the host.",
+          "reused_verified_execution": true
+        },
+        "xcal": {
+          "exit_code": 0,
+          "retired_instructions": 1078668466,
+          "executed_instructions_including_ecall": 1078668496,
+          "serviced_ecalls": 30,
+          "custom_count": 40444380,
+          "custom_histogram": [
+            0,
+            0,
+            0,
+            0,
+            20222190,
+            20222190,
+            0,
+            0
+          ],
+          "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+          "opcode_histogram": {
+            "0x03": 180399730,
+            "0x0b": 40444380,
+            "0x13": 324016728,
+            "0x17": 4881582,
+            "0x23": 125915478,
+            "0x33": 209946790,
+            "0x37": 15915747,
+            "0x63": 134694964,
+            "0x67": 17375925,
+            "0x6f": 25077142,
+            "0x73": 30
+          },
+          "elf": "build/mp-rv32-xcal/mp_demo_128.elf",
+          "elf_sha256": "5eba9bd43dd664e0d41bff72c3d9b54c4c65d673158bb4b1bbdd4f806016d5d7",
+          "program_output": [
+            {
+              "precision_bits": 128,
+              "li_root": "1.4513692348833810502839684858920",
+              "li_residual": "-5.65808337044e-39",
+              "gaussian_integral": "0.74682413281242702539946743613185",
+              "euler_gamma": "0.57721566490153286060651209008240",
+              "root_iterations": 8,
+              "li_quadrature_calls": 11,
+              "li_integrand_evaluations": 4155,
+              "total_quadrature_calls": 12,
+              "total_integrand_evaluations": 4438,
+              "generated_nodes": 950,
+              "reused_nodes": 1275,
+              "cache_evictions": 0,
+              "status": 16
+            }
+          ],
+          "output_identical": true,
+          "output_origin": "Retained from the successful identical-output assertion observed in final test execution session 41200 before narrowing the unfinished expensive 512-bit rejection case. The completed stage executable has not changed; expected output was rechecked on the host.",
+          "reused_verified_execution": true
+        },
+        "retired_reduction_percent": 5.328710979665609,
+        "passed": true
+      }
+    },
+    {
+      "precision_bits": 256,
+      "host": {
+        "precision_bits": 256,
+        "li_root": "1.4513692348833810502839684858920274494930322836480158630930045576624256",
+        "li_residual": "1.75145860179e-77",
+        "gaussian_integral": "0.74682413281242702539946743613185300535449968681260632902765449895860533",
+        "euler_gamma": "0.57721566490153286060651209008240243104215933593992359880576723488486773",
+        "root_iterations": 10,
+        "li_quadrature_calls": 13,
+        "li_integrand_evaluations": 6017,
+        "total_quadrature_calls": 14,
+        "total_integrand_evaluations": 6650,
+        "generated_nodes": 1652,
+        "reused_nodes": 1680,
+        "cache_evictions": 0,
+        "status": 16
+      },
+      "host_seconds": 0.1632854400013457,
+      "independent_reference_passed": true,
+      "printed_significant_digits": 71,
+      "rv32": {
+        "precision_bits": 256,
+        "li_root": "1.4513692348833810502839684858920274494930322836480158630930045576624256",
+        "li_residual": "1.75145860179e-77",
+        "gaussian_integral": "0.74682413281242702539946743613185300535449968681260632902765449895860533",
+        "euler_gamma": "0.57721566490153286060651209008240243104215933593992359880576723488486773",
+        "root_iterations": 10,
+        "li_quadrature_calls": 13,
+        "li_integrand_evaluations": 6017,
+        "total_quadrature_calls": 14,
+        "total_integrand_evaluations": 6650,
+        "generated_nodes": 1652,
+        "reused_nodes": 1680,
+        "cache_evictions": 0,
+        "status": 16
+      },
+      "rv32_seconds": 1.355595891000121,
+      "host_target_identical": true,
+      "xcal_comparison": {
+        "baseline": {
+          "exit_code": 0,
+          "retired_instructions": 2828859449,
+          "executed_instructions_including_ecall": 2828859479,
+          "serviced_ecalls": 30,
+          "custom_count": 0,
+          "custom_histogram": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+          "opcode_histogram": {
+            "0x03": 434990289,
+            "0x13": 747177044,
+            "0x17": 9376458,
+            "0x23": 295804875,
+            "0x33": 911166884,
+            "0x37": 30167245,
+            "0x63": 316547220,
+            "0x67": 32978262,
+            "0x6f": 50651172,
+            "0x73": 30
+          },
+          "elf": "build/mp-rv32/mp_demo_256.elf",
+          "elf_sha256": "7eeab77c39650ee67e17656073c8f1e85e68be1b373b066019e9731b5a67ed70",
+          "program_output": [
+            {
+              "precision_bits": 256,
+              "li_root": "1.4513692348833810502839684858920274494930322836480158630930045576624256",
+              "li_residual": "1.75145860179e-77",
+              "gaussian_integral": "0.74682413281242702539946743613185300535449968681260632902765449895860533",
+              "euler_gamma": "0.57721566490153286060651209008240243104215933593992359880576723488486773",
+              "root_iterations": 10,
+              "li_quadrature_calls": 13,
+              "li_integrand_evaluations": 6017,
+              "total_quadrature_calls": 14,
+              "total_integrand_evaluations": 6650,
+              "generated_nodes": 1652,
+              "reused_nodes": 1680,
+              "cache_evictions": 0,
+              "status": 16
+            }
+          ],
+          "output_identical": true,
+          "output_origin": "Retained from the successful identical-output assertion observed in final test execution session 41200 before narrowing the unfinished expensive 512-bit rejection case. The completed stage executable has not changed; expected output was rechecked on the host.",
+          "reused_verified_execution": true
+        },
+        "xcal": {
+          "exit_code": 0,
+          "retired_instructions": 2614858330,
+          "executed_instructions_including_ecall": 2614858360,
+          "serviced_ecalls": 30,
+          "custom_count": 142616964,
+          "custom_histogram": [
+            0,
+            0,
+            0,
+            0,
+            71308482,
+            71308482,
+            0,
+            0
+          ],
+          "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+          "opcode_histogram": {
+            "0x03": 434990289,
+            "0x0b": 142616964,
+            "0x13": 747125716,
+            "0x17": 9376458,
+            "0x23": 295804875,
+            "0x33": 554600129,
+            "0x37": 30167245,
+            "0x63": 316547220,
+            "0x67": 32978262,
+            "0x6f": 50651172,
+            "0x73": 30
+          },
+          "elf": "build/mp-rv32-xcal/mp_demo_256.elf",
+          "elf_sha256": "85b4f7fd9915bf7f18e279f139bcc9a3407b426b4081f5bb1a65a1a54b904fee",
+          "program_output": [
+            {
+              "precision_bits": 256,
+              "li_root": "1.4513692348833810502839684858920274494930322836480158630930045576624256",
+              "li_residual": "1.75145860179e-77",
+              "gaussian_integral": "0.74682413281242702539946743613185300535449968681260632902765449895860533",
+              "euler_gamma": "0.57721566490153286060651209008240243104215933593992359880576723488486773",
+              "root_iterations": 10,
+              "li_quadrature_calls": 13,
+              "li_integrand_evaluations": 6017,
+              "total_quadrature_calls": 14,
+              "total_integrand_evaluations": 6650,
+              "generated_nodes": 1652,
+              "reused_nodes": 1680,
+              "cache_evictions": 0,
+              "status": 16
+            }
+          ],
+          "output_identical": true,
+          "output_origin": "Retained from the successful identical-output assertion observed in final test execution session 41200 before narrowing the unfinished expensive 512-bit rejection case. The completed stage executable has not changed; expected output was rechecked on the host.",
+          "reused_verified_execution": true
+        },
+        "retired_reduction_percent": 7.564925824633997,
+        "passed": true
+      }
+    },
+    {
+      "precision_bits": 512,
+      "host": {
+        "precision_bits": 512,
+        "li_root": "1.451369234883381050283968485892027449493032283648015863093004557662425595754517835659531357711086828847040751570970649203071433570204234784883190039",
+        "li_residual": "-1.20846731085e-154",
+        "gaussian_integral": "0.7468241328124270253994674361318530053544996868126063290276544989586053275617728314978484298229019197306189540170894713494980971314910486626273521470",
+        "euler_gamma": "0.5772156649015328606065120900824024310421593359399235988057672348848677267776646709369470632917467495146314472498070824809605040144865428362241739976",
+        "root_iterations": 12,
+        "li_quadrature_calls": 15,
+        "li_integrand_evaluations": 12823,
+        "total_quadrature_calls": 16,
+        "total_integrand_evaluations": 14240,
+        "generated_nodes": 3549,
+        "reused_nodes": 3579,
+        "cache_evictions": 1,
+        "status": 16
+      },
+      "host_seconds": 0.7233272680023219,
+      "independent_reference_passed": true,
+      "printed_significant_digits": 148,
+      "rv32": {
+        "precision_bits": 512,
+        "li_root": "1.451369234883381050283968485892027449493032283648015863093004557662425595754517835659531357711086828847040751570970649203071433570204234784883190039",
+        "li_residual": "-1.20846731085e-154",
+        "gaussian_integral": "0.7468241328124270253994674361318530053544996868126063290276544989586053275617728314978484298229019197306189540170894713494980971314910486626273521470",
+        "euler_gamma": "0.5772156649015328606065120900824024310421593359399235988057672348848677267776646709369470632917467495146314472498070824809605040144865428362241739976",
+        "root_iterations": 12,
+        "li_quadrature_calls": 15,
+        "li_integrand_evaluations": 12823,
+        "total_quadrature_calls": 16,
+        "total_integrand_evaluations": 14240,
+        "generated_nodes": 3549,
+        "reused_nodes": 3579,
+        "cache_evictions": 1,
+        "status": 16
+      },
+      "rv32_seconds": 5.730673304999073,
+      "host_target_identical": true,
+      "xcal_comparison": {
+        "baseline": {
+          "exit_code": 0,
+          "retired_instructions": 14024607521,
+          "executed_instructions_including_ecall": 14024607551,
+          "serviced_ecalls": 30,
+          "custom_count": 0,
+          "custom_histogram": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+          "opcode_histogram": {
+            "0x03": 2081800715,
+            "0x13": 3241079558,
+            "0x17": 26787280,
+            "0x23": 1327797410,
+            "0x33": 5556642725,
+            "0x37": 86748057,
+            "0x63": 1441751176,
+            "0x67": 94291327,
+            "0x6f": 167709273,
+            "0x73": 30
+          },
+          "elf": "build/mp-rv32/mp_demo_512.elf",
+          "elf_sha256": "da67fbda98a16857bc442fc0c284ccfbea6642256cb10e5b71c7e95d8d2f1dd3",
+          "program_output": [
+            {
+              "precision_bits": 512,
+              "li_root": "1.451369234883381050283968485892027449493032283648015863093004557662425595754517835659531357711086828847040751570970649203071433570204234784883190039",
+              "li_residual": "-1.20846731085e-154",
+              "gaussian_integral": "0.7468241328124270253994674361318530053544996868126063290276544989586053275617728314978484298229019197306189540170894713494980971314910486626273521470",
+              "euler_gamma": "0.5772156649015328606065120900824024310421593359399235988057672348848677267776646709369470632917467495146314472498070824809605040144865428362241739976",
+              "root_iterations": 12,
+              "li_quadrature_calls": 15,
+              "li_integrand_evaluations": 12823,
+              "total_quadrature_calls": 16,
+              "total_integrand_evaluations": 14240,
+              "generated_nodes": 3549,
+              "reused_nodes": 3579,
+              "cache_evictions": 1,
+              "status": 16
+            }
+          ],
+          "output_identical": true,
+          "output_origin": "Retained from the successful identical-output assertion observed in final test execution session 41200 before narrowing the unfinished expensive 512-bit rejection case. The completed stage executable has not changed; expected output was rechecked on the host.",
+          "reused_verified_execution": true
+        },
+        "xcal": {
+          "exit_code": 0,
+          "retired_instructions": 12453564706,
+          "executed_instructions_including_ecall": 12453564736,
+          "serviced_ecalls": 30,
+          "custom_count": 1047260088,
+          "custom_histogram": [
+            0,
+            0,
+            0,
+            0,
+            523630044,
+            523630044,
+            0,
+            0
+          ],
+          "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+          "opcode_histogram": {
+            "0x03": 2081800715,
+            "0x0b": 1047260088,
+            "0x13": 3240976236,
+            "0x17": 26787280,
+            "0x23": 1327797410,
+            "0x33": 2938443144,
+            "0x37": 86748057,
+            "0x63": 1441751176,
+            "0x67": 94291327,
+            "0x6f": 167709273,
+            "0x73": 30
+          },
+          "elf": "build/mp-rv32-xcal/mp_demo_512.elf",
+          "elf_sha256": "c42e4503e044f945c8e17036b1ced8aa4e4c22b64cae6ab603008b4eeda906e8",
+          "program_output": [
+            {
+              "precision_bits": 512,
+              "li_root": "1.451369234883381050283968485892027449493032283648015863093004557662425595754517835659531357711086828847040751570970649203071433570204234784883190039",
+              "li_residual": "-1.20846731085e-154",
+              "gaussian_integral": "0.7468241328124270253994674361318530053544996868126063290276544989586053275617728314978484298229019197306189540170894713494980971314910486626273521470",
+              "euler_gamma": "0.5772156649015328606065120900824024310421593359399235988057672348848677267776646709369470632917467495146314472498070824809605040144865428362241739976",
+              "root_iterations": 12,
+              "li_quadrature_calls": 15,
+              "li_integrand_evaluations": 12823,
+              "total_quadrature_calls": 16,
+              "total_integrand_evaluations": 14240,
+              "generated_nodes": 3549,
+              "reused_nodes": 3579,
+              "cache_evictions": 1,
+              "status": 16
+            }
+          ],
+          "output_identical": true,
+          "output_origin": "Retained from the successful identical-output assertion observed in final test execution session 41200 before narrowing the unfinished expensive 512-bit rejection case. The completed stage executable has not changed; expected output was rechecked on the host.",
+          "reused_verified_execution": true
+        },
+        "retired_reduction_percent": 11.202044781984599,
+        "passed": true
+      }
+    }
+  ],
+  "elementary_and_improper_suite": {
+    "precision_bits": 128,
+    "cases": 60,
+    "host_results": [
+      {
+        "name": "add",
+        "result": "1.625000000000000000000000000000000",
+        "ok": true
+      },
+      {
+        "name": "sub",
+        "result": "-0.8750000000000000000000000000000000",
+        "ok": true
+      },
+      {
+        "name": "mul",
+        "result": "0.4687500000000000000000000000000000",
+        "ok": true
+      },
+      {
+        "name": "div",
+        "result": "0.3000000000000000000000000000000000",
+        "ok": true
+      },
+      {
+        "name": "pow",
+        "result": "0.2934533587637413718595910310922543",
+        "ok": true
+      },
+      {
+        "name": "sqrt",
+        "result": "0.6123724356957945245493210186764728",
+        "ok": true
+      },
+      {
+        "name": "exp",
+        "result": "1.454991414618201336053793691987519",
+        "ok": true
+      },
+      {
+        "name": "exp2",
+        "result": "1.296839554651009665933754117792451",
+        "ok": true
+      },
+      {
+        "name": "expm1",
+        "result": "0.4549914146182013360537936919875185",
+        "ok": true
+      },
+      {
+        "name": "log",
+        "result": "-0.9808292530117262368564511274520040",
+        "ok": true
+      },
+      {
+        "name": "log2",
+        "result": "-1.415037499278843818546261056052183",
+        "ok": true
+      },
+      {
+        "name": "log10",
+        "result": "-0.4259687322722811483461887809183638",
+        "ok": true
+      },
+      {
+        "name": "log1p",
+        "result": "0.3184537311185346158102472135905996",
+        "ok": true
+      },
+      {
+        "name": "sin",
+        "result": "0.3662725290860475613729093517162642",
+        "ok": true
+      },
+      {
+        "name": "cos",
+        "result": "0.9305076219123142911494767922295555",
+        "ok": true
+      },
+      {
+        "name": "tan",
+        "result": "0.3936265759256327582294137871012181",
+        "ok": true
+      },
+      {
+        "name": "asin",
+        "result": "0.3843967744956390830381948729670470",
+        "ok": true
+      },
+      {
+        "name": "acos",
+        "result": "1.186399552299257536193126818672704",
+        "ok": true
+      },
+      {
+        "name": "atan",
+        "result": "0.3587706702705722203959200639264605",
+        "ok": true
+      },
+      {
+        "name": "atan2",
+        "result": "0.2914567944778670919956046214328912",
+        "ok": true
+      },
+      {
+        "name": "sinh",
+        "result": "0.3838510679136145687542956764205025",
+        "ok": true
+      },
+      {
+        "name": "cosh",
+        "result": "1.071140346704586767299498015567016",
+        "ok": true
+      },
+      {
+        "name": "tanh",
+        "result": "0.3583573983507859463193602315531580",
+        "ok": true
+      },
+      {
+        "name": "asinh",
+        "result": "0.3667246042301367654909666603586211",
+        "ok": true
+      },
+      {
+        "name": "acosh",
+        "result": "0.8410193220114457384894851961263047",
+        "ok": true
+      },
+      {
+        "name": "atanh",
+        "result": "0.3942286801821350847305921223694708",
+        "ok": true
+      },
+      {
+        "name": "sec",
+        "result": "1.074682223392076924381378789692651",
+        "ok": true
+      },
+      {
+        "name": "csc",
+        "result": "2.730207483742446608606826242061338",
+        "ok": true
+      },
+      {
+        "name": "cot",
+        "result": "2.540478873024387475715742871988304",
+        "ok": true
+      },
+      {
+        "name": "asec",
+        "result": "0.7564563846683713095677617062260854",
+        "ok": true
+      },
+      {
+        "name": "acsc",
+        "result": "0.8143399421265253096635599854136661",
+        "ok": true
+      },
+      {
+        "name": "acot",
+        "result": "1.212025656524324398835401627713291",
+        "ok": true
+      },
+      {
+        "name": "sech",
+        "result": "0.9335844766528930015620422169316382",
+        "ok": true
+      },
+      {
+        "name": "csch",
+        "result": "2.605177068896547513495646235595062",
+        "ok": true
+      },
+      {
+        "name": "coth",
+        "result": "2.790510268804687031027766210619889",
+        "ok": true
+      },
+      {
+        "name": "asech",
+        "result": "1.636806517756479835762593496013457",
+        "ok": true
+      },
+      {
+        "name": "acsch",
+        "result": "1.707411436043130599511245700651054",
+        "ok": true
+      },
+      {
+        "name": "acoth",
+        "result": "0.9229133452491653843068910974826639",
+        "ok": true
+      },
+      {
+        "name": "sinh_negative_large",
+        "result": "-9.850355570085234969444396761216616e433",
+        "ok": true
+      },
+      {
+        "name": "expm1_tiny",
+        "result": "1.000000000000000000000000000000000e-100",
+        "ok": true
+      },
+      {
+        "name": "log1p_tiny",
+        "result": "1.000000000000000000000000000000000e-100",
+        "ok": true
+      },
+      {
+        "name": "sin_huge",
+        "result": "-0.9986569314478432362970317940732585",
+        "ok": true
+      },
+      {
+        "name": "odd_root",
+        "result": "-2.000000000000000000000000000000000",
+        "ok": true
+      },
+      {
+        "name": "exp_tail",
+        "result": "1.000000000000000000000000000000000",
+        "ok": true
+      },
+      {
+        "name": "gaussian_whole",
+        "result": "1.772453850905516027298167483341145",
+        "ok": true
+      },
+      {
+        "name": "cauchy_whole",
+        "result": "3.141592653589793238462643383279503",
+        "ok": true
+      },
+      {
+        "name": "pv_inverse_x",
+        "result": "0.6931471805599453094172321214581766",
+        "ok": true
+      },
+      {
+        "name": "pv_exp_x",
+        "result": "2.114501750751457029143684709791756",
+        "ok": true
+      },
+      {
+        "name": "root_cubic",
+        "result": "1.259921049894873164767210607278228",
+        "ok": true
+      },
+      {
+        "name": "root_cubic_bisection",
+        "result": "1.259921049894873164767210607278228",
+        "ok": true
+      },
+      {
+        "name": "root_cos_minus_x",
+        "result": "0.7390851332151606416553120876738734",
+        "ok": true
+      },
+      {
+        "name": "root_gaussian_integral",
+        "result": "0.5510394276090267041122526889552714",
+        "ok": true
+      },
+      {
+        "name": "endpoint_log",
+        "result": "-1.000000000000000000000000000000000",
+        "ok": true
+      },
+      {
+        "name": "endpoint_inverse_sqrt",
+        "result": "2.000000000000000000000000000000000",
+        "ok": true
+      },
+      {
+        "name": "endpoint_inverse_sqrt_right",
+        "result": "2.000000000000000000000000000000000",
+        "ok": true
+      },
+      {
+        "name": "divergent_odd_whole_rejected",
+        "result": "1.000000000000000000000000000000000",
+        "ok": true
+      },
+      {
+        "name": "infinity_pv_odd",
+        "result": "0.000000000000000000000000000000000",
+        "ok": true
+      },
+      {
+        "name": "laurent_pv_odd",
+        "result": "1.068147180559945309417232121458177",
+        "ok": true
+      },
+      {
+        "name": "laurent_pv_even_rejected",
+        "result": "1.000000000000000000000000000000000",
+        "ok": true
+      },
+      {
+        "name": "li_tiny",
+        "result": "-4.324245377202094772118703727924901e-103",
+        "ok": true
+      }
+    ],
+    "host_seconds": 0.5493838930015045,
+    "errors": [],
+    "rv32_seconds": 3.9337736549969122,
+    "host_target_identical": true,
+    "xcal_comparison": {
+      "baseline": {
+        "exit_code": 0,
+        "retired_instructions": 10586991972,
+        "executed_instructions_including_ecall": 10586992393,
+        "serviced_ecalls": 421,
+        "custom_count": 0,
+        "custom_histogram": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+        "opcode_histogram": {
+          "0x03": 1570057123,
+          "0x13": 2235285557,
+          "0x17": 17920955,
+          "0x23": 958842990,
+          "0x33": 4582035387,
+          "0x37": 57722223,
+          "0x63": 1000320563,
+          "0x67": 63632331,
+          "0x6f": 101174843,
+          "0x73": 421
+        },
+        "interpreter_seconds": 52.607378769000206,
+        "program_output": [
+          {
+            "name": "add",
+            "result": "1.625000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "sub",
+            "result": "-0.8750000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "mul",
+            "result": "0.4687500000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "div",
+            "result": "0.3000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "pow",
+            "result": "0.2934533587637413718595910310922543",
+            "ok": true
+          },
+          {
+            "name": "sqrt",
+            "result": "0.6123724356957945245493210186764728",
+            "ok": true
+          },
+          {
+            "name": "exp",
+            "result": "1.454991414618201336053793691987519",
+            "ok": true
+          },
+          {
+            "name": "exp2",
+            "result": "1.296839554651009665933754117792451",
+            "ok": true
+          },
+          {
+            "name": "expm1",
+            "result": "0.4549914146182013360537936919875185",
+            "ok": true
+          },
+          {
+            "name": "log",
+            "result": "-0.9808292530117262368564511274520040",
+            "ok": true
+          },
+          {
+            "name": "log2",
+            "result": "-1.415037499278843818546261056052183",
+            "ok": true
+          },
+          {
+            "name": "log10",
+            "result": "-0.4259687322722811483461887809183638",
+            "ok": true
+          },
+          {
+            "name": "log1p",
+            "result": "0.3184537311185346158102472135905996",
+            "ok": true
+          },
+          {
+            "name": "sin",
+            "result": "0.3662725290860475613729093517162642",
+            "ok": true
+          },
+          {
+            "name": "cos",
+            "result": "0.9305076219123142911494767922295555",
+            "ok": true
+          },
+          {
+            "name": "tan",
+            "result": "0.3936265759256327582294137871012181",
+            "ok": true
+          },
+          {
+            "name": "asin",
+            "result": "0.3843967744956390830381948729670470",
+            "ok": true
+          },
+          {
+            "name": "acos",
+            "result": "1.186399552299257536193126818672704",
+            "ok": true
+          },
+          {
+            "name": "atan",
+            "result": "0.3587706702705722203959200639264605",
+            "ok": true
+          },
+          {
+            "name": "atan2",
+            "result": "0.2914567944778670919956046214328912",
+            "ok": true
+          },
+          {
+            "name": "sinh",
+            "result": "0.3838510679136145687542956764205025",
+            "ok": true
+          },
+          {
+            "name": "cosh",
+            "result": "1.071140346704586767299498015567016",
+            "ok": true
+          },
+          {
+            "name": "tanh",
+            "result": "0.3583573983507859463193602315531580",
+            "ok": true
+          },
+          {
+            "name": "asinh",
+            "result": "0.3667246042301367654909666603586211",
+            "ok": true
+          },
+          {
+            "name": "acosh",
+            "result": "0.8410193220114457384894851961263047",
+            "ok": true
+          },
+          {
+            "name": "atanh",
+            "result": "0.3942286801821350847305921223694708",
+            "ok": true
+          },
+          {
+            "name": "sec",
+            "result": "1.074682223392076924381378789692651",
+            "ok": true
+          },
+          {
+            "name": "csc",
+            "result": "2.730207483742446608606826242061338",
+            "ok": true
+          },
+          {
+            "name": "cot",
+            "result": "2.540478873024387475715742871988304",
+            "ok": true
+          },
+          {
+            "name": "asec",
+            "result": "0.7564563846683713095677617062260854",
+            "ok": true
+          },
+          {
+            "name": "acsc",
+            "result": "0.8143399421265253096635599854136661",
+            "ok": true
+          },
+          {
+            "name": "acot",
+            "result": "1.212025656524324398835401627713291",
+            "ok": true
+          },
+          {
+            "name": "sech",
+            "result": "0.9335844766528930015620422169316382",
+            "ok": true
+          },
+          {
+            "name": "csch",
+            "result": "2.605177068896547513495646235595062",
+            "ok": true
+          },
+          {
+            "name": "coth",
+            "result": "2.790510268804687031027766210619889",
+            "ok": true
+          },
+          {
+            "name": "asech",
+            "result": "1.636806517756479835762593496013457",
+            "ok": true
+          },
+          {
+            "name": "acsch",
+            "result": "1.707411436043130599511245700651054",
+            "ok": true
+          },
+          {
+            "name": "acoth",
+            "result": "0.9229133452491653843068910974826639",
+            "ok": true
+          },
+          {
+            "name": "sinh_negative_large",
+            "result": "-9.850355570085234969444396761216616e433",
+            "ok": true
+          },
+          {
+            "name": "expm1_tiny",
+            "result": "1.000000000000000000000000000000000e-100",
+            "ok": true
+          },
+          {
+            "name": "log1p_tiny",
+            "result": "1.000000000000000000000000000000000e-100",
+            "ok": true
+          },
+          {
+            "name": "sin_huge",
+            "result": "-0.9986569314478432362970317940732585",
+            "ok": true
+          },
+          {
+            "name": "odd_root",
+            "result": "-2.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "exp_tail",
+            "result": "1.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "gaussian_whole",
+            "result": "1.772453850905516027298167483341145",
+            "ok": true
+          },
+          {
+            "name": "cauchy_whole",
+            "result": "3.141592653589793238462643383279503",
+            "ok": true
+          },
+          {
+            "name": "pv_inverse_x",
+            "result": "0.6931471805599453094172321214581766",
+            "ok": true
+          },
+          {
+            "name": "pv_exp_x",
+            "result": "2.114501750751457029143684709791756",
+            "ok": true
+          },
+          {
+            "name": "root_cubic",
+            "result": "1.259921049894873164767210607278228",
+            "ok": true
+          },
+          {
+            "name": "root_cubic_bisection",
+            "result": "1.259921049894873164767210607278228",
+            "ok": true
+          },
+          {
+            "name": "root_cos_minus_x",
+            "result": "0.7390851332151606416553120876738734",
+            "ok": true
+          },
+          {
+            "name": "root_gaussian_integral",
+            "result": "0.5510394276090267041122526889552714",
+            "ok": true
+          },
+          {
+            "name": "endpoint_log",
+            "result": "-1.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "endpoint_inverse_sqrt",
+            "result": "2.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "endpoint_inverse_sqrt_right",
+            "result": "2.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "divergent_odd_whole_rejected",
+            "result": "1.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "infinity_pv_odd",
+            "result": "0.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "laurent_pv_odd",
+            "result": "1.068147180559945309417232121458177",
+            "ok": true
+          },
+          {
+            "name": "laurent_pv_even_rejected",
+            "result": "1.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "li_tiny",
+            "result": "-4.324245377202094772118703727924901e-103",
+            "ok": true
+          }
+        ],
+        "output_origin": "Actual interpreter stdout.",
+        "elf": "build/mp-rv32/mp_suite_128.elf",
+        "elf_sha256": "1c44c23a6fc138835da05a3efa7eafc1e4f4645728dfbd970c3f7a90cba0d06c",
+        "output_identical": true
+      },
+      "xcal": {
+        "exit_code": 0,
+        "retired_instructions": 9152923332,
+        "executed_instructions_including_ecall": 9152923753,
+        "serviced_ecalls": 421,
+        "custom_count": 955736070,
+        "custom_histogram": [
+          0,
+          0,
+          0,
+          0,
+          477868035,
+          477868035,
+          0,
+          0
+        ],
+        "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+        "opcode_histogram": {
+          "0x03": 1570047609,
+          "0x0b": 955736070,
+          "0x13": 2234985032,
+          "0x17": 17920955,
+          "0x23": 958824006,
+          "0x33": 2192559700,
+          "0x37": 57722223,
+          "0x63": 1000320563,
+          "0x67": 63632331,
+          "0x6f": 101174843,
+          "0x73": 421
+        },
+        "interpreter_seconds": 47.954371067000466,
+        "program_output": [
+          {
+            "name": "add",
+            "result": "1.625000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "sub",
+            "result": "-0.8750000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "mul",
+            "result": "0.4687500000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "div",
+            "result": "0.3000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "pow",
+            "result": "0.2934533587637413718595910310922543",
+            "ok": true
+          },
+          {
+            "name": "sqrt",
+            "result": "0.6123724356957945245493210186764728",
+            "ok": true
+          },
+          {
+            "name": "exp",
+            "result": "1.454991414618201336053793691987519",
+            "ok": true
+          },
+          {
+            "name": "exp2",
+            "result": "1.296839554651009665933754117792451",
+            "ok": true
+          },
+          {
+            "name": "expm1",
+            "result": "0.4549914146182013360537936919875185",
+            "ok": true
+          },
+          {
+            "name": "log",
+            "result": "-0.9808292530117262368564511274520040",
+            "ok": true
+          },
+          {
+            "name": "log2",
+            "result": "-1.415037499278843818546261056052183",
+            "ok": true
+          },
+          {
+            "name": "log10",
+            "result": "-0.4259687322722811483461887809183638",
+            "ok": true
+          },
+          {
+            "name": "log1p",
+            "result": "0.3184537311185346158102472135905996",
+            "ok": true
+          },
+          {
+            "name": "sin",
+            "result": "0.3662725290860475613729093517162642",
+            "ok": true
+          },
+          {
+            "name": "cos",
+            "result": "0.9305076219123142911494767922295555",
+            "ok": true
+          },
+          {
+            "name": "tan",
+            "result": "0.3936265759256327582294137871012181",
+            "ok": true
+          },
+          {
+            "name": "asin",
+            "result": "0.3843967744956390830381948729670470",
+            "ok": true
+          },
+          {
+            "name": "acos",
+            "result": "1.186399552299257536193126818672704",
+            "ok": true
+          },
+          {
+            "name": "atan",
+            "result": "0.3587706702705722203959200639264605",
+            "ok": true
+          },
+          {
+            "name": "atan2",
+            "result": "0.2914567944778670919956046214328912",
+            "ok": true
+          },
+          {
+            "name": "sinh",
+            "result": "0.3838510679136145687542956764205025",
+            "ok": true
+          },
+          {
+            "name": "cosh",
+            "result": "1.071140346704586767299498015567016",
+            "ok": true
+          },
+          {
+            "name": "tanh",
+            "result": "0.3583573983507859463193602315531580",
+            "ok": true
+          },
+          {
+            "name": "asinh",
+            "result": "0.3667246042301367654909666603586211",
+            "ok": true
+          },
+          {
+            "name": "acosh",
+            "result": "0.8410193220114457384894851961263047",
+            "ok": true
+          },
+          {
+            "name": "atanh",
+            "result": "0.3942286801821350847305921223694708",
+            "ok": true
+          },
+          {
+            "name": "sec",
+            "result": "1.074682223392076924381378789692651",
+            "ok": true
+          },
+          {
+            "name": "csc",
+            "result": "2.730207483742446608606826242061338",
+            "ok": true
+          },
+          {
+            "name": "cot",
+            "result": "2.540478873024387475715742871988304",
+            "ok": true
+          },
+          {
+            "name": "asec",
+            "result": "0.7564563846683713095677617062260854",
+            "ok": true
+          },
+          {
+            "name": "acsc",
+            "result": "0.8143399421265253096635599854136661",
+            "ok": true
+          },
+          {
+            "name": "acot",
+            "result": "1.212025656524324398835401627713291",
+            "ok": true
+          },
+          {
+            "name": "sech",
+            "result": "0.9335844766528930015620422169316382",
+            "ok": true
+          },
+          {
+            "name": "csch",
+            "result": "2.605177068896547513495646235595062",
+            "ok": true
+          },
+          {
+            "name": "coth",
+            "result": "2.790510268804687031027766210619889",
+            "ok": true
+          },
+          {
+            "name": "asech",
+            "result": "1.636806517756479835762593496013457",
+            "ok": true
+          },
+          {
+            "name": "acsch",
+            "result": "1.707411436043130599511245700651054",
+            "ok": true
+          },
+          {
+            "name": "acoth",
+            "result": "0.9229133452491653843068910974826639",
+            "ok": true
+          },
+          {
+            "name": "sinh_negative_large",
+            "result": "-9.850355570085234969444396761216616e433",
+            "ok": true
+          },
+          {
+            "name": "expm1_tiny",
+            "result": "1.000000000000000000000000000000000e-100",
+            "ok": true
+          },
+          {
+            "name": "log1p_tiny",
+            "result": "1.000000000000000000000000000000000e-100",
+            "ok": true
+          },
+          {
+            "name": "sin_huge",
+            "result": "-0.9986569314478432362970317940732585",
+            "ok": true
+          },
+          {
+            "name": "odd_root",
+            "result": "-2.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "exp_tail",
+            "result": "1.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "gaussian_whole",
+            "result": "1.772453850905516027298167483341145",
+            "ok": true
+          },
+          {
+            "name": "cauchy_whole",
+            "result": "3.141592653589793238462643383279503",
+            "ok": true
+          },
+          {
+            "name": "pv_inverse_x",
+            "result": "0.6931471805599453094172321214581766",
+            "ok": true
+          },
+          {
+            "name": "pv_exp_x",
+            "result": "2.114501750751457029143684709791756",
+            "ok": true
+          },
+          {
+            "name": "root_cubic",
+            "result": "1.259921049894873164767210607278228",
+            "ok": true
+          },
+          {
+            "name": "root_cubic_bisection",
+            "result": "1.259921049894873164767210607278228",
+            "ok": true
+          },
+          {
+            "name": "root_cos_minus_x",
+            "result": "0.7390851332151606416553120876738734",
+            "ok": true
+          },
+          {
+            "name": "root_gaussian_integral",
+            "result": "0.5510394276090267041122526889552714",
+            "ok": true
+          },
+          {
+            "name": "endpoint_log",
+            "result": "-1.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "endpoint_inverse_sqrt",
+            "result": "2.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "endpoint_inverse_sqrt_right",
+            "result": "2.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "divergent_odd_whole_rejected",
+            "result": "1.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "infinity_pv_odd",
+            "result": "0.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "laurent_pv_odd",
+            "result": "1.068147180559945309417232121458177",
+            "ok": true
+          },
+          {
+            "name": "laurent_pv_even_rejected",
+            "result": "1.000000000000000000000000000000000",
+            "ok": true
+          },
+          {
+            "name": "li_tiny",
+            "result": "-4.324245377202094772118703727924901e-103",
+            "ok": true
+          }
+        ],
+        "output_origin": "Actual interpreter stdout.",
+        "elf": "build/mp-rv32-xcal/mp_suite_128.elf",
+        "elf_sha256": "1534d8fac9ca6004fb92307e71a755d5f052743baab461ffe0643f83adcf4c81",
+        "output_identical": true
+      },
+      "retired_reduction_percent": 13.545572187007982,
+      "passed": true
+    }
+  },
+  "elementary_and_improper_suites": [
+    {
+      "precision_bits": 128,
+      "cases": 60,
+      "host_results": [
+        {
+          "name": "add",
+          "result": "1.625000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "sub",
+          "result": "-0.8750000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "mul",
+          "result": "0.4687500000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "div",
+          "result": "0.3000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "pow",
+          "result": "0.2934533587637413718595910310922543",
+          "ok": true
+        },
+        {
+          "name": "sqrt",
+          "result": "0.6123724356957945245493210186764728",
+          "ok": true
+        },
+        {
+          "name": "exp",
+          "result": "1.454991414618201336053793691987519",
+          "ok": true
+        },
+        {
+          "name": "exp2",
+          "result": "1.296839554651009665933754117792451",
+          "ok": true
+        },
+        {
+          "name": "expm1",
+          "result": "0.4549914146182013360537936919875185",
+          "ok": true
+        },
+        {
+          "name": "log",
+          "result": "-0.9808292530117262368564511274520040",
+          "ok": true
+        },
+        {
+          "name": "log2",
+          "result": "-1.415037499278843818546261056052183",
+          "ok": true
+        },
+        {
+          "name": "log10",
+          "result": "-0.4259687322722811483461887809183638",
+          "ok": true
+        },
+        {
+          "name": "log1p",
+          "result": "0.3184537311185346158102472135905996",
+          "ok": true
+        },
+        {
+          "name": "sin",
+          "result": "0.3662725290860475613729093517162642",
+          "ok": true
+        },
+        {
+          "name": "cos",
+          "result": "0.9305076219123142911494767922295555",
+          "ok": true
+        },
+        {
+          "name": "tan",
+          "result": "0.3936265759256327582294137871012181",
+          "ok": true
+        },
+        {
+          "name": "asin",
+          "result": "0.3843967744956390830381948729670470",
+          "ok": true
+        },
+        {
+          "name": "acos",
+          "result": "1.186399552299257536193126818672704",
+          "ok": true
+        },
+        {
+          "name": "atan",
+          "result": "0.3587706702705722203959200639264605",
+          "ok": true
+        },
+        {
+          "name": "atan2",
+          "result": "0.2914567944778670919956046214328912",
+          "ok": true
+        },
+        {
+          "name": "sinh",
+          "result": "0.3838510679136145687542956764205025",
+          "ok": true
+        },
+        {
+          "name": "cosh",
+          "result": "1.071140346704586767299498015567016",
+          "ok": true
+        },
+        {
+          "name": "tanh",
+          "result": "0.3583573983507859463193602315531580",
+          "ok": true
+        },
+        {
+          "name": "asinh",
+          "result": "0.3667246042301367654909666603586211",
+          "ok": true
+        },
+        {
+          "name": "acosh",
+          "result": "0.8410193220114457384894851961263047",
+          "ok": true
+        },
+        {
+          "name": "atanh",
+          "result": "0.3942286801821350847305921223694708",
+          "ok": true
+        },
+        {
+          "name": "sec",
+          "result": "1.074682223392076924381378789692651",
+          "ok": true
+        },
+        {
+          "name": "csc",
+          "result": "2.730207483742446608606826242061338",
+          "ok": true
+        },
+        {
+          "name": "cot",
+          "result": "2.540478873024387475715742871988304",
+          "ok": true
+        },
+        {
+          "name": "asec",
+          "result": "0.7564563846683713095677617062260854",
+          "ok": true
+        },
+        {
+          "name": "acsc",
+          "result": "0.8143399421265253096635599854136661",
+          "ok": true
+        },
+        {
+          "name": "acot",
+          "result": "1.212025656524324398835401627713291",
+          "ok": true
+        },
+        {
+          "name": "sech",
+          "result": "0.9335844766528930015620422169316382",
+          "ok": true
+        },
+        {
+          "name": "csch",
+          "result": "2.605177068896547513495646235595062",
+          "ok": true
+        },
+        {
+          "name": "coth",
+          "result": "2.790510268804687031027766210619889",
+          "ok": true
+        },
+        {
+          "name": "asech",
+          "result": "1.636806517756479835762593496013457",
+          "ok": true
+        },
+        {
+          "name": "acsch",
+          "result": "1.707411436043130599511245700651054",
+          "ok": true
+        },
+        {
+          "name": "acoth",
+          "result": "0.9229133452491653843068910974826639",
+          "ok": true
+        },
+        {
+          "name": "sinh_negative_large",
+          "result": "-9.850355570085234969444396761216616e433",
+          "ok": true
+        },
+        {
+          "name": "expm1_tiny",
+          "result": "1.000000000000000000000000000000000e-100",
+          "ok": true
+        },
+        {
+          "name": "log1p_tiny",
+          "result": "1.000000000000000000000000000000000e-100",
+          "ok": true
+        },
+        {
+          "name": "sin_huge",
+          "result": "-0.9986569314478432362970317940732585",
+          "ok": true
+        },
+        {
+          "name": "odd_root",
+          "result": "-2.000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "exp_tail",
+          "result": "1.000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "gaussian_whole",
+          "result": "1.772453850905516027298167483341145",
+          "ok": true
+        },
+        {
+          "name": "cauchy_whole",
+          "result": "3.141592653589793238462643383279503",
+          "ok": true
+        },
+        {
+          "name": "pv_inverse_x",
+          "result": "0.6931471805599453094172321214581766",
+          "ok": true
+        },
+        {
+          "name": "pv_exp_x",
+          "result": "2.114501750751457029143684709791756",
+          "ok": true
+        },
+        {
+          "name": "root_cubic",
+          "result": "1.259921049894873164767210607278228",
+          "ok": true
+        },
+        {
+          "name": "root_cubic_bisection",
+          "result": "1.259921049894873164767210607278228",
+          "ok": true
+        },
+        {
+          "name": "root_cos_minus_x",
+          "result": "0.7390851332151606416553120876738734",
+          "ok": true
+        },
+        {
+          "name": "root_gaussian_integral",
+          "result": "0.5510394276090267041122526889552714",
+          "ok": true
+        },
+        {
+          "name": "endpoint_log",
+          "result": "-1.000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "endpoint_inverse_sqrt",
+          "result": "2.000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "endpoint_inverse_sqrt_right",
+          "result": "2.000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "divergent_odd_whole_rejected",
+          "result": "1.000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "infinity_pv_odd",
+          "result": "0.000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "laurent_pv_odd",
+          "result": "1.068147180559945309417232121458177",
+          "ok": true
+        },
+        {
+          "name": "laurent_pv_even_rejected",
+          "result": "1.000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "li_tiny",
+          "result": "-4.324245377202094772118703727924901e-103",
+          "ok": true
+        }
+      ],
+      "host_seconds": 0.5493838930015045,
+      "errors": [],
+      "rv32_seconds": 3.9337736549969122,
+      "host_target_identical": true,
+      "xcal_comparison": {
+        "baseline": {
+          "exit_code": 0,
+          "retired_instructions": 10586991972,
+          "executed_instructions_including_ecall": 10586992393,
+          "serviced_ecalls": 421,
+          "custom_count": 0,
+          "custom_histogram": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+          "opcode_histogram": {
+            "0x03": 1570057123,
+            "0x13": 2235285557,
+            "0x17": 17920955,
+            "0x23": 958842990,
+            "0x33": 4582035387,
+            "0x37": 57722223,
+            "0x63": 1000320563,
+            "0x67": 63632331,
+            "0x6f": 101174843,
+            "0x73": 421
+          },
+          "interpreter_seconds": 52.607378769000206,
+          "program_output": [
+            {
+              "name": "add",
+              "result": "1.625000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "sub",
+              "result": "-0.8750000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "mul",
+              "result": "0.4687500000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "div",
+              "result": "0.3000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "pow",
+              "result": "0.2934533587637413718595910310922543",
+              "ok": true
+            },
+            {
+              "name": "sqrt",
+              "result": "0.6123724356957945245493210186764728",
+              "ok": true
+            },
+            {
+              "name": "exp",
+              "result": "1.454991414618201336053793691987519",
+              "ok": true
+            },
+            {
+              "name": "exp2",
+              "result": "1.296839554651009665933754117792451",
+              "ok": true
+            },
+            {
+              "name": "expm1",
+              "result": "0.4549914146182013360537936919875185",
+              "ok": true
+            },
+            {
+              "name": "log",
+              "result": "-0.9808292530117262368564511274520040",
+              "ok": true
+            },
+            {
+              "name": "log2",
+              "result": "-1.415037499278843818546261056052183",
+              "ok": true
+            },
+            {
+              "name": "log10",
+              "result": "-0.4259687322722811483461887809183638",
+              "ok": true
+            },
+            {
+              "name": "log1p",
+              "result": "0.3184537311185346158102472135905996",
+              "ok": true
+            },
+            {
+              "name": "sin",
+              "result": "0.3662725290860475613729093517162642",
+              "ok": true
+            },
+            {
+              "name": "cos",
+              "result": "0.9305076219123142911494767922295555",
+              "ok": true
+            },
+            {
+              "name": "tan",
+              "result": "0.3936265759256327582294137871012181",
+              "ok": true
+            },
+            {
+              "name": "asin",
+              "result": "0.3843967744956390830381948729670470",
+              "ok": true
+            },
+            {
+              "name": "acos",
+              "result": "1.186399552299257536193126818672704",
+              "ok": true
+            },
+            {
+              "name": "atan",
+              "result": "0.3587706702705722203959200639264605",
+              "ok": true
+            },
+            {
+              "name": "atan2",
+              "result": "0.2914567944778670919956046214328912",
+              "ok": true
+            },
+            {
+              "name": "sinh",
+              "result": "0.3838510679136145687542956764205025",
+              "ok": true
+            },
+            {
+              "name": "cosh",
+              "result": "1.071140346704586767299498015567016",
+              "ok": true
+            },
+            {
+              "name": "tanh",
+              "result": "0.3583573983507859463193602315531580",
+              "ok": true
+            },
+            {
+              "name": "asinh",
+              "result": "0.3667246042301367654909666603586211",
+              "ok": true
+            },
+            {
+              "name": "acosh",
+              "result": "0.8410193220114457384894851961263047",
+              "ok": true
+            },
+            {
+              "name": "atanh",
+              "result": "0.3942286801821350847305921223694708",
+              "ok": true
+            },
+            {
+              "name": "sec",
+              "result": "1.074682223392076924381378789692651",
+              "ok": true
+            },
+            {
+              "name": "csc",
+              "result": "2.730207483742446608606826242061338",
+              "ok": true
+            },
+            {
+              "name": "cot",
+              "result": "2.540478873024387475715742871988304",
+              "ok": true
+            },
+            {
+              "name": "asec",
+              "result": "0.7564563846683713095677617062260854",
+              "ok": true
+            },
+            {
+              "name": "acsc",
+              "result": "0.8143399421265253096635599854136661",
+              "ok": true
+            },
+            {
+              "name": "acot",
+              "result": "1.212025656524324398835401627713291",
+              "ok": true
+            },
+            {
+              "name": "sech",
+              "result": "0.9335844766528930015620422169316382",
+              "ok": true
+            },
+            {
+              "name": "csch",
+              "result": "2.605177068896547513495646235595062",
+              "ok": true
+            },
+            {
+              "name": "coth",
+              "result": "2.790510268804687031027766210619889",
+              "ok": true
+            },
+            {
+              "name": "asech",
+              "result": "1.636806517756479835762593496013457",
+              "ok": true
+            },
+            {
+              "name": "acsch",
+              "result": "1.707411436043130599511245700651054",
+              "ok": true
+            },
+            {
+              "name": "acoth",
+              "result": "0.9229133452491653843068910974826639",
+              "ok": true
+            },
+            {
+              "name": "sinh_negative_large",
+              "result": "-9.850355570085234969444396761216616e433",
+              "ok": true
+            },
+            {
+              "name": "expm1_tiny",
+              "result": "1.000000000000000000000000000000000e-100",
+              "ok": true
+            },
+            {
+              "name": "log1p_tiny",
+              "result": "1.000000000000000000000000000000000e-100",
+              "ok": true
+            },
+            {
+              "name": "sin_huge",
+              "result": "-0.9986569314478432362970317940732585",
+              "ok": true
+            },
+            {
+              "name": "odd_root",
+              "result": "-2.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "exp_tail",
+              "result": "1.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "gaussian_whole",
+              "result": "1.772453850905516027298167483341145",
+              "ok": true
+            },
+            {
+              "name": "cauchy_whole",
+              "result": "3.141592653589793238462643383279503",
+              "ok": true
+            },
+            {
+              "name": "pv_inverse_x",
+              "result": "0.6931471805599453094172321214581766",
+              "ok": true
+            },
+            {
+              "name": "pv_exp_x",
+              "result": "2.114501750751457029143684709791756",
+              "ok": true
+            },
+            {
+              "name": "root_cubic",
+              "result": "1.259921049894873164767210607278228",
+              "ok": true
+            },
+            {
+              "name": "root_cubic_bisection",
+              "result": "1.259921049894873164767210607278228",
+              "ok": true
+            },
+            {
+              "name": "root_cos_minus_x",
+              "result": "0.7390851332151606416553120876738734",
+              "ok": true
+            },
+            {
+              "name": "root_gaussian_integral",
+              "result": "0.5510394276090267041122526889552714",
+              "ok": true
+            },
+            {
+              "name": "endpoint_log",
+              "result": "-1.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "endpoint_inverse_sqrt",
+              "result": "2.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "endpoint_inverse_sqrt_right",
+              "result": "2.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "divergent_odd_whole_rejected",
+              "result": "1.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "infinity_pv_odd",
+              "result": "0.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "laurent_pv_odd",
+              "result": "1.068147180559945309417232121458177",
+              "ok": true
+            },
+            {
+              "name": "laurent_pv_even_rejected",
+              "result": "1.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "li_tiny",
+              "result": "-4.324245377202094772118703727924901e-103",
+              "ok": true
+            }
+          ],
+          "output_origin": "Actual interpreter stdout.",
+          "elf": "build/mp-rv32/mp_suite_128.elf",
+          "elf_sha256": "1c44c23a6fc138835da05a3efa7eafc1e4f4645728dfbd970c3f7a90cba0d06c",
+          "output_identical": true
+        },
+        "xcal": {
+          "exit_code": 0,
+          "retired_instructions": 9152923332,
+          "executed_instructions_including_ecall": 9152923753,
+          "serviced_ecalls": 421,
+          "custom_count": 955736070,
+          "custom_histogram": [
+            0,
+            0,
+            0,
+            0,
+            477868035,
+            477868035,
+            0,
+            0
+          ],
+          "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+          "opcode_histogram": {
+            "0x03": 1570047609,
+            "0x0b": 955736070,
+            "0x13": 2234985032,
+            "0x17": 17920955,
+            "0x23": 958824006,
+            "0x33": 2192559700,
+            "0x37": 57722223,
+            "0x63": 1000320563,
+            "0x67": 63632331,
+            "0x6f": 101174843,
+            "0x73": 421
+          },
+          "interpreter_seconds": 47.954371067000466,
+          "program_output": [
+            {
+              "name": "add",
+              "result": "1.625000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "sub",
+              "result": "-0.8750000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "mul",
+              "result": "0.4687500000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "div",
+              "result": "0.3000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "pow",
+              "result": "0.2934533587637413718595910310922543",
+              "ok": true
+            },
+            {
+              "name": "sqrt",
+              "result": "0.6123724356957945245493210186764728",
+              "ok": true
+            },
+            {
+              "name": "exp",
+              "result": "1.454991414618201336053793691987519",
+              "ok": true
+            },
+            {
+              "name": "exp2",
+              "result": "1.296839554651009665933754117792451",
+              "ok": true
+            },
+            {
+              "name": "expm1",
+              "result": "0.4549914146182013360537936919875185",
+              "ok": true
+            },
+            {
+              "name": "log",
+              "result": "-0.9808292530117262368564511274520040",
+              "ok": true
+            },
+            {
+              "name": "log2",
+              "result": "-1.415037499278843818546261056052183",
+              "ok": true
+            },
+            {
+              "name": "log10",
+              "result": "-0.4259687322722811483461887809183638",
+              "ok": true
+            },
+            {
+              "name": "log1p",
+              "result": "0.3184537311185346158102472135905996",
+              "ok": true
+            },
+            {
+              "name": "sin",
+              "result": "0.3662725290860475613729093517162642",
+              "ok": true
+            },
+            {
+              "name": "cos",
+              "result": "0.9305076219123142911494767922295555",
+              "ok": true
+            },
+            {
+              "name": "tan",
+              "result": "0.3936265759256327582294137871012181",
+              "ok": true
+            },
+            {
+              "name": "asin",
+              "result": "0.3843967744956390830381948729670470",
+              "ok": true
+            },
+            {
+              "name": "acos",
+              "result": "1.186399552299257536193126818672704",
+              "ok": true
+            },
+            {
+              "name": "atan",
+              "result": "0.3587706702705722203959200639264605",
+              "ok": true
+            },
+            {
+              "name": "atan2",
+              "result": "0.2914567944778670919956046214328912",
+              "ok": true
+            },
+            {
+              "name": "sinh",
+              "result": "0.3838510679136145687542956764205025",
+              "ok": true
+            },
+            {
+              "name": "cosh",
+              "result": "1.071140346704586767299498015567016",
+              "ok": true
+            },
+            {
+              "name": "tanh",
+              "result": "0.3583573983507859463193602315531580",
+              "ok": true
+            },
+            {
+              "name": "asinh",
+              "result": "0.3667246042301367654909666603586211",
+              "ok": true
+            },
+            {
+              "name": "acosh",
+              "result": "0.8410193220114457384894851961263047",
+              "ok": true
+            },
+            {
+              "name": "atanh",
+              "result": "0.3942286801821350847305921223694708",
+              "ok": true
+            },
+            {
+              "name": "sec",
+              "result": "1.074682223392076924381378789692651",
+              "ok": true
+            },
+            {
+              "name": "csc",
+              "result": "2.730207483742446608606826242061338",
+              "ok": true
+            },
+            {
+              "name": "cot",
+              "result": "2.540478873024387475715742871988304",
+              "ok": true
+            },
+            {
+              "name": "asec",
+              "result": "0.7564563846683713095677617062260854",
+              "ok": true
+            },
+            {
+              "name": "acsc",
+              "result": "0.8143399421265253096635599854136661",
+              "ok": true
+            },
+            {
+              "name": "acot",
+              "result": "1.212025656524324398835401627713291",
+              "ok": true
+            },
+            {
+              "name": "sech",
+              "result": "0.9335844766528930015620422169316382",
+              "ok": true
+            },
+            {
+              "name": "csch",
+              "result": "2.605177068896547513495646235595062",
+              "ok": true
+            },
+            {
+              "name": "coth",
+              "result": "2.790510268804687031027766210619889",
+              "ok": true
+            },
+            {
+              "name": "asech",
+              "result": "1.636806517756479835762593496013457",
+              "ok": true
+            },
+            {
+              "name": "acsch",
+              "result": "1.707411436043130599511245700651054",
+              "ok": true
+            },
+            {
+              "name": "acoth",
+              "result": "0.9229133452491653843068910974826639",
+              "ok": true
+            },
+            {
+              "name": "sinh_negative_large",
+              "result": "-9.850355570085234969444396761216616e433",
+              "ok": true
+            },
+            {
+              "name": "expm1_tiny",
+              "result": "1.000000000000000000000000000000000e-100",
+              "ok": true
+            },
+            {
+              "name": "log1p_tiny",
+              "result": "1.000000000000000000000000000000000e-100",
+              "ok": true
+            },
+            {
+              "name": "sin_huge",
+              "result": "-0.9986569314478432362970317940732585",
+              "ok": true
+            },
+            {
+              "name": "odd_root",
+              "result": "-2.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "exp_tail",
+              "result": "1.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "gaussian_whole",
+              "result": "1.772453850905516027298167483341145",
+              "ok": true
+            },
+            {
+              "name": "cauchy_whole",
+              "result": "3.141592653589793238462643383279503",
+              "ok": true
+            },
+            {
+              "name": "pv_inverse_x",
+              "result": "0.6931471805599453094172321214581766",
+              "ok": true
+            },
+            {
+              "name": "pv_exp_x",
+              "result": "2.114501750751457029143684709791756",
+              "ok": true
+            },
+            {
+              "name": "root_cubic",
+              "result": "1.259921049894873164767210607278228",
+              "ok": true
+            },
+            {
+              "name": "root_cubic_bisection",
+              "result": "1.259921049894873164767210607278228",
+              "ok": true
+            },
+            {
+              "name": "root_cos_minus_x",
+              "result": "0.7390851332151606416553120876738734",
+              "ok": true
+            },
+            {
+              "name": "root_gaussian_integral",
+              "result": "0.5510394276090267041122526889552714",
+              "ok": true
+            },
+            {
+              "name": "endpoint_log",
+              "result": "-1.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "endpoint_inverse_sqrt",
+              "result": "2.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "endpoint_inverse_sqrt_right",
+              "result": "2.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "divergent_odd_whole_rejected",
+              "result": "1.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "infinity_pv_odd",
+              "result": "0.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "laurent_pv_odd",
+              "result": "1.068147180559945309417232121458177",
+              "ok": true
+            },
+            {
+              "name": "laurent_pv_even_rejected",
+              "result": "1.000000000000000000000000000000000",
+              "ok": true
+            },
+            {
+              "name": "li_tiny",
+              "result": "-4.324245377202094772118703727924901e-103",
+              "ok": true
+            }
+          ],
+          "output_origin": "Actual interpreter stdout.",
+          "elf": "build/mp-rv32-xcal/mp_suite_128.elf",
+          "elf_sha256": "1534d8fac9ca6004fb92307e71a755d5f052743baab461ffe0643f83adcf4c81",
+          "output_identical": true
+        },
+        "retired_reduction_percent": 13.545572187007982,
+        "passed": true
+      }
+    },
+    {
+      "precision_bits": 256,
+      "cases": 60,
+      "host_results": [
+        {
+          "name": "add",
+          "result": "1.625000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "sub",
+          "result": "-0.8750000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "mul",
+          "result": "0.4687500000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "div",
+          "result": "0.3000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "pow",
+          "result": "0.2934533587637413718595910310922543393395113017702729792787142047520293952",
+          "ok": true
+        },
+        {
+          "name": "sqrt",
+          "result": "0.6123724356957945245493210186764728479914868701641675321081731418127400944",
+          "ok": true
+        },
+        {
+          "name": "exp",
+          "result": "1.454991414618201336053793691987518508346842020964415681195241328184141954",
+          "ok": true
+        },
+        {
+          "name": "exp2",
+          "result": "1.296839554651009665933754117792451159835345149424965512807790522629014626",
+          "ok": true
+        },
+        {
+          "name": "expm1",
+          "result": "0.4549914146182013360537936919875185083468420209644156811952413281841419543",
+          "ok": true
+        },
+        {
+          "name": "log",
+          "result": "-0.9808292530117262368564511274520039995790098452580163106273456948426865727",
+          "ok": true
+        },
+        {
+          "name": "log2",
+          "result": "-1.415037499278843818546261056052183491240185592307518939544247345458901772",
+          "ok": true
+        },
+        {
+          "name": "log10",
+          "result": "-0.4259687322722811483461887809183637711044407801956297591014167430760954150",
+          "ok": true
+        },
+        {
+          "name": "log1p",
+          "result": "0.3184537311185346158102472135905995955952064508566514128565276806503927580",
+          "ok": true
+        },
+        {
+          "name": "sin",
+          "result": "0.3662725290860475613729093517162641571764130143973579028685313209067050189",
+          "ok": true
+        },
+        {
+          "name": "cos",
+          "result": "0.9305076219123142911494767922295555080951910018715100112894050426813774584",
+          "ok": true
+        },
+        {
+          "name": "tan",
+          "result": "0.3936265759256327582294137871012180981856966444080712949818309739116951586",
+          "ok": true
+        },
+        {
+          "name": "asin",
+          "result": "0.3843967744956390830381948729670469737527794843065650415505837547907983464",
+          "ok": true
+        },
+        {
+          "name": "acos",
+          "result": "1.186399552299257536193126818672704468345805215380987868936888541363109857",
+          "ok": true
+        },
+        {
+          "name": "atan",
+          "result": "0.3587706702705722203959200639264604997769756558809157796403988667547031842",
+          "ok": true
+        },
+        {
+          "name": "atan2",
+          "result": "0.2914567944778670919956046214328911935031675990120654192722060830872990149",
+          "ok": true
+        },
+        {
+          "name": "sinh",
+          "result": "0.3838510679136145687542956764205024589560949985959473060062922192192588336",
+          "ok": true
+        },
+        {
+          "name": "cosh",
+          "result": "1.071140346704586767299498015567016049390747022368468375188949108964883121",
+          "ok": true
+        },
+        {
+          "name": "tanh",
+          "result": "0.3583573983507859463193602315531580424684424964391520439659034873610917504",
+          "ok": true
+        },
+        {
+          "name": "asinh",
+          "result": "0.3667246042301367654909666603586211269867001463846966571145769105516630518",
+          "ok": true
+        },
+        {
+          "name": "acosh",
+          "result": "0.8410193220114457384894851961263047161330910062908026699591073736461816984",
+          "ok": true
+        },
+        {
+          "name": "atanh",
+          "result": "0.3942286801821350847305921223694708301480527498344497266529599088281973181",
+          "ok": true
+        },
+        {
+          "name": "sec",
+          "result": "1.074682223392076924381378789692650518521350798452700350437532314513924582",
+          "ok": true
+        },
+        {
+          "name": "csc",
+          "result": "2.730207483742446608606826242061337927127439070126162353914721388436995824",
+          "ok": true
+        },
+        {
+          "name": "cot",
+          "result": "2.540478873024387475715742871988304110856426816525126048388994070704487859",
+          "ok": true
+        },
+        {
+          "name": "asec",
+          "result": "0.7564563846683713095677617062260853691732889959769554864747057436052694052",
+          "ok": true
+        },
+        {
+          "name": "acsc",
+          "result": "0.8143399421265253096635599854136660729252957037105974240127665525486387980",
+          "ok": true
+        },
+        {
+          "name": "acot",
+          "result": "1.212025656524324398835401627713290942321609043806637130847073429399205019",
+          "ok": true
+        },
+        {
+          "name": "sech",
+          "result": "0.9335844766528930015620422169316382418809097115975294928069746357998889453",
+          "ok": true
+        },
+        {
+          "name": "csch",
+          "result": "2.605177068896547513495646235595061535521649829850265612233438573150070736",
+          "ok": true
+        },
+        {
+          "name": "coth",
+          "result": "2.790510268804687031027766210619889408977814119675868457736095404973209158",
+          "ok": true
+        },
+        {
+          "name": "asech",
+          "result": "1.636806517756479835762593496013456561495429463351648878258400556479937814",
+          "ok": true
+        },
+        {
+          "name": "acsch",
+          "result": "1.707411436043130599511245700651054185822466306019030518242630480386685122",
+          "ok": true
+        },
+        {
+          "name": "acoth",
+          "result": "0.9229133452491653843068910974826639162949443517381896834016329513858992044",
+          "ok": true
+        },
+        {
+          "name": "sinh_negative_large",
+          "result": "-9.850355570085234969444396761216615626584689926619228949764014956925319254e433",
+          "ok": true
+        },
+        {
+          "name": "expm1_tiny",
+          "result": "1.000000000000000000000000000000000000000000000000000000000000000000000000e-100",
+          "ok": true
+        },
+        {
+          "name": "log1p_tiny",
+          "result": "1.000000000000000000000000000000000000000000000000000000000000000000000000e-100",
+          "ok": true
+        },
+        {
+          "name": "sin_huge",
+          "result": "-0.3723761236612766882620866955531642957196678835674347023644153882967192240",
+          "ok": true
+        },
+        {
+          "name": "odd_root",
+          "result": "-2.000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "exp_tail",
+          "result": "1.000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "gaussian_whole",
+          "result": "1.772453850905516027298167483341145182797549456122387128213807789852911285",
+          "ok": true
+        },
+        {
+          "name": "cauchy_whole",
+          "result": "3.141592653589793238462643383279502884197169399375105820974944592307816406",
+          "ok": true
+        },
+        {
+          "name": "pv_inverse_x",
+          "result": "0.6931471805599453094172321214581765680755001343602552541206800094933936220",
+          "ok": true
+        },
+        {
+          "name": "pv_exp_x",
+          "result": "2.114501750751457029143684709791755918048107875139615799224207044956082533",
+          "ok": true
+        },
+        {
+          "name": "root_cubic",
+          "result": "1.259921049894873164767210607278228350570251464701507980081975112155299677",
+          "ok": true
+        },
+        {
+          "name": "root_cubic_bisection",
+          "result": "1.259921049894873164767210607278228350570251464701507980081975112155299677",
+          "ok": true
+        },
+        {
+          "name": "root_cos_minus_x",
+          "result": "0.7390851332151606416553120876738734040134117589007574649656806357732846549",
+          "ok": true
+        },
+        {
+          "name": "root_gaussian_integral",
+          "result": "0.5510394276090267041122526889552714100993026747745071730802338316571877950",
+          "ok": true
+        },
+        {
+          "name": "endpoint_log",
+          "result": "-1.000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "endpoint_inverse_sqrt",
+          "result": "2.000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "endpoint_inverse_sqrt_right",
+          "result": "2.000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "divergent_odd_whole_rejected",
+          "result": "1.000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "infinity_pv_odd",
+          "result": "0.000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "laurent_pv_odd",
+          "result": "1.068147180559945309417232121458176568075500134360255254120680009493393622",
+          "ok": true
+        },
+        {
+          "name": "laurent_pv_even_rejected",
+          "result": "1.000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "li_tiny",
+          "result": "-4.324245377202094772118703727924900862833977371556509025942495456785404613e-103",
+          "ok": true
+        }
+      ],
+      "host_seconds": 1.7480951929974253,
+      "errors": [],
+      "rv32_seconds": 11.654248030998133,
+      "host_target_identical": true
+    },
+    {
+      "precision_bits": 512,
+      "cases": 60,
+      "host_results": [
+        {
+          "name": "add",
+          "result": "1.62500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "sub",
+          "result": "-0.875000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "mul",
+          "result": "0.468750000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "div",
+          "result": "0.300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "pow",
+          "result": "0.293453358763741371859591031092254339339511301770272979278714204752029395197415376639131613483211045509910322815519365476022640549182632697340001990330",
+          "ok": true
+        },
+        {
+          "name": "sqrt",
+          "result": "0.612372435695794524549321018676472847991486870164167532108173141812740094364328756634964858276160058704648650306653547281214716364959439335406445987809",
+          "ok": true
+        },
+        {
+          "name": "exp",
+          "result": "1.45499141461820133605379369198751850834684202096441568119524132818414195431929187233659015539130445296957765150762850024768088517713638667701527032058",
+          "ok": true
+        },
+        {
+          "name": "exp2",
+          "result": "1.29683955465100966593375411779245115983534514942496551280779052262901462564734435561459590757239550541606859340173894680746769304964931726951370216699",
+          "ok": true
+        },
+        {
+          "name": "expm1",
+          "result": "0.454991414618201336053793691987518508346842020964415681195241328184141954319291872336590155391304452969577651507628500247680885177136386677015270320578",
+          "ok": true
+        },
+        {
+          "name": "log",
+          "result": "-0.980829253011726236856451127452003999579009845258016310627345694842686572690475179943974226175523973838034413995754191458688556481343871850045210384138",
+          "ok": true
+        },
+        {
+          "name": "log2",
+          "result": "-1.41503749927884381854626105605218349124018559230751893954424734545890177220564143747771952508191175790901933752494083265628244755893907517785791604938",
+          "ok": true
+        },
+        {
+          "name": "log10",
+          "result": "-0.425968732272281148346188780918363771104440780195629759101416743076095415039612405417813400706942214611588738806040940243721334501175343166708733295043",
+          "ok": true
+        },
+        {
+          "name": "log1p",
+          "result": "0.318453731118534615810247213590599595595206450856651412856527680650392758004152566257464727013378728788711282826425941321199008451321395724257290135896",
+          "ok": true
+        },
+        {
+          "name": "sin",
+          "result": "0.366272529086047561372909351716264157176413014397357902868531320906705018896841972388096228526381106022732759618556882117469760550281577221754907675292",
+          "ok": true
+        },
+        {
+          "name": "cos",
+          "result": "0.930507621912314291149476792229555508095191001871510011289405042681377458401395098154150127933027989967902579923507390259863710651580964159677671051026",
+          "ok": true
+        },
+        {
+          "name": "tan",
+          "result": "0.393626575925632758229413787101218098185696644408071294981830973911695158579938801545799387878799726904968664906491328126237834999597581746420734374636",
+          "ok": true
+        },
+        {
+          "name": "asin",
+          "result": "0.384396774495639083038194872967046973752779484306565041550583754790798346409312535087190509879250457717176497534101871156418786344896293584807658211420",
+          "ok": true
+        },
+        {
+          "name": "acos",
+          "result": "1.18639955229925753619312681867270446834580521538098786893688854136310985673379196422682690279180807627389754572253928216712813595987899753105502149264",
+          "ok": true
+        },
+        {
+          "name": "atan",
+          "result": "0.358770670270572220395920063926460499776975655880915779640398866754703184221129328743264409269425373070784067409590929393345243560747173249907537108424",
+          "ok": true
+        },
+        {
+          "name": "atan2",
+          "result": "0.291456794477867091995604621432891193503167599012065419272206083087299014910508998071513648708762524048234355741027247408225868375094477386179661899494",
+          "ok": true
+        },
+        {
+          "name": "sinh",
+          "result": "0.383851067913614568754295676420502458956094998595947306006292219219258833630690417513840008226218954965783617353144788994558099600749097450034565634019",
+          "ok": true
+        },
+        {
+          "name": "cosh",
+          "result": "1.07114034670458676729949801556701604939074702236846837518894910896488312068860145482275014716508549800379403415448371125312278557638728922698070468656",
+          "ok": true
+        },
+        {
+          "name": "tanh",
+          "result": "0.358357398350785946319360231553158042468442496439152043965903487361091750364209611192879369992019672084538410205745251940372901465843033456987026878647",
+          "ok": true
+        },
+        {
+          "name": "asinh",
+          "result": "0.366724604230136765490966660358621126986700146384696657114576910551663051771544378629222046073444978077765078900120034250534684683971988864379945297914",
+          "ok": true
+        },
+        {
+          "name": "acosh",
+          "result": "0.841019322011445738489485196126304716133091006290802669959107373646181698359503382090153706297281237631295465354136546616184301876312208967826600173409",
+          "ok": true
+        },
+        {
+          "name": "atanh",
+          "result": "0.394228680182135084730592122369470830148052749834449726652959908828197318102789474222460414954727590307374711433211217811265781964635555597860842886669",
+          "ok": true
+        },
+        {
+          "name": "sec",
+          "result": "1.07468222339207692438137878969265051852135079845270035043753231451392458187684645745777873249755128167057494094552478703878885995904649083673691561329",
+          "ok": true
+        },
+        {
+          "name": "csc",
+          "result": "2.73020748374244660860682624206133792712743907012616235391472138843699582426452304010778590736784347902683270228667341918714095649316410209562318174408",
+          "ok": true
+        },
+        {
+          "name": "cot",
+          "result": "2.54047887302438747571574287198830411085642681652512604838899407070448785889795273735401873389006416312503064043229401843106293371431392402381120657619",
+          "ok": true
+        },
+        {
+          "name": "asec",
+          "result": "0.756456384668371309567761706226085369173288995976955486474705743605269405181507750333348178528603968525695890727425173434632772612621872693758407003895",
+          "ok": true
+        },
+        {
+          "name": "acsc",
+          "result": "0.814339942126525309663559985413666072925295703710597424012766552548638797961596748980669234142454565465378152529215979888914149692153418422104272700169",
+          "ok": true
+        },
+        {
+          "name": "acot",
+          "result": "1.21202565652432439883540162771329094232160904380663713084707342939920501892197517057075300340163316092028997584705022393020167874402811786595514259564",
+          "ok": true
+        },
+        {
+          "name": "sech",
+          "result": "0.933584476652893001562042216931638241880909711597529492806974635799888945310066221742123013168551961416735938357941372255938193552685806301481470798268",
+          "ok": true
+        },
+        {
+          "name": "csch",
+          "result": "2.60517706889654751349564623559506153552164982985026561223343857315007073599616439941560837592776374192827627681946898560598213096538019090308856479317",
+          "ok": true
+        },
+        {
+          "name": "coth",
+          "result": "2.79051026880468703102776621061988940897781411967586845773609540497320915825251810291347550691994200309137997187812564914003658271541391948152101413107",
+          "ok": true
+        },
+        {
+          "name": "asech",
+          "result": "1.63680651775647983576259349601345656149542946335164887825840055647993781447959421544848039444355564078645418897212223749809154425224441761324419847078",
+          "ok": true
+        },
+        {
+          "name": "acsch",
+          "result": "1.70741143604313059951124570065105418582246630601903051824263048038668512166423443376506003637172442537438794060549340226472799987001351343524531590994",
+          "ok": true
+        },
+        {
+          "name": "acoth",
+          "result": "0.922913345249165384306891097482663916294944351738189683401632951385899204422794160920271314501003903504535302077396135303326974782375400395105915728885",
+          "ok": true
+        },
+        {
+          "name": "sinh_negative_large",
+          "result": "-9.85035557008523496944439676121661562658468992661922894976401495692531925391220596737489038281513444965481908993760113467991490865272306449616313918301e433",
+          "ok": true
+        },
+        {
+          "name": "expm1_tiny",
+          "result": "1.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005000000000000000000000000000000000000000000000000e-100",
+          "ok": true
+        },
+        {
+          "name": "log1p_tiny",
+          "result": "9.99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999950000000000000000000000000000000000000000000000000e-101",
+          "ok": true
+        },
+        {
+          "name": "sin_huge",
+          "result": "-0.372376123661276688262086695553164295719667883567434702364415388296719224043756441188736600416203023218675585484997966580238612528137305798521625660886",
+          "ok": true
+        },
+        {
+          "name": "odd_root",
+          "result": "-2.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "exp_tail",
+          "result": "1.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "gaussian_whole",
+          "result": "1.77245385090551602729816748334114518279754945612238712821380778985291128459103218137495065673854466541622682362428257066623615286572442260252509370960",
+          "ok": true
+        },
+        {
+          "name": "cauchy_whole",
+          "result": "3.14159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706798214808651328230664709384460955058223172535940813",
+          "ok": true
+        },
+        {
+          "name": "pv_inverse_x",
+          "result": "0.693147180559945309417232121458176568075500134360255254120680009493393621969694715605863326996418687542001481020570685733685520235758130557032670751635",
+          "ok": true
+        },
+        {
+          "name": "pv_exp_x",
+          "result": "2.11450175075145702914368470979175591804810787513961579922420704495608253309294569827111096116127620692656932994881876333276452768470016069804489117042",
+          "ok": true
+        },
+        {
+          "name": "root_cubic",
+          "result": "1.25992104989487316476721060727822835057025146470150798008197511215529967651395948372939656243625509415431025603561566525939902404061373722845911030427",
+          "ok": true
+        },
+        {
+          "name": "root_cubic_bisection",
+          "result": "1.25992104989487316476721060727822835057025146470150798008197511215529967651395948372939656243625509415431025603561566525939902404061373722845911030427",
+          "ok": true
+        },
+        {
+          "name": "root_cos_minus_x",
+          "result": "0.739085133215160641655312087673873404013411758900757464965680635773284654883547594599376106931766531849801246643987163027714903691308420315780440574621",
+          "ok": true
+        },
+        {
+          "name": "root_gaussian_integral",
+          "result": "0.551039427609026704112252688955271410099302674774507173080233831657187794997509634203124785688488447113174398137121054337436284490101002657581001168658",
+          "ok": true
+        },
+        {
+          "name": "endpoint_log",
+          "result": "-1.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "endpoint_inverse_sqrt",
+          "result": "2.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "endpoint_inverse_sqrt_right",
+          "result": "2.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "divergent_odd_whole_rejected",
+          "result": "1.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "infinity_pv_odd",
+          "result": "0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "laurent_pv_odd",
+          "result": "1.06814718055994530941723212145817656807550013436025525412068000949339362196969471560586332699641868754200148102057068573368552023575813055703267075164",
+          "ok": true
+        },
+        {
+          "name": "laurent_pv_even_rejected",
+          "result": "1.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "li_tiny",
+          "result": "-4.32424537720209477211870372792490086283397737155650902594249545678540461317586243634367677670755938150077682086479718723065428545998195749080238426123e-103",
+          "ok": true
+        }
+      ],
+      "host_seconds": 8.72442323499854,
+      "errors": [],
+      "rv32_seconds": 50.93575408000106,
+      "host_target_identical": true
+    }
+  ],
+  "heap_validation": {
+    "heap_stress_passed": true,
+    "operations": 10000,
+    "coalesced": true,
+    "rv32_seconds": 0.16385804399760673
+  },
+  "native_512_regressions": {
+    "baseline": {
+      "exit_code": 0,
+      "retired_instructions": 23160773353,
+      "executed_instructions_including_ecall": 23160773403,
+      "serviced_ecalls": 50,
+      "custom_count": 0,
+      "custom_histogram": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+      "opcode_histogram": {
+        "0x03": 3362674028,
+        "0x13": 4775119519,
+        "0x17": 29380854,
+        "0x23": 2066549787,
+        "0x33": 10388800117,
+        "0x37": 93118431,
+        "0x63": 2153233939,
+        "0x67": 103185105,
+        "0x6f": 188711573,
+        "0x73": 50
+      },
+      "interpreter_seconds": 118.94322038099926,
+      "program_output": [
+        {
+          "name": "endpoint_log",
+          "result": "-1.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "endpoint_inverse_sqrt",
+          "result": "2.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "endpoint_inverse_sqrt_right",
+          "result": "2.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "infinity_pv_odd",
+          "result": "0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "laurent_pv_odd",
+          "result": "1.06814718055994530941723212145817656807550013436025525412068000949339362196969471560586332699641868754200148102057068573368552023575813055703267075164",
+          "ok": true
+        },
+        {
+          "name": "laurent_pv_even_rejected",
+          "result": "1.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "li_tiny",
+          "result": "-4.32424537720209477211870372792490086283397737155650902594249545678540461317586243634367677670755938150077682086479718723065428545998195749080238426123e-103",
+          "ok": true
+        }
+      ],
+      "output_origin": "Actual interpreter stdout.",
+      "elf": "build/mp-rv32/mp_regressions_512.elf",
+      "elf_sha256": "d2ed300842ff34a249a7c4c99f30a4346f190a268e55550b991587ac13d0e93e",
+      "output_identical": true
+    },
+    "xcal": {
+      "exit_code": 0,
+      "retired_instructions": 20029220220,
+      "executed_instructions_including_ecall": 20029220270,
+      "serviced_ecalls": 50,
+      "custom_count": 2087352564,
+      "custom_histogram": [
+        0,
+        0,
+        0,
+        0,
+        1043676282,
+        1043676282,
+        0,
+        0
+      ],
+      "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+      "opcode_histogram": {
+        "0x03": 3362672078,
+        "0x0b": 2087352564,
+        "0x13": 4774320243,
+        "0x17": 29380854,
+        "0x23": 2066545903,
+        "0x33": 5170699530,
+        "0x37": 93118431,
+        "0x63": 2153233939,
+        "0x67": 103185105,
+        "0x6f": 188711573,
+        "0x73": 50
+      },
+      "interpreter_seconds": 109.3058428430013,
+      "program_output": [
+        {
+          "name": "endpoint_log",
+          "result": "-1.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "endpoint_inverse_sqrt",
+          "result": "2.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "endpoint_inverse_sqrt_right",
+          "result": "2.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "infinity_pv_odd",
+          "result": "0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "laurent_pv_odd",
+          "result": "1.06814718055994530941723212145817656807550013436025525412068000949339362196969471560586332699641868754200148102057068573368552023575813055703267075164",
+          "ok": true
+        },
+        {
+          "name": "laurent_pv_even_rejected",
+          "result": "1.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "ok": true
+        },
+        {
+          "name": "li_tiny",
+          "result": "-4.32424537720209477211870372792490086283397737155650902594249545678540461317586243634367677670755938150077682086479718723065428545998195749080238426123e-103",
+          "ok": true
+        }
+      ],
+      "output_origin": "Actual interpreter stdout.",
+      "elf": "build/mp-rv32-xcal/mp_regressions_512.elf",
+      "elf_sha256": "a826cf40fcf3e24b27db4d2c164586d868f52b78beb98e9a71178eb870bb795b",
+      "output_identical": true
+    },
+    "retired_reduction_percent": 13.520935096903282,
+    "passed": true,
+    "selected_cases": [
+      "endpoint_log",
+      "endpoint_inverse_sqrt",
+      "endpoint_inverse_sqrt_right",
+      "infinity_pv_odd",
+      "laurent_pv_odd",
+      "laurent_pv_even_rejected",
+      "li_tiny"
+    ],
+    "precision_bits": 512
+  },
+  "source_sha256": {
+    "src/xc_mp.c": "ba74a22e1a78ae68d68b8ae462836394a2adbc0920dfa50180577aacc467c92b",
+    "include/xc_mp.h": "2360812d09286c1d792ea32fcb665d6c8e20edc913240e7ee66a9262e1ea1e28",
+    "include/xcal.h": "7abec8fdb643fad62af9a18b856b89b331c4e3a18963c71deeb9a6fdf9c8b69f",
+    "src/xcal_ref.c": "2132424245bacb882d1c77872fe3cfccc1c43f9db882bea26103409c6188aa55",
+    "vendor/libbf-2025-06-03/target/minilibc.c": "22ab1dd6b111ff15e6978551e10cb9377dae93f70a74142cb9f6d8fe3ad3599f",
+    "tools/build_mp.py": "85c030a072dec488a88a8de2d225eeaf63b961beffcd188cfde18dff862d24b4",
+    "tools/rv32fast.c": "b49f811f0964dee6c786cb2ad9620a25119549b1d7148c495d4e7c72044bf041",
+    "examples/mp_demo.c": "5cbcc23c5d95b228a05f9cdd15e00b2f1cb0ea18aaf5d303e588a61c0ef5f8c9",
+    "tests/mp_suite.c": "40fff6382f1c4fb5f715169988a0cdc285a4f7639c97e7bc5c9d8756790e7d76",
+    "tests/test_mp.py": "6bd9da580181feb32ce664519d3dacc52144293ddaa2b7618b54050d3084ef8c",
+    "vendor/libbf-2025-06-03/libbf.c": "8abc36c9feaeaeb04729e3494c6b693611a518442d11c6546c86bc08b30a1228",
+    "vendor/libbf-2025-06-03/libbf.h": "6376f2965cef49ad9e1351ff99e3dce4c6e9961d9e59e75de45aad63a1724c8a",
+    "vendor/libbf-2025-06-03/cutils.c": "a1ec96510f657c9f585d42083c527b25cbccd480a28d31c6fa2d25f705ccaeeb",
+    "vendor/libbf-2025-06-03/cutils.h": "92084de8f384cdd746f9fc86d8378acd178dc726cb79fbed3dbd3c642aa475a2"
+  },
+  "elf_sha256": {
+    "build/mp-host/mp_demo_128": "375e560a9ed97157f9866047f220ab7a973e75f2c7af6bea13b13be4e1c6b534",
+    "build/mp-host/mp_suite_128": "bfcecf866b55595e50d2173da197c6927ffe37e5f837e4e42baa3e31ca8e90a6",
+    "build/mp-host/mp_demo_256": "8e0abecf1c3ca8deafd41643e2ddcbdc72f1bef573e130d78956f284205c7a22",
+    "build/mp-host/mp_suite_256": "2a58a56cc8b01614bd39e3c9dbbe24a10eed20c8cc46a61bb9fda7ed4c1f4a6e",
+    "build/mp-host/mp_demo_512": "5bb7baeffad03a231832788dc2d5540378567cb4258d36a6cd4386eee70c28de",
+    "build/mp-host/mp_suite_512": "4d8ace724361ac5348f4bf2da44c9be59a5d8efbb017768bf49eabee487e7e62",
+    "build/mp-rv32/mp_demo_128.elf": "c1017fe17b51ad4491518a8aafddcad3c29d2c39c3afbca7019545fa34b1239d",
+    "build/mp-rv32/mp_demo_256.elf": "7eeab77c39650ee67e17656073c8f1e85e68be1b373b066019e9731b5a67ed70",
+    "build/mp-rv32/mp_demo_512.elf": "da67fbda98a16857bc442fc0c284ccfbea6642256cb10e5b71c7e95d8d2f1dd3",
+    "build/mp-rv32/mp_suite_128.elf": "1c44c23a6fc138835da05a3efa7eafc1e4f4645728dfbd970c3f7a90cba0d06c",
+    "build/mp-rv32/mp_suite_256.elf": "c8ee56cf7b67f6c2525f305286f3f800dd5f8e7d0217b131852cd798699cc370",
+    "build/mp-rv32/mp_suite_512.elf": "f571d4534c1e30579b4da32517e5a162dfd2c072daf4adfb5dc6f89a471f60bf",
+    "build/mp_heap.elf": "d6c55ef015b4bc86351896a58d853d3dddbf70dd614bb1298563222f863054da",
+    "build/mp-rv32-xcal/mp_demo_128.elf": "5eba9bd43dd664e0d41bff72c3d9b54c4c65d673158bb4b1bbdd4f806016d5d7",
+    "build/mp-rv32-xcal/mp_demo_256.elf": "85b4f7fd9915bf7f18e279f139bcc9a3407b426b4081f5bb1a65a1a54b904fee",
+    "build/mp-rv32-xcal/mp_demo_512.elf": "c42e4503e044f945c8e17036b1ced8aa4e4c22b64cae6ab603008b4eeda906e8",
+    "build/mp-rv32-xcal/mp_suite_128.elf": "1534d8fac9ca6004fb92307e71a755d5f052743baab461ffe0643f83adcf4c81",
+    "build/mp-rv32/mp_regressions_512.elf": "d2ed300842ff34a249a7c4c99f30a4346f190a268e55550b991587ac13d0e93e",
+    "build/mp-rv32-xcal/mp_regressions_512.elf": "a826cf40fcf3e24b27db4d2c164586d868f52b78beb98e9a71178eb870bb795b"
+  }
+}

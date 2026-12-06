@@ -1,0 +1,125 @@
+Xcal 專案補充審查：閱讀範圍、貢獻與重現結果
+2026-12-06
+
+直接回答
+前面的審查沒有讀完整份專案。當時讀了 ISA、參考算術、模擬器、CPU／運算單元及部分測試和效能紀錄，卻沒有讀完高精度前端、任意精度數值層和整套建置／驗證流程，就回答整份專案的貢獻，判斷範圍超過了閱讀範圍。先前把討論集中在飽和運算，漏掉了主要軟體部分。
+
+本次補讀的範圍
+已閱讀 src、include、rtl、tools、tests、examples 下全部 45 個原始碼檔案，以及 Makefile、依賴清單、專案文件和 vendor 的本地移植程式。基準 RTL 以完整差異比對覆核，未改動部分與已讀的優化 RTL 相同。
+原 ZIP 共 340 個檔案，其中校驗清單列出其餘 339 個檔案。前次已核對全部清單；本次另核對 musl 64 個、libbf 6 個上游來源清單項目，沒有雜湊差異。
+第三方函式庫本體沒有全部逐行審讀；二進位產物與每行綜合日誌也沒有當作已逐行讀過的原始碼。這份紀錄不宣稱整份 ZIP 每一行已審完、每個結果已重新執行。
+
+專案實際包含什麼
+1. 指令與處理器
+   六條 CUSTOM-0 指令：定點 MAC、DIFF、TRAP、整數平方根，以及無號 limb 乘加的低／高兩半。具有 C 參考、GNU inline assembly、Python 與 C 指令解譯器、可綜合多週期 RV32IM CPU 和獨立 RTL 單元。CPU 實際接入第三來源暫存器讀取、等待／寫回和非法指令例外。
+   RTL 捨入電路有一個保留的結構基準，可從兩份實際來源抽出電路作 SAT 等價證明。這是局部電路等價，不是全 CPU 形式驗證。
+
+2. binary64 數值層
+   musl 提供初等函數本體，本地另有穩定複合公式、前向自動微分、7/15 Gauss–Kronrod 自適應積分、區間誤差優先細分、補償加總、瑕積分、主值和 bracketed 求根。這些功能有實際 C 程式；不能把上游初等函數演算法列成本專案從零發明的演算法。
+
+3. 任意精度數值層及其 ISA 接點
+   src/xc_mp.c 在 libbf 上實作穩定複合公式、tanh–sinh 積分、端點距離計算、節點快取、逐步提高工作精度的 Newton／二分求根、有限／無窮主值以及 li 的積分實作。
+   tools/build_mp.py 在可重建的 libbf 副本中替換七個乘加位置；include/xcal.h 以兩條 XUMAC 指令重建精確的 64 位結果。此路徑確實把任意精度函數、積分、求根接到自訂指令。UMAC 不做定點飽和，前面只談飽和不足以描述這一層。
+   target/minilibc.c 提供 2 MiB heap、分級 free lists、相鄰空間合併及必要字串／輸出支援，讓 freestanding RV32 程式能執行。
+
+4. 高精度證書前端
+   tools/highprec.py 的 851 行包含 AST 白名單、原式定義域保留、分支處理、端點代換、無窮尾界、Laurent 主部扣除與補償、interval Newton、精確有理數界和十進位顯示誤差檢查。
+   區間算術與具誤差界的積分後端來自 FLINT／Arb。這個 Python 前端在主機執行，供計算及驗證使用；不是已搬上自訂 CPU 的硬體加速程式。
+   certify_examples.py 把獨立參考區間與 C／RV32 輸出的十進位字串連起來，檢查整段輸出是否落在正確捨入範圍內。512 位元 MP 與 512 位十進位證書是不同精度。
+
+本次實際重跑
+使用本機 GCC 16.2.0 重新編譯未修改的 libbf、cutils、xc_mp.c、mp_demo.c 和 mp_suite.c。Windows MinGW 的預處理相容問題以工作目錄中的外部強制包含標頭處理：先載入 _mingw.h，再取消 __SIZEOF_INT128__ 以維持專案的 32 位 limb ABI。原 ZIP 和解壓後的專案原始碼未被修改。
+
+－128、256、512 位元各一個 MP 示範程式：三個都成功執行，完整 JSON 輸出與封包紀錄相同，包括 li 根、Gaussian 積分、Euler 常數、狀態和工作量計數。
+－三種精度各 60 個 suite 案例，共 180 個：新執行結果與封包紀錄相同。這是重現比對；本次沒有重新執行 mpmath oracle。
+－512 位元 Newton 對照：在暫存副本只更換中間精度停滯時的處理，積分 callback 評估次數由 33,249 降為 12,823，減少 61.433%；列印的數值結果相同。
+－512 位元節點快取對照：關閉快取產生 7,128 個節點；啟用後產生 3,549 個、重用 3,579 個。列印數值相同，含首次建立快取的工作。
+－封包內 25 個積分、5 個根，共 30 份證書的精確有理數誤差欄位：全部通過內部算術一致性檢查。
+－這次新產生的三種精度 li 根與 Gaussian 字串，共 6 個：其捨入範圍全部包含封包所存的 512 位十進位參考區間。
+最後兩項沒有重新證明所存區間確實包含真值；重新生成該區間仍需要 FLINT／Arb。
+
+此前已獨立執行的檢查
+－新編譯 C 參考與獨立整數／Fraction／isqrt 對照：82,136 次，沒有差異。
+－Python 指令解譯器測試：12 個通過，2 個因缺少 RISC-V GCC／QEMU 跳過。
+－18 個既有 benchmark ELF 重新經 Python RV32 解譯器執行：九對基準／自訂版本輸出相同，且指令數與封包紀錄相符。這是重跑既有機器碼，不是重新編譯 RV32。
+
+效能數字如何解讀
+封包的 512 位元 MP 紀錄將三種設定分開：
+  無節點快取、RV32IM：19,160,340,120 條退休指令。
+  有節點快取、RV32IM：14,024,607,521 條。
+  有節點快取、Xcal：12,453,564,706 條。
+因此快取單獨減少 26.804%，相同快取設定下 XUMAC 另外減少 11.202%，合併相對第一組減少 35.003%。本次只重新驗證主機的數值／演算法工作量，沒有重跑這數百億條 RV32 指令，也沒有把上述比例當作新測得的硬體時間。
+封包另有真正 clocked RTL 的九對 benchmark 紀錄，例如多項式／導數從 278,625 降為 28,908 cycles；這與 MP 指令數是不同實驗。
+
+需要保留的問題與範圍
+－三個單獨 Q16 MAC／DIFF／TRAP benchmark，各 128 次操作都觸發飽和，對正常數值工作負載的代表性不足。然而多項式／導數 2,048 次 MAC、取樣積分 384 次自訂算術均沒有飽和，不能把前述問題擴大成整份專案只有飽和數據。
+－基礎 CPU 與加入 Xcal 後的 generic hardware cells 為 21,086 與 33,009，增加約 56.54%。成本與收益必須一起評估。沒有製程時序、Fmax、功耗或 FPGA 實機結果，不能把週期比直接宣稱為同幅度的實際時間加速。
+－MP 整體工作負載沒有完整 RTL 執行結果；其現有端到端效能證據是指令解譯器的退休指令數。
+－C 積分和求根層提供近似值／收斂狀態；嚴格區間承諾來自另一條證書路徑。個別案例的證書不等於任意輸入都獲得正確性證明。
+－verification_run.json 明確記錄重用 mp_validation.json；不能把該次全套驗證說成每個 MP 結果都在那次重新跑出。
+－本機缺少 python-flint、SymPy、mpmath，以及 RISC-V GCC、QEMU、Icarus Verilog、Yosys。這次未重跑證書產生、跨平台差分、RTL、SAT 或綜合；現有記錄與原始碼已檢查。
+
+對專題價值的修正
+這份封包已具有「數值工作負載的 RISC-V 自訂指令、軟體整合、驗證與成本／效能評估」所需的實作基礎。其可交代的工作包含 ISA 與 CPU 整合、七個多字乘加接點、數值方法實作及穩定性處理、Newton／節點快取的控制變因比較、局部 RTL 等價與成本比較，以及把目標程式輸出連到誤差證書的流程。
+把它只概括成飽和乘加，或把它當成只有說明文件的點子，均不能反映原始碼。另一方面，封包中的工程工作量、演算法原創性、學生能否解釋實作，以及課程最終評價，是不同問題；這次檢查建立的是前述實作與證據，不是教師的核准。
+
+逐檔閱讀清單
+  src/xc_mp.c
+  src/xcal_ref.c
+  src/xcalculus.c
+  include/target_io.h
+  include/xc_math.h
+  include/xc_mp.h
+  include/xcal.h
+  include/xcalculus.h
+  rtl/rv32_xcal_core.sv
+  rtl/xcal_unit.sv
+  rtl/xcal_unit_magnitude.sv
+  tools/bench_mp_cache.py
+  tools/bench_mp_newton.py
+  tools/benchmark.py
+  tools/build_math.py
+  tools/build_mp.py
+  tools/build_project.py
+  tools/certify_examples.py
+  tools/highprec.py
+  tools/package.py
+  tools/report.py
+  tools/rv32emu.py
+  tools/rv32fast.c
+  tools/test_core.py
+  tools/test_rtl.py
+  tools/verify.py
+  tests/dual_probe.c
+  tests/integral_modes.c
+  tests/mp_heap.c
+  tests/mp_suite.c
+  tests/tb_core.sv
+  tests/tb_xcal.sv
+  tests/test_calculus.py
+  tests/test_dual.py
+  tests/test_fast.py
+  tests/test_highprec.py
+  tests/test_integral_modes.py
+  tests/test_math.py
+  tests/test_mp.py
+  tests/test_rv32emu.py
+  examples/kernel_bench.c
+  examples/linker.ld
+  examples/mp_demo.c
+  examples/numeric_demo.c
+  examples/start.S
+
+本地 vendor 適配程式
+  vendor/musl-1.2.5/adapter/compositions.c
+  vendor/musl-1.2.5/adapter/endian.h
+  vendor/musl-1.2.5/adapter/features.h
+  vendor/musl-1.2.5/adapter/fp_arch.h
+  vendor/musl-1.2.5/adapter/math.h
+  vendor/musl-1.2.5/adapter/rename.h
+  vendor/libbf-2025-06-03/target/assert.h
+  vendor/libbf-2025-06-03/target/inttypes.h
+  vendor/libbf-2025-06-03/target/minilibc.c
+  vendor/libbf-2025-06-03/target/stdio.h
+  vendor/libbf-2025-06-03/target/stdlib.h
+  vendor/libbf-2025-06-03/target/string.h

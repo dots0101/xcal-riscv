@@ -1,0 +1,329 @@
+{
+  "project": "musl",
+  "version": "1.2.5",
+  "upstream": "https://musl.libc.org/releases/musl-1.2.5.tar.gz",
+  "upstream_tar_sha256": "a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4",
+  "retrieval": "Debian upstream orig archive, checksum verified against Debian Sources index",
+  "files": [
+    {
+      "upstream_path": "src/math/exp.c",
+      "local_path": "vendor/musl-1.2.5/src/exp.c",
+      "sha256": "7db56f21ca9b8915d36dd5099b707aafeb6a736eae798e19b76b074764e75f34"
+    },
+    {
+      "upstream_path": "src/math/exp2.c",
+      "local_path": "vendor/musl-1.2.5/src/exp2.c",
+      "sha256": "b771de769e1b69b931d1f95baa39b429a73c9904e8b5607e1736771c6ace92b1"
+    },
+    {
+      "upstream_path": "src/math/expm1.c",
+      "local_path": "vendor/musl-1.2.5/src/expm1.c",
+      "sha256": "c4764166cea03420f2dfc1840a6a7615934192d851b96d5d2dcc321cc1e39460"
+    },
+    {
+      "upstream_path": "src/math/log.c",
+      "local_path": "vendor/musl-1.2.5/src/log.c",
+      "sha256": "a0694d8587a0d145d0f8ae87cbffba014d7988bc2ebcbfad94cea73b394c9ecc"
+    },
+    {
+      "upstream_path": "src/math/log2.c",
+      "local_path": "vendor/musl-1.2.5/src/log2.c",
+      "sha256": "281e4fc0f737419e245019d8bc8a8ca53032c2d88c31d08561e9e59dcb4b4640"
+    },
+    {
+      "upstream_path": "src/math/log10.c",
+      "local_path": "vendor/musl-1.2.5/src/log10.c",
+      "sha256": "ef9b4b1f0918cf1fcb797f9fa4d4ffe177bfa27f668d74a41d613bfbcd83850a"
+    },
+    {
+      "upstream_path": "src/math/log1p.c",
+      "local_path": "vendor/musl-1.2.5/src/log1p.c",
+      "sha256": "c76bbf714cd456a9f0de6e2c94853c27e7865581a2edfdef6d1f861739bbcb46"
+    },
+    {
+      "upstream_path": "src/math/pow.c",
+      "local_path": "vendor/musl-1.2.5/src/pow.c",
+      "sha256": "b06f0a08d74fcff8cced7afa2c0e47e301e3e8a19c0de5becdec28cd7b014027"
+    },
+    {
+      "upstream_path": "src/math/sqrt.c",
+      "local_path": "vendor/musl-1.2.5/src/sqrt.c",
+      "sha256": "688908f94c3edf7a439cb64094034a596a1fbff08445b9158a22874cb52ead4f"
+    },
+    {
+      "upstream_path": "src/math/cbrt.c",
+      "local_path": "vendor/musl-1.2.5/src/cbrt.c",
+      "sha256": "af442893d4048c0eb485b93b5628792fb796d45ffc0f88c682041366c7da611d"
+    },
+    {
+      "upstream_path": "src/math/sin.c",
+      "local_path": "vendor/musl-1.2.5/src/sin.c",
+      "sha256": "24e53a9d85f196f66919cc19247be5480bb607ef38844b1a24bc47c4fe4974ef"
+    },
+    {
+      "upstream_path": "src/math/cos.c",
+      "local_path": "vendor/musl-1.2.5/src/cos.c",
+      "sha256": "3a74e054057d636fa494bdd76a53a40db5cee618264f6ab31cb0538ba63c6bda"
+    },
+    {
+      "upstream_path": "src/math/tan.c",
+      "local_path": "vendor/musl-1.2.5/src/tan.c",
+      "sha256": "422d411bac962a1077ae394d14e54313012a6faa3476c20b2a66d3fb3f7a923f"
+    },
+    {
+      "upstream_path": "src/math/asin.c",
+      "local_path": "vendor/musl-1.2.5/src/asin.c",
+      "sha256": "9302dd0b2f302f7b7decce82e737ed250bae1bcc65c19eaf3d7ec19010892e63"
+    },
+    {
+      "upstream_path": "src/math/acos.c",
+      "local_path": "vendor/musl-1.2.5/src/acos.c",
+      "sha256": "cc6f9017e7e2e0ef01516fa12c68aa63865e6415c90dc039dfce9abffae09a4c"
+    },
+    {
+      "upstream_path": "src/math/atan.c",
+      "local_path": "vendor/musl-1.2.5/src/atan.c",
+      "sha256": "1cffb67a65456ae0bc5f07a94df04a4f18ebc1ac0bffe3219250c4e0555ee01d"
+    },
+    {
+      "upstream_path": "src/math/atan2.c",
+      "local_path": "vendor/musl-1.2.5/src/atan2.c",
+      "sha256": "a5f94b09b10b4e72bb15d94ae403c9dfd27d7ad881ecd729000004429acfca63"
+    },
+    {
+      "upstream_path": "src/math/sinh.c",
+      "local_path": "vendor/musl-1.2.5/src/sinh.c",
+      "sha256": "ab082814c4b1bbad8ea7dcfde1e36167cd72be5ef0e8b3ef3def0e052dd74261"
+    },
+    {
+      "upstream_path": "src/math/cosh.c",
+      "local_path": "vendor/musl-1.2.5/src/cosh.c",
+      "sha256": "5e5ed87e1a80e68734f4c87a4907a55f50a54df58261698aa94d5cb3276a3d43"
+    },
+    {
+      "upstream_path": "src/math/tanh.c",
+      "local_path": "vendor/musl-1.2.5/src/tanh.c",
+      "sha256": "7e290e86729cba6ccc8eb1f7db2452736daf1a2a8ce01b210db5787fee5cb762"
+    },
+    {
+      "upstream_path": "src/math/asinh.c",
+      "local_path": "vendor/musl-1.2.5/src/asinh.c",
+      "sha256": "a0a31b87d1f7b11c43500602fc537097c7f59a483c27a82513944df0b1d6c4f3"
+    },
+    {
+      "upstream_path": "src/math/acosh.c",
+      "local_path": "vendor/musl-1.2.5/src/acosh.c",
+      "sha256": "eef97dad984a78f7afabb0a62aee7b11113753984157cf44ffb8ac137697207c"
+    },
+    {
+      "upstream_path": "src/math/atanh.c",
+      "local_path": "vendor/musl-1.2.5/src/atanh.c",
+      "sha256": "1bfda6f427e5cb7e350cfc2ab08e022968f5d13e9728d35cbe7d601e9977d44f"
+    },
+    {
+      "upstream_path": "src/math/hypot.c",
+      "local_path": "vendor/musl-1.2.5/src/hypot.c",
+      "sha256": "a5532b3328310bb3ac9f7cd9074fd26c5fe7288c719c907c5c03a615442f9e7e"
+    },
+    {
+      "upstream_path": "src/math/floor.c",
+      "local_path": "vendor/musl-1.2.5/src/floor.c",
+      "sha256": "b9ccb9363719a84be218d60c56717f4fb0234e170c305e36ce21c30e1f42f8e1"
+    },
+    {
+      "upstream_path": "src/math/ceil.c",
+      "local_path": "vendor/musl-1.2.5/src/ceil.c",
+      "sha256": "f616b50efc61eb35f946308b222f5f83ca707b4efaf7ea175969a5b62d2d6637"
+    },
+    {
+      "upstream_path": "src/math/trunc.c",
+      "local_path": "vendor/musl-1.2.5/src/trunc.c",
+      "sha256": "2f2941542db65a5c3a8a6fa952b978a5ff757f8b14ffdaef8ad28e0cafead644"
+    },
+    {
+      "upstream_path": "src/math/round.c",
+      "local_path": "vendor/musl-1.2.5/src/round.c",
+      "sha256": "2349e599e99052603794087193725d28180b5d3466d43d6e6e1b254627bf37ae"
+    },
+    {
+      "upstream_path": "src/math/fabs.c",
+      "local_path": "vendor/musl-1.2.5/src/fabs.c",
+      "sha256": "99880a7802d67077fa54a2bbb5d3388cf42b00c96d3e2b1c16d63f2918157754"
+    },
+    {
+      "upstream_path": "src/math/copysign.c",
+      "local_path": "vendor/musl-1.2.5/src/copysign.c",
+      "sha256": "7a5ae1fbedc6da808c69b1769f21624c20709c93eaa846fdf89546ab6bccecae"
+    },
+    {
+      "upstream_path": "src/math/fmod.c",
+      "local_path": "vendor/musl-1.2.5/src/fmod.c",
+      "sha256": "33fb61093e04783081b9e8f8a8a303456b2f919c215cd0c378c1ed0acf41934c"
+    },
+    {
+      "upstream_path": "src/math/remainder.c",
+      "local_path": "vendor/musl-1.2.5/src/remainder.c",
+      "sha256": "1996546b761c35236155ef3c4740ce6c108e83e26c2e610f46e0b78e689a12cb"
+    },
+    {
+      "upstream_path": "src/math/remquo.c",
+      "local_path": "vendor/musl-1.2.5/src/remquo.c",
+      "sha256": "7ccf8f5c1376de85a8741dcbdcd9feb69fe8268ddd49aebc796036f80a9eaee9"
+    },
+    {
+      "upstream_path": "src/math/scalbn.c",
+      "local_path": "vendor/musl-1.2.5/src/scalbn.c",
+      "sha256": "a2e766283ed30c2b30c71e01dbdabef58faf92cc9aa84a01c1ce1069b6625696"
+    },
+    {
+      "upstream_path": "src/math/scalbln.c",
+      "local_path": "vendor/musl-1.2.5/src/scalbln.c",
+      "sha256": "89c39e17be41cb09e8b1e7de187573d571326200648127ab6bb3302f5c520589"
+    },
+    {
+      "upstream_path": "src/math/frexp.c",
+      "local_path": "vendor/musl-1.2.5/src/frexp.c",
+      "sha256": "58a2973f80f9def7940708850e97f8080da38be2496cd473f7cb9023e9d59e94"
+    },
+    {
+      "upstream_path": "src/math/ldexp.c",
+      "local_path": "vendor/musl-1.2.5/src/ldexp.c",
+      "sha256": "702b608d3a5cf9c5d26c26ef2c528a3003555ee48ececec3b817c817d297bfe8"
+    },
+    {
+      "upstream_path": "src/math/nextafter.c",
+      "local_path": "vendor/musl-1.2.5/src/nextafter.c",
+      "sha256": "e3ad4982e7e7b77ab6c23c3199fad3f2baa878f709424d598e2aa7a968eb31a1"
+    },
+    {
+      "upstream_path": "src/math/fmax.c",
+      "local_path": "vendor/musl-1.2.5/src/fmax.c",
+      "sha256": "70d8ee2a5c78bf10a45a5e39ab346a9527867cfc16246d162e07c39d29e77c1f"
+    },
+    {
+      "upstream_path": "src/math/fmin.c",
+      "local_path": "vendor/musl-1.2.5/src/fmin.c",
+      "sha256": "8f174565b041802c3ee1b141caf2c7240b4ed5f45e920caec11c1585682199a4"
+    },
+    {
+      "upstream_path": "src/math/fdim.c",
+      "local_path": "vendor/musl-1.2.5/src/fdim.c",
+      "sha256": "220a4138ffc1aba87eb27a917c063c76e32afc08a52dba1187e5cc528b478268"
+    },
+    {
+      "upstream_path": "src/math/__sin.c",
+      "local_path": "vendor/musl-1.2.5/src/__sin.c",
+      "sha256": "f3a37ef9bcfb8a2f9c809d8c7f1aa2c17c8c3319ad7fb2fe7c0a6284ea8859d2"
+    },
+    {
+      "upstream_path": "src/math/__cos.c",
+      "local_path": "vendor/musl-1.2.5/src/__cos.c",
+      "sha256": "3f0f774aab60a18d7ef935ffdf121bcda17cbadabff14096c614da22e31a42c1"
+    },
+    {
+      "upstream_path": "src/math/__tan.c",
+      "local_path": "vendor/musl-1.2.5/src/__tan.c",
+      "sha256": "e18b65b69fced8dbb2d3ed1a3dc6daea0e9f857f2762f274380bd89a6f89d2c4"
+    },
+    {
+      "upstream_path": "src/math/__rem_pio2.c",
+      "local_path": "vendor/musl-1.2.5/src/__rem_pio2.c",
+      "sha256": "938329e0939cd83ee2185a52154b41242f618d4a6df1b08395f344da33d4f1e6"
+    },
+    {
+      "upstream_path": "src/math/__rem_pio2_large.c",
+      "local_path": "vendor/musl-1.2.5/src/__rem_pio2_large.c",
+      "sha256": "b97f19fb5951c83a0c10506fab35646caefde13bd03100ad2af55ef00af0b9fb"
+    },
+    {
+      "upstream_path": "src/math/__expo2.c",
+      "local_path": "vendor/musl-1.2.5/src/__expo2.c",
+      "sha256": "29cc9dd6d656cd0fbf921a8a1aeee81b430558d880194832a8d44d82c8d37d94"
+    },
+    {
+      "upstream_path": "src/math/__math_divzero.c",
+      "local_path": "vendor/musl-1.2.5/src/__math_divzero.c",
+      "sha256": "84aa910bdc5e7ccfed42098c37c44e278aa942d46e5a51d5ee8273336c79e719"
+    },
+    {
+      "upstream_path": "src/math/__math_invalid.c",
+      "local_path": "vendor/musl-1.2.5/src/__math_invalid.c",
+      "sha256": "b56440ed59fa1e1aaaf6bf8b672c8bb71eaf844457906f7773da1d67d7ef013b"
+    },
+    {
+      "upstream_path": "src/math/__math_oflow.c",
+      "local_path": "vendor/musl-1.2.5/src/__math_oflow.c",
+      "sha256": "74669de53bc4b250183cfa262a8a03ee8106f33a83e3aca6b217bafc7363b83c"
+    },
+    {
+      "upstream_path": "src/math/__math_uflow.c",
+      "local_path": "vendor/musl-1.2.5/src/__math_uflow.c",
+      "sha256": "9a841197bbe9ade9bbd684f8bc65424a97c481d37dabb9fa1790bafe7959034a"
+    },
+    {
+      "upstream_path": "src/math/__math_xflow.c",
+      "local_path": "vendor/musl-1.2.5/src/__math_xflow.c",
+      "sha256": "5feafe10347636884a071a5096f912d5ca4a0939844804ca09b88241405648ad"
+    },
+    {
+      "upstream_path": "src/math/exp_data.c",
+      "local_path": "vendor/musl-1.2.5/src/exp_data.c",
+      "sha256": "c55dff64e369fe816cd8ce367064989bb119f85783599680d1a329031c660689"
+    },
+    {
+      "upstream_path": "src/math/log_data.c",
+      "local_path": "vendor/musl-1.2.5/src/log_data.c",
+      "sha256": "e96bcd99d88fc57e0f3686299014f4b949a6212603ce237f39e16cedc155617a"
+    },
+    {
+      "upstream_path": "src/math/log2_data.c",
+      "local_path": "vendor/musl-1.2.5/src/log2_data.c",
+      "sha256": "5a62bb213f19dc1364cddb612e3d13831e382f5ae6f7fafd7064362f53478dfb"
+    },
+    {
+      "upstream_path": "src/math/pow_data.c",
+      "local_path": "vendor/musl-1.2.5/src/pow_data.c",
+      "sha256": "2052ec913f9b4a2170a98a6fcbcd7694f5dec220036b00c36106a2b4b65a4c55"
+    },
+    {
+      "upstream_path": "src/math/sqrt_data.c",
+      "local_path": "vendor/musl-1.2.5/src/sqrt_data.c",
+      "sha256": "590aaadff964dcfc36ef9e5302423a779cda4f1608e15dbeee8e43e6e5f1c6fe"
+    },
+    {
+      "upstream_path": "src/math/exp_data.h",
+      "local_path": "vendor/musl-1.2.5/src/exp_data.h",
+      "sha256": "df77fca837edd02b260dd09a2914202775909ae67a059218ae38cfab104e6d16"
+    },
+    {
+      "upstream_path": "src/math/log_data.h",
+      "local_path": "vendor/musl-1.2.5/src/log_data.h",
+      "sha256": "a8dced6f0821f30cad040ba326b03e419fbe0a750ed8f3b0d7145992bee4bccc"
+    },
+    {
+      "upstream_path": "src/math/log2_data.h",
+      "local_path": "vendor/musl-1.2.5/src/log2_data.h",
+      "sha256": "b56e1a56f73a8700caa9787cd399fecf7f96038af56c2a590aeb6f0f8662ea8e"
+    },
+    {
+      "upstream_path": "src/math/pow_data.h",
+      "local_path": "vendor/musl-1.2.5/src/pow_data.h",
+      "sha256": "5014345a7958adcf6ff835b5e96afa99dd5a98c40dfe968442288e002b8e01a3"
+    },
+    {
+      "upstream_path": "src/math/sqrt_data.h",
+      "local_path": "vendor/musl-1.2.5/src/sqrt_data.h",
+      "sha256": "5fa47a8b8c1afbee4dcd10f71d2f6c433a24f9aa5ce7a90924cd1db236cbc03c"
+    },
+    {
+      "upstream_path": "src/internal/libm.h",
+      "local_path": "vendor/musl-1.2.5/internal/libm.h",
+      "sha256": "d5a11757541471030d8f4bf7a39a29de35732ecbb291b2f45bf03296be4f25a2"
+    },
+    {
+      "upstream_path": "COPYRIGHT",
+      "local_path": "vendor/musl-1.2.5/COPYRIGHT",
+      "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "exit_code": 0,
+  "retired_instructions": 1397302737,
+  "custom_count": 56177088,
+  "custom_histogram": [
+    0,
+    0,
+    0,
+    0,
+    28088544,
+    28088544,
+    0,
+    0
+  ],
+  "metric": "Architectural retired instructions, excluding serviced ECALL.",
+  "opcode_histogram": {
+    "0x03": 318246876,
+    "0x0b": 56177088,
+    "0x13": 337464462,
+    "0x17": 1231099,
+    "0x23": 120600196,
+    "0x33": 212095084,
+    "0x37": 7686234,
+    "0x63": 272868971,
+    "0x67": 13829263,
+    "0x6f": 57103464,
+    "0x73": 337
+  },
+  "archival_raw_retired_field": 1397303074,
+  "executed_instructions_including_ecall": 1397303074,
+  "serviced_ecalls": 337,
+  "accounting_note": "Historical raw field included ECALL; normalized from SYSTEM histogram. These MP programs use SYSTEM only for ECALL, with no CSR instructions."
+}

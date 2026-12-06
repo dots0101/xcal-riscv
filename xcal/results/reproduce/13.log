@@ -1,0 +1,2 @@
+PASS core synthesis base 21086 [{'A_WIDTH': 33, 'B_WIDTH': 33, 'Y_WIDTH': 66}]
+PASS core synthesis xcal 33010 [{'A_WIDTH': 33, 'B_WIDTH': 32, 'Y_WIDTH': 65}, {'A_WIDTH': 33, 'B_WIDTH': 33, 'Y_WIDTH': 66}]

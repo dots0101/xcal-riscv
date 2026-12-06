@@ -1,0 +1,54 @@
+{
+  "exit_code": 0,
+  "retired_instructions": 2614858330,
+  "executed_instructions_including_ecall": 2614858360,
+  "serviced_ecalls": 30,
+  "custom_count": 142616964,
+  "custom_histogram": [
+    0,
+    0,
+    0,
+    0,
+    71308482,
+    71308482,
+    0,
+    0
+  ],
+  "metric": "architectural instret excludes serviced ECALL; opcode histogram includes ECALL; no physical timing model",
+  "opcode_histogram": {
+    "0x03": 434990289,
+    "0x0b": 142616964,
+    "0x13": 747125716,
+    "0x17": 9376458,
+    "0x23": 295804875,
+    "0x33": 554600129,
+    "0x37": 30167245,
+    "0x63": 316547220,
+    "0x67": 32978262,
+    "0x6f": 50651172,
+    "0x73": 30
+  },
+  "elf": "build/mp-rv32-xcal/mp_demo_256.elf",
+  "elf_sha256": "85b4f7fd9915bf7f18e279f139bcc9a3407b426b4081f5bb1a65a1a54b904fee",
+  "program_output": [
+    {
+      "precision_bits": 256,
+      "li_root": "1.4513692348833810502839684858920274494930322836480158630930045576624256",
+      "li_residual": "1.75145860179e-77",
+      "gaussian_integral": "0.74682413281242702539946743613185300535449968681260632902765449895860533",
+      "euler_gamma": "0.57721566490153286060651209008240243104215933593992359880576723488486773",
+      "root_iterations": 10,
+      "li_quadrature_calls": 13,
+      "li_integrand_evaluations": 6017,
+      "total_quadrature_calls": 14,
+      "total_integrand_evaluations": 6650,
+      "generated_nodes": 1652,
+      "reused_nodes": 1680,
+      "cache_evictions": 0,
+      "status": 16
+    }
+  ],
+  "output_identical": true,
+  "output_origin": "Retained from the successful identical-output assertion observed in final test execution session 41200 before narrowing the unfinished expensive 512-bit rejection case. The completed stage executable has not changed; expected output was rechecked on the host.",
+  "reused_verified_execution": true
+}

@@ -1,0 +1,79 @@
+{
+  "base": {
+    "generic_cells": 21086,
+    "raw_yosys_cells": 21086,
+    "metadata_cells": 0,
+    "hardware_cells": 21086,
+    "flip_flops": 1790,
+    "cells_by_type": {
+      "$_NOT_": 686,
+      "$_OR_": 3891,
+      "$_ANDNOT_": 4962,
+      "$_ORNOT_": 559,
+      "$_NOR_": 544,
+      "$_AND_": 1124,
+      "$_NAND_": 751,
+      "$_XNOR_": 814,
+      "$_MUX_": 3561,
+      "$_XOR_": 2404,
+      "$_SDFFE_PP0P_": 698,
+      "$_SDFF_PP0_": 65,
+      "$_SDFFE_PP1P_": 3,
+      "$_SDFFCE_PN0P_": 960,
+      "$_DFFE_PP_": 32,
+      "$_SDFF_PN0_": 32
+    },
+    "multipliers": [
+      {
+        "A_WIDTH": 33,
+        "B_WIDTH": 33,
+        "Y_WIDTH": 66
+      }
+    ],
+    "forbidden_arithmetic_primitives": []
+  },
+  "xcal": {
+    "generic_cells": 33010,
+    "raw_yosys_cells": 33010,
+    "metadata_cells": 1,
+    "hardware_cells": 33009,
+    "flip_flops": 2161,
+    "cells_by_type": {
+      "$_NAND_": 1080,
+      "$_ORNOT_": 527,
+      "$_OR_": 5837,
+      "$_NOR_": 1382,
+      "$_ANDNOT_": 7862,
+      "$_NOT_": 896,
+      "$_XNOR_": 2129,
+      "$_AND_": 2486,
+      "$_XOR_": 3572,
+      "$_MUX_": 5077,
+      "$_SDFFE_PP0P_": 1069,
+      "$_SDFF_PN0_": 32,
+      "$_SDFFCE_PN0P_": 960,
+      "$_SDFF_PP0_": 65,
+      "$_SDFFE_PP1P_": 3,
+      "$_DFFE_PP_": 32,
+      "$scopeinfo": 1
+    },
+    "multipliers": [
+      {
+        "A_WIDTH": 33,
+        "B_WIDTH": 32,
+        "Y_WIDTH": 65
+      },
+      {
+        "A_WIDTH": 33,
+        "B_WIDTH": 33,
+        "Y_WIDTH": 66
+      }
+    ],
+    "forbidden_arithmetic_primitives": []
+  },
+  "added_generic_cells": 11924,
+  "added_hardware_cells": 11923,
+  "cell_count_note": "raw_yosys_cells / generic_cells include $scopeinfo metadata; hardware_cells exclude it",
+  "mapping": "Same Yosys/ABC generic cell mapping for both parameter settings; no physical timing or area library",
+  "yosys_version": "Yosys 0.52 (git sha1 fee39a3284c90249e1d9684cf6944ffbbcbb8f90)"
+}
