@@ -1,5 +1,7 @@
 # Xcal: device implementation and portable integration
 
+This report retains the AXI/Chisel and original physical comparison stage. Current CVFPU scalar arithmetic plus XACC V4 costs and engineering cycles are reported together in [the optimized application report](OPTIMIZED_APPLICATIONS.md).
+
 This experiment measures full CPU configurations, including the old Xcal unit and an observable debug mux. The device is LFE5U-85F, CABGA756, speed grade 6. All comparisons use Yosys/Slang, `synth_ecp5`, nextpnr-ecp5, a 25 MHz constraint and seeds 1, 2 and 3. Pin assignment is automatic.
 
 **Measurement boundary:** these are placed-and-routed device implementations. External memory input/output timing is unconstrained; there is no board-specific pinout, board run or power measurement. Fmax is the tool-reported internal clock limit. It is not a measured application wall-clock rate.
@@ -10,6 +12,9 @@ This experiment measures full CPU configurations, including the old Xcal unit an
 |---|---:|---:|---:|---:|---|---|
 | XACC | 11,902 | 3,084 | 12 | 73 | 28.768, 27.392, 28.455 | 3/3 |
 | CVFPU | 12,976 | 2,819 | 17 | 0 | 25.690, 27.272, 25.487 | 3/3 |
+| Polkadot exact-dot | 88585 | 6505 | 17 | 0 | Legal placement failed; no Fmax | 0/3 |
+
+Polkadot resource counts above are **packed, not routed**. All three default-flow attempts failed legal placement: Unable to find legal placement for all cells, design is probably at utilisation limit.. No clock or cycle-to-wall-time claim is made for this configuration. [Complete outcome and raw logs](../xcal/results/polkadot/physical.json).
 
 XACC uses 8.28% fewer LUT resources and 29.41% fewer DSP blocks than this CVFPU configuration. It uses 9.40% more flip-flops and distributed RAM resources, so this is not a reduction in every resource. Both configurations meet the same 25 MHz internal-clock constraint in all three seeds.
 

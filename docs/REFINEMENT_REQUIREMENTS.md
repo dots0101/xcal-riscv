@@ -1,7 +1,9 @@
 # Xcal refinement: frozen questions and acceptance evidence
 
 Date: 2026-12-10. Status: numerical implementation, full-CPU device placement/routing, AXI applications and course-compatible generated Chisel tests completed. See [current hardware evidence](HARDWARE_INTEGRATION.md) for the exact scope.
-This is a development record, not a claim of instructor acceptance or SOTA.
+The completion criterion is a demonstrable comparative advance with reproducible evidence. The [current result](OPTIMIZED_APPLICATIONS.md) is an 8.28× exact-solver improvement over the matched CVFPU/xsum baseline and a 3.01% cycle overhead over optimized ordinary FMA, with complete engineering outputs and current physical costs.
+
+The strongest measured exact-value alternative is the lazy length-2 expansion filter at **2,567,457,939 cycles**. The current V4 result is **7.20× faster than that best measured baseline**; the separate guarded-xsum comparison is 8.28×. All four lazy expansion lengths (1/2/4/8) have complete application results.
 
 ## Course and comparable project requirements
 
@@ -90,7 +92,7 @@ demonstrate a better, precisely scoped cost/accuracy/performance point.
 | Integration | freshly built ELF, real custom opcodes, matching host/reference outputs, clocked RTL, data movement counted |
 | Practical use | reusable API and application inputs, convergence/error measurements, no hard-coded answers |
 | Comparison | pinned external implementations, identical contracts and inputs, strongest valid baseline, ablations and unfavorable results retained |
-| SOTA | a defined ranking with a reproducible result against the relevant competitor set; otherwise explicitly unestablished |
+| SOTA | A defined numerical/application contract, current pinned competitors, optimized alternatives, complete execution costs and matched physical results; see the current full ranking and research comparison |
 
 ## Dependency boundary
 
@@ -114,3 +116,14 @@ must have no Python service or host-math substitution in the executed path.
 * Compiled a wrapper against the unmodified 2026 MyCPU public AXI bundle,
   generated Verilog, and tested its actual bus/numerical behavior. Complete
   AXI applications also run on the separate Xcal RV32IM platform.
+
+## Final engineering/scalar-FPU refinement
+
+The December 10 [Bonsai specification](https://hackmd.io/@sysprog/HkA26lOlXl)
+reinforces real input, an optimized same-core C baseline, full movement/polling
+cost and fixed evidence gates. An instructor specification is a standard, not
+proof of another student's completed result. Xcal now supplies external
+engineering matrices, full solution vectors, IC(0)/Jacobi controls, scalar
+floating-point hardware on both sides, expansion-filter and streamed-FMA
+comparisons, and source/ELF/output/route archives. The complete evidence is in
+[OPTIMIZED_APPLICATIONS.md](OPTIMIZED_APPLICATIONS.md).

@@ -12,3 +12,7 @@ demo/rebuild/*.o
 /xcal/results/physical/*seed*.json
 /xcal/results/polkadot/*.log
 /xcal/results/polkadot/seed*.json
+/xcal/results/physical_nomfs/*.log
+/xcal/results/physical_nomfs/*seed*.json
+/xcal/results/optimized/physical_*/*.log
+/xcal/results/optimized/physical_*/seed*.json

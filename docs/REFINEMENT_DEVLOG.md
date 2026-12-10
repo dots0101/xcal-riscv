@@ -93,3 +93,67 @@ least 25 minutes and a separate full AI-agent defense recording of at least
 20 minutes. The requirements report was corrected and a 27-minute presentation
 outline plus live-defense prompts were prepared from the actual implementation
 and experiments. No recording or defense transcript was fabricated.
+
+## December 10: external engineering workloads and scalar-FPU refinement
+
+Added an allocation-free CSR/IC(0)-PCG implementation and a standalone C
+solver. Three external SuiteSparse matrices replace small manufactured cases
+as the sole application evidence. Thermal1 uses its original RHS; 1138_bus
+and bcsstk18 explicitly use b=ones. Every returned row is checked with exact
+rational residual arithmetic. Retained IC(0) pivot rejection and the slower
+host results against SciPy/SuperLU. Complete host solutions are archived.
+
+The original 1138_bus RTL solve took 1,927,360,696 cycles. Profiling showed
+84.2015% of retired instructions in scalar soft-float helpers. Added unmodified
+December 8 CVFPU division/sqrt sources and a custom integer-register ABI for
+scalar add/sub/mul/div. Both sides receive the same scalar hardware. Fixed
+input-valid/ready circular dependency and an incorrect SIMD completion input;
+7,280 scalar cases at each of two memory latencies and 4,432 protocol commands
+then passed, including 84 reset/flush cancellations.
+
+Implemented readout caching (V2), an exponent-derived normalization window
+(V3) and implicit upper sign-extension words (V4). Kept the original context
+and five-mode exact-result semantics. V4 passed 4,182 direct RTL vectors,
+48,997 products and 206,513 commands, plus the parallel-multiplier ablation.
+Full engineering cycles decrease from 473,455,226 with scalar FPU and V1 to
+425,745,956 / 380,552,192 / 356,402,015 with V2/V3/V4. Entire outputs agree.
+
+Strengthened competitors with scalar hardware, early-exit floating expansions,
+lazy xsum initialization and a streamed ordinary-FMA row adapter. Kept slower
+exact alternatives and the ordinary-FMA cycle win. Re-ran all eight complete
+calculus/matrix applications on the current cores and matched every output byte.
+
+### Post-implementation review: codex-simplify
+
+Scope came from tracked modifications plus task-related untracked sources;
+generated artifacts and upstream arithmetic were excluded from cleanup.
+Three independent local passes were aggregated; no subagents were used.
+
+**Reuse:** introduced `optimized_evidence.py` for shared receipt paths, source
+hashes and execution enumeration. `archive_optimized.py`, `check_optimized.py`
+and `render_optimized.py` use it. A single `reproduce_optimized.py` orders the
+existing experiment recipes. Kept the measured V1/V2/V3/V4 RTL and frozen
+recipe copies: folding them together after measurement would invalidate
+source-identity receipts and obscure ablations without changing behavior.
+
+**Quality:** checked cache invalidation, full-range fallback after context
+writes, the six-word product/count bound and implicit sign reconstruction.
+New evidence verification checks all returned values and independent residuals,
+not just a `passed` field or a sampled prefix. It distinguishes simulation
+cycles from host duration and physical internal clocks from board measurements.
+
+**Efficiency:** removed gather-array overhead from the ordinary-FMA comparison;
+kept its improved result. Archived raw generated artifacts once with hashes
+instead of duplicating large output/log payloads in every summary. Rejected
+unrelated numerical-method rewrites and renaming-only churn.
+
+The review did not change measured numerical/RTL source. Its new receipt
+checker, archive builder and reproduction plan were exercised. Existing
+refinement, hardware and sparse consistency checkers were rerun; the current
+checker and its complete artifact results are recorded in
+`xcal/results/optimized/checked.json`. No old physical resource counts are
+paired with the new scalar-FPU cycle measurements.
+
+All four lazy expansion lengths were then run on the complete application. Length 2 is fastest at 2,567,457,939 cycles; V4 is 7.20× faster than this strongest measured baseline (8.28× versus the separate guarded-xsum baseline). All three V4 route seeds passed, with 27,828 LUT resources, 4,583 FF, 21 DSP and 73 RAMW. The final checker verifies 50 archived execution records, 14 complete engineering solves and three physical configurations with three seeds each.
+
+A separate 701-file source-only copy, excluding the entire local build directory, passed all four receipt checkers. This verifies that the published artifacts suffice for verification without relying on the development build products.

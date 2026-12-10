@@ -1,8 +1,10 @@
 # Xcal: exact binary64 reductions for reusable numerical applications on RV32
 
-This work implements a full-range binary64 exact-dot accelerator, integrates it into a clocked RV32IM processor, and runs matrix operations, singular quadrature, automatic differentiation, and a complete variable-conductivity heat solver on that processor. The [measured results](REFINEMENT_RESULTS.md) include a pinned upstream CVFPU hardware competitor, upstream xsum, independent numerical references, and whole-CPU cost ablations.
+The current result is a complete 1,138-unknown external power-system matrix solve in **356,402,015 cycles**, **8.28× faster** than guarded CVFPU TwoProduct/xsum with the same hardware scalar floating point and all returned values bit-identical. It costs **3.01% more cycles** than optimized ordinary FMA while retaining the exact-product-sum contract. The [current application and architecture report](OPTIMIZED_APPLICATIONS.md) contains the full ranking, V1–V4 ablations, current physical costs, independent verification and artifacts.
 
-The [device implementation and integration report](HARDWARE_INTEGRATION.md) now adds full-CPU ECP5 placement/routing at a common 25 MHz internal-clock target, an unmodified public exact-dot RTL competitor, complete applications over AXI, and a course-compatible Chisel peripheral tested after Verilog generation. The supported claim is a measured cost/performance advantage for exact reductions in this small RV32 configuration. Board power, external-memory timing closure, a completed course CPU run and instructor acceptance are not inferred from those results.
+Reusable numerical APIs, a clocked RV32IM processor, AXI access and a generated Chisel peripheral complement the application result. The [external engineering report](SPARSE_APPLICATIONS.md) includes the 82,654-unknown original-RHS thermal problem on the host. The earlier [64-application comparison](REFINEMENT_RESULTS.md) and [hardware integration stage](HARDWARE_INTEGRATION.md) remain as labeled evidence; their original area counts are not paired with the new scalar-FPU cycle counts.
+
+The strongest measured exact-value alternative is the lazy length-2 expansion filter at **2,567,457,939 cycles**. The current V4 result is **7.20× faster than that best measured baseline**; the separate guarded-xsum comparison is 8.28×. All four lazy expansion lengths (1/2/4/8) have complete application results.
 
 ## 1. The actual problem and contribution
 
@@ -18,7 +20,7 @@ Original work in this refinement consists of:
 * Integration into the existing RV32IM core, including decode, stalls, retirement, reset and disabled-extension traps. Target C emits real custom instructions.
 * An AXI4-Lite peripheral and standard-load/store C driver, plus a Chisel wrapper using the unmodified public 2026 MyCPU bundle. Eight full applications run with all custom decoders disabled on the Xcal MMIO platform.
 * Reusable vector quadrature, endpoint-aware tanh-sinh, explicit-pole principal values, forward-AD JVP/Jacobian, matrix products and a CSR PCG solver, all running as target code.
-* A CUSTOM-2 adapter for an **unmodified upstream CVFPU FMA**; this adapter is ours, the floating-point unit is not. Plain FMA and guarded FMA-TwoProduct+xsum comparisons use that real hardware.
+* A CUSTOM-2 adapter and scalar ABI for **unmodified upstream CVFPU FMA, add/subtract/multiply/divide/sqrt**; this adapter is ours, the floating-point unit is not. Plain FMA and guarded FMA-TwoProduct+xsum comparisons use that real hardware.
 * Independent-reference tests, application workloads, whole-CPU cost ablations, and an accelerated Verilator harness cross-checked against Icarus.
 
 musl, LibBF, CVFPU, common_cells, xsum, NumPy, SciPy and mpmath retain their attribution and licenses. Vendoring upstream source is dependency control, not a claim that it was authored here.
@@ -32,14 +34,14 @@ flowchart LR
     C --> D[Clocked RV32IM processor]
     D --> E[CUSTOM-1 XACC: exact binary64 dot]
     D --> F[CUSTOM-0: fixed point and unsigned limb MAC]
-    D --> G[CUSTOM-2 CVFPU FMA competitor]
+    D --> G[CUSTOM-2 CVFPU scalar arithmetic and FMA]
     B --> H[Bundled musl target transcendental functions]
     I[Independent host references] -. compare outputs .-> C
 ```
 
-The processor fetches and executes the complete ELF, including loads, control flow, software floating-point operations, application setup and output. Host references do not replace target computation. CVFPU is enabled in a separate comparison configuration; XACC applications use the XACC configuration. This is an RV32IM core with integer-register custom instructions, **not a complete RV32D implementation**: it has no floating-point register file, standard D instruction decode, privileged OS or interrupt scheduler.
+The processor fetches and executes the complete ELF, including loads, control flow, scalar arithmetic, application setup and output. Host references do not replace target computation. Current optimized configurations enable the same CVFPU scalar arithmetic in both XACC and software-exact competitor cores; the earlier refinement used separate XACC/FMA configurations with software scalar arithmetic. This is an RV32IM core with integer-register custom instructions, **not a complete RV32D implementation**: it has no floating-point register file, standard D instruction decode, privileged OS or interrupt scheduler.
 
-XACC acceleration is deliberately concentrated on reductions. Scalar division and transcendental functions still use target software. A faster dot product cannot remove the cost of `exp`, `sin`, quadrature control or matrix assembly. The endpoint-integral results show this limitation directly.
+XACC handles exact reductions; scalar add/subtract/multiply/divide now execute in CVFPU through the RV32 integer-register ABI. A hardware sqrt instruction is independently tested; bundled `xc_sqrt` retains its software algorithm using accelerated scalar arithmetic. Transcendental algorithms, quadrature control and assembly remain target code. The [84.2% instruction profile and successive ablations](OPTIMIZED_APPLICATIONS.md) explain the changes and their whole-application effect.
 
 The [XACC ISA](../xcal/XACC_SPEC.md) specifies all encodings and state. Hardware state has 139 accessible words. A native dot clobbers this state; callers sharing the accelerator must save/restore it. The current bare-metal core has no asynchronous interrupts. The software exact-dot implementation is reentrant. This is not an OS context-switch benchmark.
 
@@ -54,7 +56,7 @@ The [XACC ISA](../xcal/XACC_SPEC.md) specifies all encodings and state. Hardware
 | Improper integral | `xc_integrate_vector_improper` | Finite/infinite limits; two whole-line tails are checked separately |
 | Local Cauchy principal value | `xc_integrate_vector_pv` | Explicit finite simple poles and residues, stable regular part supplied by caller |
 | Integrable endpoint singularities | `xc_integrate_tanh_sinh` | Callback receives endpoint distances even when the coordinate rounds to an endpoint |
-| Sparse linear solve | `xc_pcg` | Jacobi-preconditioned CG for SPD CSR matrices; true residual checks and drift-triggered replacement |
+| Sparse linear solve | `xc_sparse_pcg`, `xc_spmv_exact` | Jacobi or IC(0) for sorted SPD CSR; whole-row exact SpMV, caller workspace, true-residual verification; legacy `xc_pcg` remains available |
 | Multiprecision | Existing LibBF path | 128/256/512-bit kernel on RV32, unsigned limb MAC acceleration; distinct from XACC |
 
 These are numerical APIs, not a complete symbolic algebra system. There is no automatic discovery of arbitrary singularities, general Hessian/reverse-AD engine, complex calculus, or general nonsymmetric solver. PCG checks obvious invalid structure, diagonal and curvature conditions; it does not prove an arbitrary supplied matrix is SPD.
@@ -65,9 +67,11 @@ Ordinary improper integration and principal value must not be confused. For exam
 
 The analytically integrable pole terms are added with logarithms. For `exp(x)/(x-c)`, the regular part is evaluated with `expm1(x-c)/(x-c)`, including its limiting value, to avoid subtracting two nearly equal exponentials. Arbitrary even-order poles are not silently reclassified as Cauchy principal values.
 
-GK and tanh-sinh error estimates are **heuristic estimates, not certified interval enclosures**. Exact dot products do not make the integrand, discretization, transcendental functions or entire solver exact. Long tanh-sinh/CSR reductions use exact small blocks with rounded block results, so they are not one globally exact reduction. The existing host FLINT/Arb certificate frontend is separate and does not certify these new target APIs.
+GK and tanh-sinh error estimates are **heuristic estimates, not certified interval enclosures**. Exact dot products do not make the integrand, discretization, transcendental functions or entire solver exact. The older tanh-sinh/`xc_pcg` CSR routines use exact small blocks with rounded block results. The new `xc_spmv_exact` and `xc_sparse_pcg` use one exact reduction for each whole sparse row, with no 32-entry block rounding. The existing host FLINT/Arb certificate frontend is separate and does not certify these new target APIs.
 
 ## 4. Applications and validation
+
+The lists below document the first refinement stage. The current scalar-FPU/V4 tests and external complete-solution comparisons are in [the optimized report](OPTIMIZED_APPLICATIONS.md).
 
 The eight target applications cover a cancellation-sensitive dot, an 8×8 matrix product, a variable-density quadratic finite-element mass matrix, Jacobian/divergence/curl, a two-endpoint beta integral, an interior-pole exponential principal value, three improper exponential moments, and a complete steady heat equation solve.
 
@@ -111,9 +115,10 @@ The [course project page](https://hackmd.io/@sysprog/arch2026-projects), recheck
 |---|---|---|
 | [FIR](https://hackmd.io/@sysprog/BkjGdD4xme) | Frozen numeric contract, strong competitors, matched-throughput post-route cost, end-to-end MyCPU | Exact contract, full applications, common 25 MHz post-route CPU target, generated Chisel AXI peripheral; course-CPU application execution is a distinct experiment |
 | [GQA](https://hackmd.io/@sysprog/BkOA-0Ug7g) | Pinned reference, harness calibration, resource matching, ablations and negative controls | Pinned CVFPU/xsum, Icarus calibration, seven CPU configurations, retained failures; no matching against a high-throughput vector design |
-| [INT8 inference](https://hackmd.io/@sysprog/HJtzg8VlXe) | Real workload, justified comparator, same-board resources/throughput/energy | Complete numerical workloads and mesh convergence; no same-board energy or deployment data |
+| [INT8 inference](https://hackmd.io/@sysprog/HJtzg8VlXe) | Real workload, justified comparator, same-board resources/throughput/energy | External engineering matrices, complete solutions, matched clocked CPU and physical flow; board energy remains a different measurement |
+| [Bonsai](https://hackmd.io/@sysprog/HkA26lOlXl) | Real model/input, optimized same-core C baseline, full movement/polling cost, fixed gates | External matrix/input provenance, scalar hardware on both sides, optimized streaming FMA and expansion baselines, full application cycles |
 
-The concrete result concerns **full-range exact binary64 reduction on a small RV32 core**. Against the guarded CVFPU-TwoProduct+xsum exact-value method, the 127-unknown heat solve uses 1.420× fewer cycles, while both CPU configurations meet the common 25 MHz internal-clock target in three route seeds. XACC uses fewer LUT/DSP resources but more flip-flops and distributed RAM. The additional public parallel exact-dot unit wins on cycles; its complete comparison and flag differences are retained in the hardware report. These facts support a bounded implementation contribution, not a claim of universally fastest general calculus. Academic Kulisch/Rocket hardware is explicitly credited and is not ranked using incomparable ASIC/FPGA measurements.
+The current comparison concerns full-range exact binary64 reductions on a small RV32 core with hardware scalar arithmetic. Its complete engineering workload is within 3.01% of optimized ordinary FMA while taking 8.28× fewer cycles than guarded CVFPU/xsum. Expansion-filter alternatives and direct parallel RTL results are retained. [The current report](OPTIMIZED_APPLICATIONS.md) defines the ranking, source pins, application contract and complete physical costs. Established Kulisch/Rocket hardware is credited; unlike numerical contracts and ASIC/FPGA technologies are not converted into fabricated measurements.
 
 ## 7. Demonstration and review material
 

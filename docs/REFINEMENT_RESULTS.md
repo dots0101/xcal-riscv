@@ -1,5 +1,7 @@
 # Measured refinement results
 
+This table preserves the first refinement stage. For the current scalar-FPU/V4 engineering application, stronger baselines and matched physical costs, see [the current report](OPTIMIZED_APPLICATIONS.md).
+
 Final source revision, 2026-12-10 experiment. All numbers below come from the linked JSON receipts. Cycles are clocked RTL cycles; generic-cell counts are not physical area or energy.
 
 ## Complete application cycles

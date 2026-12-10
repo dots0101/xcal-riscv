@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "exact_row_permutations": 36,
+  "spd_solves": 8,
+  "ic0_tridiagonal_iterations": 1,
+  "negative_controls": [
+    "insufficient workspace",
+    "iteration capacity",
+    "nonpositive IC(0) pivot",
+    "unsorted solver CSR"
+  ],
+  "sources": {
+    "src/xc_sparse.c": "610fac80532353ecf4056ada14b60917c8ba301cb31471956c27b46d2ce3f8b6",
+    "include/xc_sparse.h": "0bcdc5a28b1fee37cb99291e00ffb93763d0fb77706db49608582018814b78d4",
+    "tests/test_sparse.py": "912557986434815a31237ddd6f02ff37f0d662bded6661887d6413982d770567",
+    "tools/prepare_sparse.py": "78891875d4d696926a70bab534620e57921dd091365967d344f1c568aa62d148"
+  }
+}

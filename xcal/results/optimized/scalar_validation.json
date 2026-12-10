@@ -1,0 +1,65 @@
+{
+  "passed": true,
+  "seed": "0x46503634",
+  "cases_per_operation": 1456,
+  "operations": [
+    "add",
+    "sub",
+    "mul",
+    "div",
+    "sqrt"
+  ],
+  "rounding": "RNE; all 5 IEEE exception flags checked",
+  "oracle": "Python Fraction; exact squared midpoint for sqrt",
+  "cpu_runs": [
+    {
+      "passed": true,
+      "mode": "cached",
+      "elf_sha256": "eed2ab2e4a801a0fee6a3e8d3e4b21a1f86738b63b2cbfd5a927d786d7ba1d5f",
+      "loaded_words": 6004,
+      "entry": 65536,
+      "command": [
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\optimized\\cached\\core.exe",
+        "+image=C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\optimized\\scalar_test\\validation.hex",
+        "+output=C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\optimized\\scalar_test\\validation.bin",
+        "+max_cycles=100000000",
+        "+memory_wait=0"
+      ],
+      "cycles": 717651,
+      "retired_instructions": 142765,
+      "ecalls": 2,
+      "memory_wait": 0,
+      "simulation_host_seconds": 0.36881329999596346,
+      "stdout_size_bytes": 87360,
+      "stdout_sha256": "5b427739896878424c4e0649544a50bb1d85d2e3ba0acd031427a43b97f12389",
+      "simulator_sha256": "3e099829680fdc14410f34e4688666bc6800b3fc7af8f093a1b6ba3650b3f91f"
+    },
+    {
+      "passed": true,
+      "mode": "cached",
+      "elf_sha256": "eed2ab2e4a801a0fee6a3e8d3e4b21a1f86738b63b2cbfd5a927d786d7ba1d5f",
+      "loaded_words": 6004,
+      "entry": 65536,
+      "command": [
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\optimized\\cached\\core.exe",
+        "+image=C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\optimized\\scalar_test\\validation.hex",
+        "+output=C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\optimized\\scalar_test\\validation.bin",
+        "+max_cycles=100000000",
+        "+memory_wait=2"
+      ],
+      "cycles": 906807,
+      "retired_instructions": 142765,
+      "ecalls": 2,
+      "memory_wait": 2,
+      "simulation_host_seconds": 0.4205629999996745,
+      "stdout_size_bytes": 87360,
+      "stdout_sha256": "5b427739896878424c4e0649544a50bb1d85d2e3ba0acd031427a43b97f12389",
+      "simulator_sha256": "3e099829680fdc14410f34e4688666bc6800b3fc7af8f093a1b6ba3650b3f91f"
+    }
+  ],
+  "sources": {
+    "rtl/xc_fp_unit.sv": "f500d0b0dd6b5feaadc2d46aa49a91ed8f9df7dc1d13d93996ea9dab6cf8425f",
+    "src/xc_fp_runtime.S": "4eb378489fbd9ea349b05f7a4c528f5fd3cb16d28f11dc2c7e13d16e5a05afe0",
+    "tools/test_fp_runtime.py": "f18ea5648ec3a57bd387f46f9e5583d46f57d33c3b1ba7048fdb40fa340d28f2"
+  }
+}

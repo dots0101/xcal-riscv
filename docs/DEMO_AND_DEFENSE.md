@@ -11,9 +11,9 @@ their contributions. Use your own recorded voice.
 
 | Time | Explain and show | Evidence to open |
 |---|---|---|
-| 0:00–3:00 | The real computation: a variable-conductivity heat equation becomes a sparse linear system. State the exact-dot question and the measured 127-point result. | [Numerical report](REFINEMENT_REPORT.md), [heat receipt](../xcal/results/refine/heat_scaling.json) |
+| 0:00–3:00 | The real computation: the external 1,138-unknown power-system matrix. Explain A*x=b, benchmark b=ones, complete returned solution and the measured 7.20× best-exact-baseline result. | [Numerical report](REFINEMENT_REPORT.md), [current complete-solve receipt](../xcal/results/optimized/1138_bus_signfill_wait0.json) |
 | 3:00–6:00 | Show a cancellation example. Distinguish exact products and accumulation from repeatedly rounded FMA, and distinguish exact accumulation from an exact final PDE solution. | [Beginner guide](REFINEMENT_ZH_TW.md), [oracle](../xcal/tests/test_acc.py) |
-| 6:00–10:00 | Draw the operand-to-product-to-accumulator-to-rounding path. Explain 4,288 bits, four partial products, the rounding modes, exceptional inputs and saved context. | [XACC RTL](../xcal/rtl/xc_acc_unit.sv), [software reference](../xcal/src/xc_acc.c) |
+| 6:00–10:00 | Draw the operand-to-product-to-accumulator-to-rounding path. Explain 4,288 bits, four partial products, the rounding modes, exceptional inputs and saved context. | [XACC V4 RTL](../xcal/rtl/xc_acc_v4_unit.sv), [software reference](../xcal/src/xc_acc.c) |
 | 10:00–13:00 | Trace one custom instruction through decode, wait and writeback. Explain why application cycles include loads, setup, rounding and stores. | [CPU RTL](../xcal/rtl/rv32_xcal_core.sv), [target applications](../xcal/examples/refine_bench.c) |
 | 13:00–16:00 | Explain the reusable numerical API: matrix products, derivatives, finite/infinite integrals and finite-interval principal values. Demonstrate the difference between a divergent ordinary integral and a defined principal value. | [Numerical contracts](REFINEMENT_REPORT.md), [Chinese examples](REFINEMENT_ZH_TW.md) |
 | 16:00–19:00 | Show independent expected results and failure controls. Run the receipt checkers, explain what they verify, then show raw oracle/RTL/application evidence. | [Reproduction](REFINEMENT_REPRODUCE.md), [results](REFINEMENT_RESULTS.md) |
@@ -39,7 +39,8 @@ or measurements when an explanation is incomplete. Suggested starting points:
 3. Why can FMA lose a small contribution even though multiplication and addition
    are fused? Show a retained failing input and explain its expected answer.
 4. Walk through one multiply-accumulate operation in the RTL. Which work is
-   serial, and how does that affect DSP usage and CPU waiting?
+   serial, and how do cached readout, bounded scanning and implicit sign words
+   preserve the exact value while reducing CPU waiting?
 5. What is rounded, when, and under which mode? Explain overflow, subnormal
    output, signed zero and signaling NaN behavior using a concrete test.
 6. What does the guarded TwoProduct+xsum baseline guarantee, and where is its
@@ -55,9 +56,20 @@ or measurements when an explanation is incomplete. Suggested starting points:
     25 MHz routing result and the external-memory timing boundary.
 11. Where does Polkadot outperform this implementation? Which observed flag
     differences matter, and why must area/frequency be measured as well?
-12. Which ideas predate this work? What would be required to strengthen the
-    measured implementation claim into a defensible SOTA ranking?
+12. Which ideas predate this work? Define the exact numerical and platform
+    scope of the current ranking. Explain why both sides need scalar-FPU
+    acceleration and why the ordinary-FMA baseline was optimized separately.
 
 For each substantive answer, point to a source location, a specification or an
 experiment. Do not claim a recording, board run, instructor approval or personal
 understanding solely because this outline exists.
+
+## Updated demonstration entry points
+
+Open [the beginner explanation](CURRENT_GUIDE_ZH_TW.md), then run
+`python tools/check_optimized.py` from `xcal/`. Explain that this checks
+archived complete outputs and exact residuals; show the separate live-RTL
+replay command in the reproduction guide. Use the full 1,138-element output,
+not a few favorable samples. Show the V1/V2/V3/V4 ablation and the two extra
+memory-wait runs. Connect each hardware change to a measured whole-application
+effect and its exactness invariant.

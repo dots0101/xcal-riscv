@@ -1,0 +1,6 @@
+{
+  "status": "cancelled_redundant_sensitivity_run",
+  "reason": "Default synth_ecp5 flow completed and all three seeds failed legal placement at 88585/83640 LUT resources. Optional no-MFS equivalence check was still running; no result inferred.",
+  "stopped_at": "2026-12-10T19:46:48.1587048+08:00",
+  "started_at": "2026-12-10T19:20:18.82499+08:00"
+}

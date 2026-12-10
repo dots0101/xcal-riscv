@@ -1,17 +1,15 @@
 # Instructor email draft — not sent
 
-Subject: Xcal: measured exact binary64 reduction on RV32, compared with CVFPU+xsum
+Subject: Xcal: 7.20× faster exact binary64 engineering solve on RV32
 
-My full-range exact binary64 dot-product accelerator reduces a complete RV32IM heat solve from 423,218,095 to 298,006,900 cycles versus guarded CVFPU-TwoProduct/xsum (29.6% fewer cycles), while both complete CPU configurations meet the same routed ECP5 25 MHz internal-clock target.
+My RV32 exact binary64 reduction implementation solves the 1,138-unknown SuiteSparse power-system matrix in 356,402,015 CPU cycles, 7.20× faster than the strongest measured exact-value CVFPU/xsum/expansion alternative with identical hardware scalar floating point and all 1,138 solution values bit-identical; both complete CPU configurations meet the same 25 MHz ECP5 target in three placement/routing seeds.
 
-The public source, numeric contract, benchmark code, raw receipts and English report are at https://github.com/dots0101/xcal-riscv . The reusable target APIs include matrix products, vector/matrix-valued quadrature, improper integrals, finite simple-pole Cauchy principal values, forward AD and CSR PCG. Three heat meshes show the expected second-order discretization convergence.
+The implementation combines cached readout, exponent-bounded normalization and implicit sign-extension words. The complete exact solver costs 3.01% more cycles than an independently optimized ordinary-FMA streaming version. Expansion-filter alternatives, all factorization/iteration/data-transfer costs, unfavorable results and full physical resources are published. The power-system matrix uses benchmark b=ones; a separate 82,654-unknown thermal problem uses its original RHS on the host.
 
-Both complete CPU configurations meet a 25 MHz internal-clock target after ECP5 placement/routing in three seeds. XACC uses 11,902 LUT resources and 12 DSP blocks, versus CVFPU's 12,976 and 17; XACC uses more flip-flops and distributed RAM. Plain FMA is slightly faster when exact accumulation is unnecessary. External-memory timing and board power are not measured.
+Reusable target applications include matrix products, vector calculus, improper integrals, explicit-pole Cauchy principal values and sparse PCG. The contribution and established algorithms are attributed separately. The public report includes independent rational oracles, source hashes, ELFs, complete outputs, raw routing archives and reproduction commands.
 
-A public parallel exact-dot RTL implementation is also tested with the same ELFs; its cycle-count wins and signaling-NaN flag differences are retained. A standard AXI4-Lite peripheral runs all eight applications with custom decoders disabled on the Xcal RV32IM platform. Its Chisel wrapper compiles against the unmodified 2026 MyCPU public bundle and passes the bus/numerical tests after firtool generates Verilog. That peripheral compatibility test is distinct from executing a completed course CPU.
+Source: https://github.com/dots0101/xcal-riscv
+Current result: https://github.com/dots0101/xcal-riscv/blob/main/docs/OPTIMIZED_APPLICATIONS.md
+Report: https://hackmd.io/@dots0101/SydAbk7lXg
 
-Report: https://github.com/dots0101/xcal-riscv/blob/main/docs/REFINEMENT_REPORT.md
-Results: https://github.com/dots0101/xcal-riscv/blob/main/docs/REFINEMENT_RESULTS.md
-Hardware/integration: https://github.com/dots0101/xcal-riscv/blob/main/docs/HARDWARE_INTEGRATION.md
-
-This is a reviewable draft only. No email has been sent, and no instructor response or acceptance is implied.
+This is a reviewable draft. No email has been sent.

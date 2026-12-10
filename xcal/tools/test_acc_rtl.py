@@ -8,7 +8,9 @@ from test_acc import Acc,bits,oracle
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--library',type=Path,required=True)
-    p.add_argument('--cases',type=int,default=700);p.add_argument('--parallel-multiplier',action='store_true');a=p.parse_args()
+    p.add_argument('--cases',type=int,default=700);p.add_argument('--parallel-multiplier',action='store_true')
+    p.add_argument('--cached',action='store_true');p.add_argument('--windowed',action='store_true');a=p.parse_args()
+    a.cached=a.cached or a.windowed
     lib=C.CDLL(str(a.library.resolve()))
     lib.xc_acc_clear.argtypes=[C.POINTER(Acc)]
     lib.xc_acc_execute.argtypes=[C.POINTER(Acc),C.c_uint32,C.c_uint32,C.c_uint32,C.POINTER(C.c_uint32)]
@@ -63,10 +65,33 @@ def main():
         command(3,kind=kind,stall=20);command(3);command(4)
     command(0);command(6,134,0xffffffff);command(1,0,bits(1)>>32);command(2,0,bits(1)>>32)
     command(3);command(4);command(5,136)
-    build=ROOT/'build/refine';build.mkdir(exist_ok=True)
+    if a.cached:
+        # Exercise every invalidation path after a cache hit, not only after a
+        # fresh scan. Expected values/flags come from the unchanged C model.
+        for rm in range(5):
+            command(0);command(1,0,bits(1)>>32);command(2,0,bits(1)>>32)
+            command(4,rm=rm);command(3,rm=rm);command(4,rm=rm)
+            command(1,0,bits(2)>>32);command(3,rm=rm)  # operand-only load
+            command(2,0,bits(2)>>32);command(4,rm=rm);command(3,rm=rm)
+            command(6,136,31);command(4,rm=rm);command(5,136)
+            command(6,134,0);command(3,rm=rm);command(4,rm=rm)
+            command(6,135,4);command(4,rm=rm);command(3,rm=rm)
+            command(6,135,0);command(6,67,0x12345678)
+            command(3,rm=rm);command(4,rm=rm)
+            command(3,rm=(rm+1)%5);command(4,rm=(rm+1)%5)
+            command(7);command(3,rm=rm);command(4,rm=rm)
+            command(0);command(4,rm=rm);command(3,rm=rm)
+            for kind in (1,2):
+                command(4,rm=rm,kind=kind,stall=0);command(3,rm=rm);command(4,rm=rm)
+    build=ROOT/('build/optimized/windowed_test' if a.windowed else 'build/optimized/acc_test' if a.cached else 'build/refine');build.mkdir(parents=True,exist_ok=True)
     vectors=build/'acc_vectors.txt';vectors.write_text('\n'.join(lines)+'\n')
     exe=build/'acc_test.vvp'
-    subprocess.run(['iverilog','-g2012','-s','tb_acc','-P',f'tb_acc.SERIAL_MUL={int(not a.parallel_multiplier)}','-o',str(exe),str(ROOT/'rtl/xc_acc_unit.sv'),str(ROOT/'tests/tb_acc.sv')],check=True)
+    rtl=ROOT/('rtl/xc_acc_v3_unit.sv' if a.windowed else 'rtl/xc_acc_v2_unit.sv' if a.cached else 'rtl/xc_acc_unit.sv')
+    bench=ROOT/'tests/tb_acc.sv'
+    if a.cached:
+        bench=build/'tb_acc.sv'
+        bench.write_text((ROOT/'tests/tb_acc.sv').read_text().replace('xc_acc_unit #',rtl.stem+' #'))
+    subprocess.run(['iverilog','-g2012','-s','tb_acc','-P',f'tb_acc.SERIAL_MUL={int(not a.parallel_multiplier)}','-o',str(exe),str(rtl),str(bench)],check=True)
     run=subprocess.run(['vvp',str(exe),f'+vectors={vectors}'],capture_output=True,text=True,timeout=180)
     (build/'acc_rtl.log').write_text(run.stdout+run.stderr)
     if run.returncode or 'ACC_PASS' not in run.stdout:raise RuntimeError((run.stdout+run.stderr)[-3000:])
@@ -83,8 +108,13 @@ def main():
       'coverage':['all five rounding modes','special values','full exponent range','subnormals',
         'cancellation','context save/restore','malformed encodings','response backpressure','request gaps',
         'reset and flush during MAC and rounding','count overflow'],
-      'source_sha256':{p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in ['rtl/xc_acc_unit.sv','tests/tb_acc.sv']}}
+      'source_sha256':{p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in [rtl.relative_to(ROOT).as_posix(),'tests/tb_acc.sv']}}
+    if a.cached:
+        result['coverage'].append('cached high-first/repeated reads; arithmetic/context/flag/mode/reset/flush invalidation')
+        result['source_sha256']['tools/test_acc_rtl.py']=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     name='acc_rtl_parallel.json' if a.parallel_multiplier else 'acc_rtl.json'
-    (ROOT/'results/refine'/name).write_text(json.dumps(result,indent=2)+'\n')
+    if a.windowed:name='acc_windowed_rtl_parallel.json' if a.parallel_multiplier else 'acc_windowed_rtl.json'
+    out=ROOT/('results/optimized' if a.cached else 'results/refine');out.mkdir(parents=True,exist_ok=True)
+    (out/name).write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result))
 if __name__=='__main__':main()

@@ -1,0 +1,171 @@
+{
+  "device": "LFE5U-85F",
+  "package": "CABGA756",
+  "speed_grade": 6,
+  "target_mhz": 25,
+  "sources": {
+    "vendor/polkadot/polkadot.v": "c9c0b3e9cc9d96b9733983d7bc555344201d326bd6c9358875c21174b3da8a9a",
+    "rtl/polkadot_acc_adapter.sv": "d4b35a4417046333172f9d6d73f3785d215903fb714bc33c61cd0d388fcf5a6c",
+    "rtl/xcal_unit.sv": "03a8d28842f93d24fe7195f827833806472b25c6c60b74484aaeddd57e1dfec0",
+    "rtl/xcal_umac_unit.sv": "5d007e91c355f4dea81aa849e883ddd0e2890eb9036efbc8747ed64ef787ecf6",
+    "build/polkadot_core/rv32_xcal_core.sv": "4996feffb8f6b640ed6310db2861f5b67f067ab1883c93928db202af6aafd1de",
+    "rtl/rv32_xcal_core.sv": "1d59ec0688ff7cb28477bc500a2cc77fcf87176cd9362d769ec072e4d903aee9",
+    "tools/verilator_core.cpp": "f0bc9e4d0e1190fe0025aeacba158aed2dcf3688666e902e9fece75d109af34d",
+    "tools/compare_polkadot.py": "328146b6734aeaf6f67cb32bf49a59108f84641a1c4fd520fe61ecb1962bd78b",
+    "rtl/rv32_physical_top.sv": "b0cf635d0db6e388423b7a24a736d6756a51eba66d22d30387cd9e7fca334b0f"
+  },
+  "netlist_sha256": "a0326db74d33883b3d3492e1c93ad318dcb060d5245a748c30a36682abf567a3",
+  "runs": [
+    {
+      "seed": 1,
+      "exit_code": 125,
+      "timing_passed": false,
+      "command": [
+        "nextpnr-ecp5",
+        "--85k",
+        "--package",
+        "CABGA756",
+        "--speed",
+        "6",
+        "--json",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\polkadot_core\\netlist.json",
+        "--freq",
+        "25",
+        "--seed",
+        "1",
+        "--lpf-allow-unconstrained",
+        "--report",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\results\\polkadot\\seed1.json",
+        "--detailed-timing-report",
+        "--textcfg",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\polkadot_core\\seed1.config"
+      ],
+      "errors": [
+        "Unable to find legal placement for all cells, design is probably at utilisation limit."
+      ],
+      "packed_utilization": {
+        "MULT18X18D": {
+          "used": 17,
+          "available": 156
+        },
+        "TRELLIS_FF": {
+          "used": 6505,
+          "available": 83640
+        },
+        "TRELLIS_COMB": {
+          "used": 88585,
+          "available": 83640
+        },
+        "TRELLIS_RAMW": {
+          "used": 0,
+          "available": 10455
+        }
+      }
+    },
+    {
+      "seed": 2,
+      "exit_code": 125,
+      "timing_passed": false,
+      "command": [
+        "nextpnr-ecp5",
+        "--85k",
+        "--package",
+        "CABGA756",
+        "--speed",
+        "6",
+        "--json",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\polkadot_core\\netlist.json",
+        "--freq",
+        "25",
+        "--seed",
+        "2",
+        "--lpf-allow-unconstrained",
+        "--report",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\results\\polkadot\\seed2.json",
+        "--detailed-timing-report",
+        "--textcfg",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\polkadot_core\\seed2.config"
+      ],
+      "errors": [
+        "Unable to find legal placement for all cells, design is probably at utilisation limit."
+      ],
+      "packed_utilization": {
+        "MULT18X18D": {
+          "used": 17,
+          "available": 156
+        },
+        "TRELLIS_FF": {
+          "used": 6505,
+          "available": 83640
+        },
+        "TRELLIS_COMB": {
+          "used": 88585,
+          "available": 83640
+        },
+        "TRELLIS_RAMW": {
+          "used": 0,
+          "available": 10455
+        }
+      }
+    },
+    {
+      "seed": 3,
+      "exit_code": 125,
+      "timing_passed": false,
+      "command": [
+        "nextpnr-ecp5",
+        "--85k",
+        "--package",
+        "CABGA756",
+        "--speed",
+        "6",
+        "--json",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\polkadot_core\\netlist.json",
+        "--freq",
+        "25",
+        "--seed",
+        "3",
+        "--lpf-allow-unconstrained",
+        "--report",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\results\\polkadot\\seed3.json",
+        "--detailed-timing-report",
+        "--textcfg",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\polkadot_core\\seed3.config"
+      ],
+      "errors": [
+        "Unable to find legal placement for all cells, design is probably at utilisation limit."
+      ],
+      "packed_utilization": {
+        "MULT18X18D": {
+          "used": 17,
+          "available": 156
+        },
+        "TRELLIS_FF": {
+          "used": 6505,
+          "available": 83640
+        },
+        "TRELLIS_COMB": {
+          "used": 88585,
+          "available": 83640
+        },
+        "TRELLIS_RAMW": {
+          "used": 0,
+          "available": 10455
+        }
+      }
+    }
+  ],
+  "boundary": "Same full CPU/debug mux/automatically assigned pins as XACC and CVFPU; no board or external-memory timing",
+  "yosys": "Yosys 0.71+220 (git sha1 0717fcbab, Release, GNU /usr/bin/x86_64-w64-mingw32-g++ 15.2.1)",
+  "nextpnr": "\"nextpnr-ecp5\" -- Next Generation Place and Route (Version nextpnr-0.11.1-147-g4a262a28)",
+  "raw_archive": {
+    "file": "raw.zip",
+    "sha256": "2c9b557bfc11c3fda31017bfd6b57adc3f6b680ba6e131657d3ec49f7935d2cf",
+    "entries": {
+      "seed1.log": "70b53d1c221c9df955da359afecfbd8f145c85752db74d1af07e9725058007ed",
+      "seed2.log": "2e647602c7691a77dca9ee3bd06601b474ab876b71a90401d394557eb9981eb1",
+      "seed3.log": "96d45c839f7480afcf756c4bd097f8acccbd34b60d9fb1ed4b2cfe589449336f",
+      "synthesis.log": "6855518a8b07e23511069fee95a571e765baf511aa675d9afb3608c9a307f1d9"
+    }
+  }
+}

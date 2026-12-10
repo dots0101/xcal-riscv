@@ -9,7 +9,9 @@
     "public_exact_dot_oracle_with_retained_flag_differences",
     "public_exact_dot_heat_scaling_same_elf_and_solution",
     "acc_25mhz_three_seeds",
-    "fma_25mhz_three_seeds"
+    "fma_25mhz_three_seeds",
+    "public_exact_dot_route_outcomes",
+    "acc_matched_no_mfs_outcomes"
   ],
   "boundary": "Receipt/source/archive consistency and retained outcomes; not board validation or a global SOTA proof"
 }

@@ -1,0 +1,71 @@
+{
+  "upstream": "https://github.com/openhwfoundation/cvfpu",
+  "commit": "d50d385226d916ef7fc10c6c629591b5d4be32ef",
+  "modifications": "None; LF checkout",
+  "files": [
+    {
+      "path": "NOTICE.md",
+      "sha256": "50a5762998defd8dae405eb9de7e0f34e0039009f514212d4c38b8b48e01d6b0"
+    },
+    {
+      "path": "src/fpnew_divsqrt_th_64_multi.sv",
+      "sha256": "1f1759afdc752367427a31da79ceb51cea9f2506a9880521d31050abcc8a29e2"
+    },
+    {
+      "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_ctrl.v",
+      "sha256": "52e386bf4399a5e599bfc31ac8b924d337cda9e1cb4ff2a042554315efe2aa54"
+    },
+    {
+      "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_double.v",
+      "sha256": "14901bd729d40dfb13c6e6130390c17786f54dc388c5fb325289c811660e3748"
+    },
+    {
+      "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_ff1.v",
+      "sha256": "5df80c7b5f91aec33893fe8fe1a05cdd11cfe2c92518226933cd6fcbbbc58c1b"
+    },
+    {
+      "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_pack.v",
+      "sha256": "fe2cc8b2717ab39b627c67c4f9c831208216c8ac7f1c6e4b77670d114b56fc1a"
+    },
+    {
+      "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_prepare.v",
+      "sha256": "e7b24e037e5ad78ec0f7201de5f4593c4edfa4384c9646391878887d67d0474f"
+    },
+    {
+      "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_round.v",
+      "sha256": "9e3ba6079023f087b67ba18a20b31bf7a80784f8da9803a7903b0deb71cdb522"
+    },
+    {
+      "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_scalar_dp.v",
+      "sha256": "f97cf092cf63c8f11638b344530d27767e569b447ca26460408c08add1d50e2d"
+    },
+    {
+      "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_srt.v",
+      "sha256": "1d090b2332afe2a651eeef99977ccd16bfba164c009ac42166eb2bb4ec3dc837"
+    },
+    {
+      "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_srt_radix16_bound_table.v",
+      "sha256": "dd3fe6708001b89cf78d52db5d81085e05bc4bd0e1b60ea3f269c60094193fdb"
+    },
+    {
+      "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_srt_radix16_with_sqrt.v",
+      "sha256": "685b6469e6c307cb46eb21c05047388565d0c08caf528922dea64e98ec9655e6"
+    },
+    {
+      "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_top.v",
+      "sha256": "9b773bd65c105afc8a057f658da2e4ca10454e2bbc9eb7aabd3a00b19dae69a3"
+    },
+    {
+      "path": "vendor/openc910/LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "path": "vendor/opene906/E906_RTL_FACTORY/gen_rtl/clk/rtl/gated_clk_cell.v",
+      "sha256": "22a4a5f41c7733bd4935adc8a036870a110a8e2f2a70f1f3cf64476b7a49eb9e"
+    },
+    {
+      "path": "vendor/opene906/LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    }
+  ]
+}

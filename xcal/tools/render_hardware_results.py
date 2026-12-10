@@ -26,10 +26,17 @@ def main():
  for name,j in configs:
   available=[r for r in j['runs'] if 'metrics' in r]
   if not available:
-   lines.append(f'| {name} | — | — | — | — | Route did not produce a timing report | 0/3 |');continue
+   u=j['runs'][0].get('packed_utilization',{})
+   values=[str(u[k]['used']) if k in u else '—' for k in ('TRELLIS_COMB','TRELLIS_FF','MULT18X18D','TRELLIS_RAMW')]
+   lines.append(f'| {name} | '+ ' | '.join(values) +' | Legal placement failed; no Fmax | 0/3 |');continue
   u=available[0]['metrics']['utilization'];freq=[next(iter(r['metrics']['fmax'].values()))['achieved'] for r in available]
   used=lambda key:u[key]['used']
   lines.append(f"| {name} | {used('TRELLIS_COMB'):,} | {used('TRELLIS_FF'):,} | {used('MULT18X18D')} | {used('TRELLIS_RAMW')} | "+', '.join(f'{v:.3f}' for v in freq)+f" | {sum(r['timing_passed'] for r in j['runs'])}/3 |")
+ if polka.exists():
+  pj=json.loads(polka.read_text());failed=[r for r in pj['runs'] if r.get('errors')]
+  if failed:lines+=['','Polkadot resource counts above are **packed, not routed**. All three default-flow attempts failed legal placement: '
+   +failed[0]['errors'][0]+'. No clock or cycle-to-wall-time claim is made for this configuration. '
+   '[Complete outcome and raw logs](../xcal/results/polkadot/physical.json).']
  lines+=['',f"XACC uses {reduction('TRELLIS_COMB'):.2f}% fewer LUT resources and {reduction('MULT18X18D'):.2f}% fewer DSP blocks than this CVFPU configuration. "
   f"It uses {-reduction('TRELLIS_FF'):.2f}% more flip-flops and distributed RAM resources, so this is not a reduction in every resource. "
   'Both configurations meet the same 25 MHz internal-clock constraint in all three seeds.','',
@@ -59,6 +66,22 @@ def main():
   '| Heat unknowns | XACC cycles | Polkadot cycles | Output bytes equal |','|---|---:|---:|---|']
  for row in read('results/polkadot/heat_scaling.json')['runs']:
   lines.append(f"| {row['n']} | {row['xacc_cycles']:,} | {row['cycles']:,} | yes |")
+ if (ROOT/'results/physical_nomfs/polkadot_summary.json').exists():
+  lines+=['','### Matched mapping sensitivity experiment','',
+   'Both designs are also mapped with the same ABC script, removing only optional MFS resubstitution. '
+   'ABC equivalence verification and structural/resource checks remain enabled. `--timing-allow-fail` '
+   'only preserves reports; a pass explicitly requires every internal clock to reach 25 MHz. '
+   'These results are separate from the default-flow table above.','',
+   '| Design | Packed LUT resources | Flip-flops | DSP18 | Fmax, MHz | Timing passes |',
+   '|---|---:|---:|---:|---|---|']
+  for mode in ('acc','polkadot'):
+   data=read(f'results/physical_nomfs/{mode}_summary.json');first=data['runs'][0]
+   u=first.get('metrics',{}).get('utilization',first.get('packed_utilization',{}))
+   freq=[v['achieved'] for r in data['runs'] for v in r.get('metrics',{}).get('fmax',{}).values()]
+   values=[str(u[k]['used']) if k in u else '—' for k in ('TRELLIS_COMB','TRELLIS_FF','MULT18X18D')]
+   lines.append('| '+mode+' | '+' | '.join(values)+' | '+(', '.join(f'{f:.3f}' for f in freq) or 'No legal placement')+f" | {sum(r['timing_passed'] for r in data['runs'])}/3 |")
+  lines+=['','[XACC receipt](../xcal/results/physical_nomfs/acc_summary.json), '
+   '[Polkadot receipt](../xcal/results/physical_nomfs/polkadot_summary.json). Failed placements have no Fmax.']
  lines+=['','[Heat comparison receipt](../xcal/results/polkadot/heat_scaling.json).','',
   'Prior academic exact-dot hardware is also relevant: '
   '[Koenig et al., ARITH 2017](https://davidbiancolin.github.io/papers/arith17.pdf) studies multiple Chisel/Rocket configurations '

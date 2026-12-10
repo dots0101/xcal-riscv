@@ -53,6 +53,17 @@ def main():
   j=read('results/polkadot/physical.json');sources(j)
   assert [r['seed'] for r in j['runs']]==[1,2,3]
   archive('results/polkadot',j['raw_archive']);checks.append('public_exact_dot_route_outcomes')
+ for mode in ('acc','polkadot'):
+  path=f'results/physical_nomfs/{mode}_summary.json'
+  if not (ROOT/path).exists():continue
+  j=read(path);sources(j);archive('results/physical_nomfs',j['raw_archive'])
+  assert '&mfs' not in j['mapping_script']
+  assert [r['seed'] for r in j['runs']]==[1,2,3]
+  for r in j['runs']:
+   clocks=list(r.get('metrics',{}).get('fmax',{}).values())
+   assert r['timing_passed']==(r['exit_code']==0 and bool(clocks) and all(c['achieved']>=25 for c in clocks))
+   if not clocks:assert r['exit_code']!=0 and r['errors']
+  checks.append(mode+'_matched_no_mfs_outcomes')
  report={'passed':True,'checked':checks,'boundary':'Receipt/source/archive consistency and retained outcomes; not board validation or a global SOTA proof'}
  (ROOT/'results/axi/final_checks.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report))
 if __name__=='__main__':main()

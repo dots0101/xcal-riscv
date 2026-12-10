@@ -102,3 +102,60 @@ python tools/check_hardware.py
 The second checker retains Polkadot's signaling-NaN flag differences and
 physical timing failures as measured outcomes; it does not relabel them as
 successful equivalence or timing closure.
+
+## Current external applications, scalar FPU and V4
+
+The current result is [OPTIMIZED_APPLICATIONS.md](OPTIMIZED_APPLICATIONS.md).
+After `reproduce_refinement.py` has freshly built the reference applications,
+download the MatrixMarket archives from the official pages for
+[1138_bus](https://sparse.tamu.edu/HB/1138_bus),
+[thermal1](https://sparse.tamu.edu/Schmid/thermal1) and
+[bcsstk18](https://sparse.tamu.edu/HB/bcsstk18), placing them in
+`xcal/build/datasets/<name>.tar.gz`. Their pinned SHA-256 values are in
+`results/sparse/engineering.json`; the orchestrator checks them before running.
+
+```sh
+python tools/reproduce_optimized.py --physical --plan
+python tools/reproduce_optimized.py --physical
+```
+
+The first command only prints the ordered commands. The second rebuilds the
+current target math, standalone host solver, engineering cases, original RTL
+baselines, all scalar/exact CPU variants, independent tests, complete solves,
+eight-application suite and three-seed physical flows, then archives and checks
+the results. Its individual commands were exercised in this development run;
+the complete orchestration has a validated dry-run plan, not a second claimed
+clean-room replay. Omit `--physical` only when reusing physical receipts whose
+source hashes still match. A changed source or tool-generated core requires a
+fresh physical run before the final checker can pass.
+
+Use `XCAL_CAD_PATH` for the coherent Yosys/nextpnr/Icarus DLL environment and
+`XCAL_HOST_PATH` for the C++ simulator environment. `CXX` may be an absolute
+compiler path. `VERILATOR_ROOT` is required. Keep the earlier `YOSYS` stack
+setting for this Windows flow. Runtime binaries are generated locally and
+are not supplied as pretrusted Windows executables.
+
+For a quick source-only verification of the published current evidence:
+
+```sh
+python tools/check_sparse.py
+python tools/check_optimized.py
+```
+
+The current checker opens archived ELF/output bytes, verifies their hashes
+against execution receipts, checks added upstream sources by Git blob ID,
+recomputes all 1,138 residual rows using Python Fraction, checks all exact
+solutions bit-for-bit, and validates all three seeds for the matched physical
+configurations. It needs only the Python standard library, not CAD tools,
+SciPy or a local `build/` directory. Rebuilding the hardware is a separate,
+more expensive verification operation.
+
+### Why a full replay takes time
+
+The processor is simulated clock by clock. One exact software competitor
+executes roughly three billion simulated cycles, taking about 20–25 minutes
+on the development host; V4 takes roughly three minutes. These host durations
+depend on machine load and are not RISC-V execution times. Hardware mapping
+and three placement/routing seeds add further independent work. Every command
+writes a result or fails explicitly; the final checker requires the complete
+set, including slower competitors and memory-wait experiments.

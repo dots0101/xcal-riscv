@@ -1,0 +1,62 @@
+[
+  {
+    "path": "vendor/opene906/E906_RTL_FACTORY/gen_rtl/clk/rtl/gated_clk_cell.v",
+    "git_blob_sha": "c0e20e79e1014aaeb63c73db85ad14608a4c2913"
+  },
+  {
+    "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_ctrl.v",
+    "git_blob_sha": "0aba4f1c441730087106f02694b73a52b316eb3a"
+  },
+  {
+    "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_double.v",
+    "git_blob_sha": "ccd34f9cec639f78d36f5c91c41f1142120e475e"
+  },
+  {
+    "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_ff1.v",
+    "git_blob_sha": "c6d2e867f9dbb52deeaeda004b8521e8f8383156"
+  },
+  {
+    "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_pack.v",
+    "git_blob_sha": "681b77aa8865021a18a0d924177e7ddc622229a8"
+  },
+  {
+    "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_prepare.v",
+    "git_blob_sha": "0ef958a33e56f61dbd406e1cb64a9aaf4f27b026"
+  },
+  {
+    "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_round.v",
+    "git_blob_sha": "69462eb9f85c7b296116379449c0e8fdd3c703d4"
+  },
+  {
+    "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_scalar_dp.v",
+    "git_blob_sha": "4d91a2cc61fb66c267cc9f6360a737ca0850474a"
+  },
+  {
+    "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_srt_radix16_bound_table.v",
+    "git_blob_sha": "097562e37ff8a3a2ac2eaf5e6171fc00c87bf81a"
+  },
+  {
+    "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_srt_radix16_with_sqrt.v",
+    "git_blob_sha": "77a95ae91b74cd1ea2069053c45e93090ccd7e72"
+  },
+  {
+    "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_srt.v",
+    "git_blob_sha": "4e2c68b0bbffffec1cf4f89854a4ebb11318c815"
+  },
+  {
+    "path": "vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_top.v",
+    "git_blob_sha": "28ca2595a39667a22e8606e58566ada28ccd4be9"
+  },
+  {
+    "path": "src/fpnew_divsqrt_th_64_multi.sv",
+    "git_blob_sha": "0abe5c2d573faca9de148fa9c3173d454bcc36e7"
+  },
+  {
+    "path": "vendor/openc910/LICENSE",
+    "git_blob_sha": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+  },
+  {
+    "path": "vendor/opene906/LICENSE",
+    "git_blob_sha": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+  }
+]

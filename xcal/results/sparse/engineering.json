@@ -1,0 +1,342 @@
+{
+  "evaluation_completed": true,
+  "rtol": 1e-08,
+  "repeats": 3,
+  "cases": [
+    {
+      "name": "1138_bus",
+      "n": 1138,
+      "nnz": 4054,
+      "source": "https://sparse.tamu.edu/HB/1138_bus",
+      "archive_sha256": "c746097ff48303b4eeb170cd010283c8eb3d8e8f212132cd91d22228c42c28c2",
+      "matrix_sha256": "91af071985d646ea6f0b478db765444a232a7dd79cab55b1c264b292137207ae",
+      "data_sha256": "e00ea903e767927f707e3fb0f547c921b2f550ca4a866def843e29523e109080",
+      "rhs": "benchmark b=ones; no physical load supplied",
+      "rhs_sha256": null,
+      "runs": [
+        {
+          "method": "Xcal jacobi",
+          "n": 1138,
+          "nnz": 4054,
+          "status": 0,
+          "iterations": 1023,
+          "reported_residual": 3.325732398833278e-07,
+          "solve_cpu_seconds": 0.209,
+          "workspace_bytes": 87056,
+          "relative_true_residual_exact": 9.858620980588964e-09,
+          "meets_rtol": true,
+          "relative_solution_difference_superlu": 5.279577818306292e-12,
+          "solve_cpu_seconds_samples": [
+            0.213,
+            0.219,
+            0.209
+          ],
+          "solve_cpu_seconds_median": 0.213,
+          "solution_file": "1138_bus_xcal_jacobi.mtx",
+          "solution_sha256": "01464e2b059cf9fdb8a56d4c2ab1ad33ef161d86bdc66959941c6104164ba13d"
+        },
+        {
+          "method": "Xcal ic0",
+          "n": 1138,
+          "nnz": 4054,
+          "status": 0,
+          "iterations": 151,
+          "reported_residual": 2.7323609612710106e-07,
+          "solve_cpu_seconds": 0.06,
+          "workspace_bytes": 87056,
+          "relative_true_residual_exact": 8.099662835268521e-09,
+          "meets_rtol": true,
+          "relative_solution_difference_superlu": 3.4661192765165268e-12,
+          "solve_cpu_seconds_samples": [
+            0.055,
+            0.06,
+            0.06
+          ],
+          "solve_cpu_seconds_median": 0.06,
+          "solution_file": "1138_bus_xcal_ic0.mtx",
+          "solution_sha256": "e37e4ce652ade00cf8f674eaea2e0eafe8e745cb4a371dc5222d923cd87836f6"
+        },
+        {
+          "method": "SciPy Jacobi CG",
+          "status": 0,
+          "iterations": 1042,
+          "relative_true_residual_exact": 9.89280770311192e-09,
+          "meets_rtol": true,
+          "relative_solution_difference_superlu": 6.7162155841759405e-12,
+          "solve_cpu_seconds_samples": [
+            0.015625,
+            0.015625,
+            0.0
+          ],
+          "solve_cpu_seconds_median": 0.015625,
+          "solution_file": "1138_bus_scipy_jacobi.mtx",
+          "solution_sha256": "3fd27850fd54f97a0c657c2f3819a12012f65adbf1abab456e855794dc0c44c1"
+        },
+        {
+          "method": "SciPy CG with same Xcal IC0 factors",
+          "status": 0,
+          "iterations": 153,
+          "relative_true_residual_exact": 7.630092384276664e-09,
+          "meets_rtol": true,
+          "relative_solution_difference_superlu": 1.5162636375631068e-12,
+          "solve_cpu_seconds_samples": [
+            0.078125,
+            0.078125,
+            0.078125
+          ],
+          "solve_cpu_seconds_median": 0.078125,
+          "solution_file": "1138_bus_scipy_ic0.mtx",
+          "solution_sha256": "2bed73f341e66c9fc89c355593c6f9691ed95c1abd86b028cbd670a4dbdb8374",
+          "shared_factor_setup_plus_one_iteration_seconds": 0.0
+        },
+        {
+          "method": "SciPy SuperLU direct",
+          "status": 0,
+          "iterations": 0,
+          "relative_true_residual_exact": 8.105809084820824e-11,
+          "meets_rtol": true,
+          "relative_solution_difference_superlu": 0.0,
+          "solve_cpu_seconds_samples": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "solve_cpu_seconds_median": 0.0,
+          "solution_file": "1138_bus_superlu.mtx",
+          "solution_sha256": "751efd994294fa7c8b0929a31f7e2b119482e052019a2d3a5dacd8f7abd1bab6"
+        }
+      ]
+    },
+    {
+      "name": "thermal1",
+      "n": 82654,
+      "nnz": 574458,
+      "source": "https://sparse.tamu.edu/Schmid/thermal1",
+      "archive_sha256": "4ebbb19456524192a32195108954a4442db45833088e1c016a5ebc05b7d0a444",
+      "matrix_sha256": "260f4a65c7dd22ce6e87b1035169c14d53fbe44639f0005e46207e057fce70ee",
+      "data_sha256": "a754016144cea6527861ecdd7b54fd880db9c16f3b77e91527f6d66ef0f5bb23",
+      "rhs": "original dataset RHS",
+      "rhs_sha256": "518a95b2203f09e2d73cf468f5b67553a7548a646d100d91bf959a84db521dbf",
+      "runs": [
+        {
+          "method": "Xcal jacobi",
+          "n": 82654,
+          "nnz": 574458,
+          "status": 0,
+          "iterations": 1280,
+          "reported_residual": 1.6760863590514004e-07,
+          "solve_cpu_seconds": 22.014,
+          "workspace_bytes": 8563056,
+          "relative_true_residual_exact": 9.772426905806022e-09,
+          "meets_rtol": true,
+          "relative_solution_difference_superlu": 1.0705774285785419e-07,
+          "solve_cpu_seconds_samples": [
+            22.278,
+            22.453,
+            22.014
+          ],
+          "solve_cpu_seconds_median": 22.278,
+          "solution_file": "thermal1_xcal_jacobi.mtx",
+          "solution_sha256": "0e5b9b740826a552c2e2b9a8aa1b9830a2bb3f4199d25683e044a19216e506b2"
+        },
+        {
+          "method": "Xcal ic0",
+          "n": 82654,
+          "nnz": 574458,
+          "status": 0,
+          "iterations": 512,
+          "reported_residual": 1.6512327003625168e-07,
+          "solve_cpu_seconds": 17.16,
+          "workspace_bytes": 8563056,
+          "relative_true_residual_exact": 9.627517569438304e-09,
+          "meets_rtol": true,
+          "relative_solution_difference_superlu": 8.379118553707958e-08,
+          "solve_cpu_seconds_samples": [
+            16.971,
+            17.265,
+            17.16
+          ],
+          "solve_cpu_seconds_median": 17.16,
+          "solution_file": "thermal1_xcal_ic0.mtx",
+          "solution_sha256": "ba2208e25ec397801ef6aa204dddb0e854ec1e9c3a0e9c3548f5ce8aed4cce4c"
+        },
+        {
+          "method": "SciPy Jacobi CG",
+          "status": 0,
+          "iterations": 1280,
+          "relative_true_residual_exact": 9.84694600972842e-09,
+          "meets_rtol": true,
+          "relative_solution_difference_superlu": 1.073217574790809e-07,
+          "solve_cpu_seconds_samples": [
+            0.953125,
+            0.890625,
+            0.921875
+          ],
+          "solve_cpu_seconds_median": 0.921875,
+          "solution_file": "thermal1_scipy_jacobi.mtx",
+          "solution_sha256": "a38a5017ecb8baacf8fa0f5d8ced2487dfbabafaaca0a501fd4103a3c45507db"
+        },
+        {
+          "method": "SciPy CG with same Xcal IC0 factors",
+          "status": 0,
+          "iterations": 512,
+          "relative_true_residual_exact": 9.706221832356034e-09,
+          "meets_rtol": true,
+          "relative_solution_difference_superlu": 8.429933482373535e-08,
+          "solve_cpu_seconds_samples": [
+            13.109375,
+            13.125,
+            12.484375
+          ],
+          "solve_cpu_seconds_median": 13.109375,
+          "solution_file": "thermal1_scipy_ic0.mtx",
+          "solution_sha256": "ad3983b00e22a823182ceae3632189b082c21d3bb548bc4e7d8e9d9e0e0f1568",
+          "shared_factor_setup_plus_one_iteration_seconds": 0.09375
+        },
+        {
+          "method": "SciPy SuperLU direct",
+          "status": 0,
+          "iterations": 0,
+          "relative_true_residual_exact": 6.033092874964595e-15,
+          "meets_rtol": true,
+          "relative_solution_difference_superlu": 0.0,
+          "solve_cpu_seconds_samples": [
+            0.34375,
+            0.328125,
+            0.34375
+          ],
+          "solve_cpu_seconds_median": 0.34375,
+          "solution_file": "thermal1_superlu.mtx",
+          "solution_sha256": "5a47dcd671560cf324f48a64c6bc8695f6353168ba6b4301032e07eaeb491748"
+        }
+      ]
+    },
+    {
+      "name": "bcsstk18",
+      "n": 11948,
+      "nnz": 149090,
+      "source": "https://sparse.tamu.edu/HB/bcsstk18",
+      "archive_sha256": "ebd14190b838f623f7a3ab9c73ff88badc9f9c084b8f12862891929a7bbb8fc8",
+      "matrix_sha256": "abbe1909f57d6fc17fc800446bac326bd0c5343305cf193b3aa1bc8f40c82ec9",
+      "data_sha256": "dd80ecffe8c60c2b41fd25718573d67a747577cc1ff358366353728eabc0b09f",
+      "rhs": "benchmark b=ones; no physical load supplied",
+      "rhs_sha256": null,
+      "runs": [
+        {
+          "method": "Xcal jacobi",
+          "n": 11948,
+          "nnz": 149090,
+          "status": 0,
+          "iterations": 1983,
+          "reported_residual": 1.092026832353247e-06,
+          "solve_cpu_seconds": 7.191,
+          "workspace_bytes": 1766224,
+          "relative_true_residual_exact": 9.99046499957455e-09,
+          "meets_rtol": true,
+          "relative_solution_difference_superlu": 2.06682585129658e-12,
+          "solve_cpu_seconds_samples": [
+            7.483,
+            7.444,
+            7.191
+          ],
+          "solve_cpu_seconds_median": 7.444,
+          "solution_file": "bcsstk18_xcal_jacobi.mtx",
+          "solution_sha256": "d7473e9da345f21baf7fe5fdf3d18ed43d71a11e82f79aecf12c3369de134717"
+        },
+        {
+          "method": "Xcal ic0",
+          "n": 11948,
+          "nnz": 149090,
+          "status": 1,
+          "iterations": 0,
+          "reported_residual": 0,
+          "solve_cpu_seconds": 0.003,
+          "workspace_bytes": 1766224,
+          "relative_true_residual_exact": 1.0,
+          "meets_rtol": false,
+          "relative_solution_difference_superlu": 1.0,
+          "solve_cpu_seconds_samples": [
+            0.003,
+            0.003,
+            0.003
+          ],
+          "solve_cpu_seconds_median": 0.003,
+          "solution_file": "bcsstk18_xcal_ic0.mtx",
+          "solution_sha256": "d6ee3a83d70fdbadebaab0934415215f446bf7140cfd080733a46bb4b4e7fa08"
+        },
+        {
+          "method": "SciPy Jacobi CG",
+          "status": 0,
+          "iterations": 1991,
+          "relative_true_residual_exact": 9.516969896961055e-09,
+          "meets_rtol": true,
+          "relative_solution_difference_superlu": 2.0571494571745523e-12,
+          "solve_cpu_seconds_samples": [
+            0.21875,
+            0.21875,
+            0.28125
+          ],
+          "solve_cpu_seconds_median": 0.21875,
+          "solution_file": "bcsstk18_scipy_jacobi.mtx",
+          "solution_sha256": "38b3a505cc870c6fe251e2eefc629fbf7b016193d1430e0b17ba6f9649205c1c"
+        },
+        {
+          "method": "SciPy SuperLU direct",
+          "status": 0,
+          "iterations": 0,
+          "relative_true_residual_exact": 5.435478774563052e-07,
+          "meets_rtol": false,
+          "relative_solution_difference_superlu": 0.0,
+          "solve_cpu_seconds_samples": [
+            0.140625,
+            0.125,
+            0.140625
+          ],
+          "solve_cpu_seconds_median": 0.140625,
+          "solution_file": "bcsstk18_superlu.mtx",
+          "solution_sha256": "67d6c87d8ae5e5bb4b173581e608696af3d5968d636155d3da1a229e05dde8e6"
+        }
+      ]
+    }
+  ],
+  "environment": {
+    "python": "3.14.7 | packaged by Anaconda, Inc. | (main, Aug 14 2026, 10:12:46) [MSC v.1942 64 bit (AMD64)]",
+    "numpy": "2.5.5",
+    "scipy": "1.16.3",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+    "blas_threads": 1
+  },
+  "timing_boundary": "Host process CPU seconds; includes C preconditioner setup, excludes input conversion and output writing. SciPy same-IC0 solve excludes shared Xcal factor setup (separately recorded). Concurrent RTL/CAD jobs existed; not a controlled machine-speed ranking.",
+  "oracle": "Every full-solution residual uses Python Fraction exact binary64 products/sums, then norms in binary64. SuperLU is a comparator, not assumed exact ground truth.",
+  "archive": {
+    "file": "solutions.zip",
+    "sha256": "a57970ba4bb365e2c0026587224bfb888074b79debff4f0fc170a26e894d7f64",
+    "entries": {
+      "1138_bus_xcal_jacobi.mtx": "01464e2b059cf9fdb8a56d4c2ab1ad33ef161d86bdc66959941c6104164ba13d",
+      "1138_bus_xcal_ic0.mtx": "e37e4ce652ade00cf8f674eaea2e0eafe8e745cb4a371dc5222d923cd87836f6",
+      "1138_bus_scipy_jacobi.mtx": "3fd27850fd54f97a0c657c2f3819a12012f65adbf1abab456e855794dc0c44c1",
+      "1138_bus_scipy_ic0.mtx": "2bed73f341e66c9fc89c355593c6f9691ed95c1abd86b028cbd670a4dbdb8374",
+      "1138_bus_superlu.mtx": "751efd994294fa7c8b0929a31f7e2b119482e052019a2d3a5dacd8f7abd1bab6",
+      "thermal1_xcal_jacobi.mtx": "0e5b9b740826a552c2e2b9a8aa1b9830a2bb3f4199d25683e044a19216e506b2",
+      "thermal1_xcal_ic0.mtx": "ba2208e25ec397801ef6aa204dddb0e854ec1e9c3a0e9c3548f5ce8aed4cce4c",
+      "thermal1_scipy_jacobi.mtx": "a38a5017ecb8baacf8fa0f5d8ced2487dfbabafaaca0a501fd4103a3c45507db",
+      "thermal1_scipy_ic0.mtx": "ad3983b00e22a823182ceae3632189b082c21d3bb548bc4e7d8e9d9e0e0f1568",
+      "thermal1_superlu.mtx": "5a47dcd671560cf324f48a64c6bc8695f6353168ba6b4301032e07eaeb491748",
+      "bcsstk18_xcal_jacobi.mtx": "d7473e9da345f21baf7fe5fdf3d18ed43d71a11e82f79aecf12c3369de134717",
+      "bcsstk18_xcal_ic0.mtx": "d6ee3a83d70fdbadebaab0934415215f446bf7140cfd080733a46bb4b4e7fa08",
+      "bcsstk18_scipy_jacobi.mtx": "38b3a505cc870c6fe251e2eefc629fbf7b016193d1430e0b17ba6f9649205c1c",
+      "bcsstk18_superlu.mtx": "67d6c87d8ae5e5bb4b173581e608696af3d5968d636155d3da1a229e05dde8e6"
+    }
+  },
+  "sources": {
+    "src/xc_sparse.c": "610fac80532353ecf4056ada14b60917c8ba301cb31471956c27b46d2ce3f8b6",
+    "src/xc_acc.c": "dbcee032b070a1d6fd60d75186ef174f9a87c0d991c9648cced7a6f7beec90c8",
+    "include/xc_sparse.h": "0bcdc5a28b1fee37cb99291e00ffb93763d0fb77706db49608582018814b78d4",
+    "examples/sparse_solve.c": "8abf9d79e2d0e9fcb4f736bff5393646e1310e809a63d333de906c20334eb69d",
+    "tools/prepare_sparse.py": "78891875d4d696926a70bab534620e57921dd091365967d344f1c568aa62d148",
+    "tools/benchmark_sparse.py": "0197d58657e0487d0d647dbfa004d5a313e99ffd16653253ef8b211dda144202"
+  },
+  "executable_sha256": "a78243c1f522df2f7ef8b6f665425d097c25797997c335429a4de78c5de85dc1",
+  "library_sha256": "77113f7e60f5523aedec48706482c7d7c0dadc71823ae02312623edc5c7c6643"
+}

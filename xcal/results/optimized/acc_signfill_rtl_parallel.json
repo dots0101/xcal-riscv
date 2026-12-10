@@ -1,0 +1,61 @@
+{
+  "passed": true,
+  "serial_multiplier": false,
+  "negative_control_rejected": true,
+  "vector_cases": 882,
+  "products": 8900,
+  "commands": 40995,
+  "cycles_by_op": {
+    "0": {
+      "min": 1,
+      "max": 1
+    },
+    "1": {
+      "min": 1,
+      "max": 1
+    },
+    "2": {
+      "min": 1,
+      "max": 118
+    },
+    "3": {
+      "min": 1,
+      "max": 136
+    },
+    "4": {
+      "min": 1,
+      "max": 136
+    },
+    "5": {
+      "min": 1,
+      "max": 1
+    },
+    "6": {
+      "min": 1,
+      "max": 1
+    },
+    "7": {
+      "min": 1,
+      "max": 1
+    }
+  },
+  "coverage": [
+    "all five rounding modes",
+    "special values",
+    "full exponent range",
+    "subnormals",
+    "cancellation",
+    "context save/restore",
+    "malformed encodings",
+    "response backpressure",
+    "request gaps",
+    "reset and flush during MAC and rounding",
+    "count overflow",
+    "cached high-first/repeated reads; arithmetic/context/flag/mode/reset/flush invalidation"
+  ],
+  "source_sha256": {
+    "rtl/xc_acc_v4_unit.sv": "cf9cc77a01760182d6e4c37beacf44708fa818a8afcaa341eea0affb040759d1",
+    "tests/tb_acc.sv": "2f8786cbb0295b856ecbd64c5f4b687a11d727d17e91cf0c26ed08602ba36fde",
+    "tools/test_acc_signfill.py": "b773302cbb5fcb43bf0b66b66e79e11524add4112dfe9f0563de643d9d67e2b1"
+  }
+}

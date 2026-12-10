@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Validate the actual RTL through its external handshake interface."""
+import argparse, ctypes as C, hashlib, json, math, random, re, subprocess, sys
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'tests'))
+from test_acc import Acc,bits,oracle
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument('--library',type=Path,required=True)
+    p.add_argument('--cases',type=int,default=700);p.add_argument('--parallel-multiplier',action='store_true')
+    p.add_argument('--cached',action='store_true');p.add_argument('--windowed',action='store_true');a=p.parse_args()
+    a.cached=a.cached or a.windowed
+    lib=C.CDLL(str(a.library.resolve()))
+    lib.xc_acc_clear.argtypes=[C.POINTER(Acc)]
+    lib.xc_acc_execute.argtypes=[C.POINTER(Acc),C.c_uint32,C.c_uint32,C.c_uint32,C.POINTER(C.c_uint32)]
+    s=Acc();lib.xc_acc_clear(C.byref(s));rng=random.Random(0xACC64);lines=[]
+    def command(op,aa=0,bb=0,rm=0,rs1=None,rs2=None,kind=0,stall=None):
+        if rs1 is None:rs1=5 if op in (1,2,5,6) else 0
+        if rs2 is None:rs2=6 if op in (1,2,6) else 0
+        insn=0x2b | 7<<7 | op<<12 | rs1<<15 | rs2<<20 | rm<<25
+        out=C.c_uint32();illegal=lib.xc_acc_execute(C.byref(s),insn,aa,bb,C.byref(out))!=0
+        if kind:lib.xc_acc_clear(C.byref(s))
+        lines.append(f'{kind} {insn:08x} {aa:08x} {bb:08x} {out.value:08x} {int(illegal)} {rng.randrange(3)} {rng.randrange(4) if stall is None else stall}')
+        return out.value
+    pairs_seen=0
+    edge=[0,1,0x8000000000000000,0x10000000000000,bits(1),bits(-1),bits(1e300),bits(-1e300),
+      0x7fefffffffffffff,0x7ff0000000000000,0xfff0000000000000,0x7ff0000000000001,0x7ff8000000000000]
+    cases=[[(x,y)] for x in edge for y in edge]
+    cases += [[(bits(1),bits(1)),(bits(2**-53),bits(1))],
+      [(bits(1e300),bits(1e300)),(bits(1),bits(1)),(bits(-1e300),bits(1e300))],
+      [(0x10000000000000,bits(1-2**-53))],[(1,bits(.5))],[]]
+    for sign in (1,-1):
+        for delta in (.25,.5,.75,1):
+            cases.append([(bits(sign*sys.float_info.max),bits(1)),(bits(sign*math.ldexp(delta,971)),bits(1))])
+    for i in range(a.cases):
+        pairs=[(rng.getrandbits(64),rng.getrandbits(64)) for _ in range(rng.randrange(1,18))]
+        if i%3==0:
+            pairs += [(x^(1<<63),y) for x,y in pairs];rng.shuffle(pairs)
+        cases.append(pairs)
+    for n,pairs in enumerate(cases):
+        command(0)
+        for x,y in pairs:
+            command(1,x&0xffffffff,x>>32);command(2,y&0xffffffff,y>>32);pairs_seen+=1
+        for rm in range(5):
+            lo=command(3,rm=rm);hi=command(4,rm=rm);flag=command(5,136)
+            assert (hi<<32|lo,flag)==oracle(pairs,rm)
+        if n%29==0:
+            snapshot=[command(5,i) for i in range(139)]
+            command(0)
+            for i,w in enumerate(snapshot):command(6,i,w)
+            command(3);command(4)
+        # Malformed encodings must not modify the accumulated value.
+        if n%47==0:
+            command(0,rm=1);command(7);command(3,rm=7);command(5,139);command(6,139,0)
+            command(3);command(4)
+    # Interrupt both multiplication/accumulation and rounding; the specified
+    # flush/reset contract clears the context, so the next result is +0.
+    for kind in (1,2):
+        for delay in (0,1,3):
+            command(0);command(1,bits(-1)&0xffffffff,bits(-1)>>32)
+            command(2,bits(1)&0xffffffff,bits(1)>>32,kind=kind,stall=delay)
+            command(3);command(4)
+        command(0);command(1,0,bits(2)>>32);command(2,0,bits(2)>>32)
+        command(3,kind=kind,stall=20);command(3);command(4)
+    command(0);command(6,134,0xffffffff);command(1,0,bits(1)>>32);command(2,0,bits(1)>>32)
+    command(3);command(4);command(5,136)
+    if a.cached:
+        # Exercise every invalidation path after a cache hit, not only after a
+        # fresh scan. Expected values/flags come from the unchanged C model.
+        for rm in range(5):
+            command(0);command(1,0,bits(1)>>32);command(2,0,bits(1)>>32)
+            command(4,rm=rm);command(3,rm=rm);command(4,rm=rm)
+            command(1,0,bits(2)>>32);command(3,rm=rm)  # operand-only load
+            command(2,0,bits(2)>>32);command(4,rm=rm);command(3,rm=rm)
+            command(6,136,31);command(4,rm=rm);command(5,136)
+            command(6,134,0);command(3,rm=rm);command(4,rm=rm)
+            command(6,135,4);command(4,rm=rm);command(3,rm=rm)
+            command(6,135,0);command(6,67,0x12345678)
+            command(3,rm=rm);command(4,rm=rm)
+            command(3,rm=(rm+1)%5);command(4,rm=(rm+1)%5)
+            command(7);command(3,rm=rm);command(4,rm=rm)
+            command(0);command(4,rm=rm);command(3,rm=rm)
+            for kind in (1,2):
+                command(4,rm=rm,kind=kind,stall=0);command(3,rm=rm);command(4,rm=rm)
+    build=ROOT/('build/optimized/signfill_test' if a.windowed else 'build/optimized/acc_test' if a.cached else 'build/refine');build.mkdir(parents=True,exist_ok=True)
+    vectors=build/'acc_vectors.txt';vectors.write_text('\n'.join(lines)+'\n')
+    exe=build/'acc_test.vvp'
+    rtl=ROOT/('rtl/xc_acc_v4_unit.sv' if a.windowed else 'rtl/xc_acc_v2_unit.sv' if a.cached else 'rtl/xc_acc_unit.sv')
+    bench=ROOT/'tests/tb_acc.sv'
+    if a.cached:
+        bench=build/'tb_acc.sv'
+        bench.write_text((ROOT/'tests/tb_acc.sv').read_text().replace('xc_acc_unit #',rtl.stem+' #'))
+    subprocess.run(['iverilog','-g2012','-s','tb_acc','-P',f'tb_acc.SERIAL_MUL={int(not a.parallel_multiplier)}','-o',str(exe),str(rtl),str(bench)],check=True)
+    run=subprocess.run(['vvp',str(exe),f'+vectors={vectors}'],capture_output=True,text=True,timeout=180)
+    (build/'acc_rtl.log').write_text(run.stdout+run.stderr)
+    if run.returncode or 'ACC_PASS' not in run.stdout:raise RuntimeError((run.stdout+run.stderr)[-3000:])
+    timings={}
+    for op,cycles in re.findall(r'ACC op=(\d+) cycles=(\d+)',run.stdout):
+        timings.setdefault(op,[]).append(int(cycles))
+    # A corrupted expected result must be rejected by the same harness.
+    broken=lines[0].split();broken[4]='00000001'
+    bad=build/'acc_bad_vector.txt';bad.write_text(' '.join(broken)+'\n')
+    negative=subprocess.run(['vvp',str(exe),f'+vectors={bad}'],capture_output=True,text=True,timeout=20)
+    if negative.returncode==0:raise AssertionError('Corrupted expected result was accepted')
+    result={'passed':True,'serial_multiplier':not a.parallel_multiplier,'negative_control_rejected':True,'vector_cases':len(cases),'products':pairs_seen,'commands':len(lines),
+      'cycles_by_op':{op:{'min':min(v),'max':max(v)} for op,v in timings.items()},
+      'coverage':['all five rounding modes','special values','full exponent range','subnormals',
+        'cancellation','context save/restore','malformed encodings','response backpressure','request gaps',
+        'reset and flush during MAC and rounding','count overflow'],
+      'source_sha256':{p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in [rtl.relative_to(ROOT).as_posix(),'tests/tb_acc.sv']}}
+    if a.cached:
+        result['coverage'].append('cached high-first/repeated reads; arithmetic/context/flag/mode/reset/flush invalidation')
+        result['source_sha256']['tools/test_acc_signfill.py']=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    name='acc_rtl_parallel.json' if a.parallel_multiplier else 'acc_rtl.json'
+    if a.windowed:name='acc_signfill_rtl_parallel.json' if a.parallel_multiplier else 'acc_signfill_rtl.json'
+    out=ROOT/('results/optimized' if a.cached else 'results/refine');out.mkdir(parents=True,exist_ok=True)
+    (out/name).write_text(json.dumps(result,indent=2)+'\n')
+    print(json.dumps(result))
+if __name__=='__main__':main()
