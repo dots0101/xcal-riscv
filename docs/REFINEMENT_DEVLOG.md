@@ -79,3 +79,17 @@ reports are kept in lossless archives rather than duplicated in JSON summaries.
 Generated Chisel artifacts have their own hashes/archive, distinct from tracked
 source and historical build binaries. Existing numerical/CPU source remains
 unchanged, so its accepted numerical results remain applicable.
+
+The direct exact-dot comparison was extended to the heat-scaling workload.
+All three mesh sizes reuse the original native ELF bytes and require identical
+solution output bytes and retired-instruction counts. Polkadot uses 19,748,758,
+74,743,338 and 290,405,469 cycles for 31, 63 and 127 unknowns respectively,
+retaining its cycle-count advantage. The added checker verifies those receipts
+against the independently validated XACC heat experiment.
+
+The course project page was rechecked after its December 10 edit. The current
+delivery requirements specify a personally narrated illustrated video of at
+least 25 minutes and a separate full AI-agent defense recording of at least
+20 minutes. The requirements report was corrected and a 27-minute presentation
+outline plus live-defense prompts were prepared from the actual implementation
+and experiments. No recording or defense transcript was fabricated.

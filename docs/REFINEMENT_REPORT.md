@@ -105,7 +105,7 @@ All application costs include startup, runtime data generation, load/store traff
 
 ## 6. Comparison with the 2026 project expectations
 
-The [course project page](https://hackmd.io/@sysprog/arch2026-projects) requests a demonstrable SOTA result, reproducible public source, English reporting/development logs, and a personally narrated presentation. The following instructor-edited pages were read as standards, not treated as evidence that every student has completed them:
+The [course project page](https://hackmd.io/@sysprog/arch2026-projects), rechecked after its December 10 update, requests a demonstrable SOTA result, reproducible public source, English reporting/development logs, a personally narrated illustrated video of at least 25 minutes, and a recording of a full AI-agent defense of at least 20 minutes. [The presentation outline](DEMO_AND_DEFENSE.md) maps the actual evidence to those sessions; it is not a recording. The following instructor-edited pages were read as standards, not treated as evidence that every student has completed them:
 
 | Reference specification | Standard extracted | Xcal evidence / remaining gap |
 |---|---|---|

@@ -56,7 +56,8 @@ python tools/reproduce_hardware.py --physical
 
 This adds the AXI bus tests, Chisel/firtool generation and generated-RTL tests,
 eight MMIO applications plus two memory-stall variants, an unmodified public
-binary64 exact-dot RTL comparison, and same-device full-CPU mapping/routing.
+binary64 exact-dot RTL comparison (including the same 31/63/127-point heat
+ELFs), and same-device full-CPU mapping/routing.
 It preserves failures and competing wins. The physical reports use ECP5
 LFE5U-85F/CABGA756, speed grade 6, 25 MHz, seeds 1/2/3; the full timing paths
 and logs are archived losslessly. External-memory timing is not constrained.

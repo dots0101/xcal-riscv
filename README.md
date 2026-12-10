@@ -15,6 +15,7 @@ A complete 127-unknown variable-conductivity heat solve uses **298,006,900 cycle
 | [Reproduction](docs/REFINEMENT_REPRODUCE.md) | Pinned tool/source versions and rebuild commands |
 | [Development and review log](docs/REFINEMENT_DEVLOG.md) | Findings, fixes, validation and remaining gates |
 | [2026 requirements comparison](docs/REFINEMENT_REQUIREMENTS.md) | Course and FIR/GQA/INT8 specifications compared with Xcal |
+| [Presentation and live defense outline](docs/DEMO_AND_DEFENSE.md) | Evidence-based 27-minute speaking plan and defense prompts, aligned to the December 10 requirements |
 | [HackMD report](https://hackmd.io/@dots0101/SydAbk7lXg) | Public reading version |
 | [XACC ISA](xcal/XACC_SPEC.md) | Exact-dot state, rounding, flags, custom instructions and context |
 | [Numerical API](xcal/include/xc_vector.h) | Matrix products, vector integration, AD and sparse PCG |

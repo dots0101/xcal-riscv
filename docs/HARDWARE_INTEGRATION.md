@@ -36,7 +36,19 @@ The independent Fraction test covers 1,200 vectors and all five rounding modes: 
 
 The public parallel unit wins the cycle-count comparison. Any cost/timing advantage for the serial design must therefore come from its implemented resources and achievable clock; a lower cycle count is not concealed. [Application receipts](../xcal/results/polkadot/applications.json) use the same native ELFs and the same CPU, changing only the accumulator instance type.
 
+The independent heat-scaling comparison also reuses the exact native ELF at each mesh size, and requires identical solution output bytes and retired-instruction counts.
+
+| Heat unknowns | XACC cycles | Polkadot cycles | Output bytes equal |
+|---|---:|---:|---|
+| 31 | 20,212,347 | 19,748,758 | yes |
+| 63 | 76,628,112 | 74,743,338 | yes |
+| 127 | 298,006,900 | 290,405,469 | yes |
+
+[Heat comparison receipt](../xcal/results/polkadot/heat_scaling.json).
+
 Prior academic exact-dot hardware is also relevant: [Koenig et al., ARITH 2017](https://davidbiancolin.github.io/papers/arith17.pdf) studies multiple Chisel/Rocket configurations and reaches one double-precision element per cycle through its wider memory interface. Its TSMC 45 nm area/frequency cannot be ranked against our ECP5 results. We found the paper/thesis, but no pinned source release from the authors to reproduce in this flow. This paper prevents claiming either exact accumulation or RISC-V integration as a new idea.
+
+Recent related work includes [Desrentes et al., ARITH 2025](https://www.arith2025.org/proceedings/215900a073.pdf), a combined FP16/BF16/FP32 dot-product-add design evaluated in 4 nm technology. Its input formats and rounding contract differ from a full-range binary64 long accumulator. [MXDOTP, ASAP 2025](https://arxiv.org/abs/2505.13159) integrates MXFP8 dot products with the Snitch RISC-V core and stream registers, evaluating an eight-core cluster in 12 nm technology. It is relevant to operand delivery and utilization, but its low-precision throughput/energy numbers are not a like-for-like binary64 exact-dot baseline. We do not claim to outperform either paper.
 
 ## AXI and course-compatible Chisel execution
 

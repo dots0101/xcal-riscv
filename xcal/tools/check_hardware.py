@@ -36,6 +36,14 @@ def main():
  p=read('results/polkadot/oracle.json');assert p['characterization_completed'] and p['rounding_checks']==6000
  assert p['value_mismatches']==0 and p['flag_mismatches']==150 and len(p['mismatches'])==150;sources(p)
  checks.append('public_exact_dot_oracle_with_retained_flag_differences')
+ heat=read('results/polkadot/heat_scaling.json');sources(heat)
+ reference={r['n']:r for r in read('results/refine/heat_scaling.json')['runs'] if r['mode']=='native'}
+ assert heat['passed'] and [r['n'] for r in heat['runs']]==[31,63,127]
+ for r in heat['runs']:
+  original=reference[r['n']]
+  assert r['output_bit_match'] and r['output_sha256']==original['stdout_sha256']
+  assert r['elf_sha256']==original['elf_sha256'] and r['instret']==original['retired_instructions']
+ checks.append('public_exact_dot_heat_scaling_same_elf_and_solution')
  for mode in ('acc','fma'):
   j=read(f'results/physical/{mode}_summary.json');sources(j)
   assert [r['seed'] for r in j['runs']]==[1,2,3]

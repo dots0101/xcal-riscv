@@ -12,7 +12,7 @@ def main():
   subprocess.run([sys.executable,str(ROOT/'tools'/name),*args],cwd=ROOT,env=env,check=True)
  run('check_refinement.py')
  run('test_acc_axi.py');run('test_mycpu_peripheral.py');run('test_mmio_apps.py')
- run('test_polkadot.py');run('compare_polkadot.py')
+ run('test_polkadot.py');run('compare_polkadot.py');run('test_polkadot_heat.py')
  if a.physical:
   run('route_ecp5.py','--mode','acc');run('route_ecp5.py','--mode','fma');run('compare_polkadot.py','--route')
  run('archive_physical.py');run('render_hardware_results.py');run('render_refinement_results.py');run('check_hardware.py')

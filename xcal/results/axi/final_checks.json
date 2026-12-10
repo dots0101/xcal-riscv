@@ -7,6 +7,7 @@
     "results/axi/applications.json",
     "results/polkadot/applications.json",
     "public_exact_dot_oracle_with_retained_flag_differences",
+    "public_exact_dot_heat_scaling_same_elf_and_solution",
     "acc_25mhz_three_seeds",
     "fma_25mhz_three_seeds"
   ],

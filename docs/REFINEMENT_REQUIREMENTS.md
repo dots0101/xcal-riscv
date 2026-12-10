@@ -7,8 +7,19 @@ This is a development record, not a claim of instructor acceptance or SOTA.
 
 The [2026 project page](https://hackmd.io/@sysprog/arch2026-projects)
 asks for a demonstrable state-of-the-art result, public English development
-logs and report, reproducible source, and a personally narrated video of at
-least 20 minutes. The video and personal explanation remain the student's work.
+logs and report, and reproducible source. Rechecked against the page marked
+last edited on **December 10, 2026**, its recording requirements are now:
+
+* An illustrated video of at least **25 minutes**, using the presenter's own
+  recorded voice, without text-to-speech or voice generation. Every group
+  member must appear and explain their individual contribution.
+* A recording of the full defense with an AI agent, lasting at least
+  **20 minutes**.
+
+The page says materials and demonstration must be provided before January
+19, 2027. Neither recording is represented as completed by this code/report
+publication. [The evidence-based presentation and defense outline](DEMO_AND_DEFENSE.md)
+organizes the existing implementation and measured results for those sessions.
 
 Three instructor-edited project specifications were read on this date:
 
