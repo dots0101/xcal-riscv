@@ -2,7 +2,7 @@
 
 Xcal implements a full-range exact binary64 dot-product accelerator in a clocked RV32IM processor, with reusable matrix, calculus and sparse-solver applications. The December 10 refinement includes actual target execution, pinned CVFPU/xsum competitors, independent references and whole-CPU cost ablations.
 
-A complete 127-unknown variable-conductivity heat solve uses **298,006,900 cycles**, compared with **423,218,095 cycles** for CVFPU FMA plus guarded TwoProduct/xsum. Same-flow generic synthesis gives **55,155 vs 56,419 hardware cells** for the corresponding complete-core configurations. Plain FMA is slightly faster when globally exact accumulation is unnecessary. These results do **not** establish physical timing/energy, global SOTA, or instructor acceptance.
+A complete 127-unknown variable-conductivity heat solve uses **298,006,900 cycles**, compared with **423,218,095 cycles** for CVFPU FMA plus guarded TwoProduct/xsum. Both full CPU configurations meet a **25 MHz internal-clock constraint after ECP5 placement/routing in three seeds**. XACC uses **11,902 LUT resources / 12 DSPs**, versus **12,976 / 17** for CVFPU. Plain FMA is slightly faster when globally exact accumulation is unnecessary. The [hardware report](docs/HARDWARE_INTEGRATION.md) gives all resource costs, direct exact-dot comparisons and the external-memory/board measurement boundary.
 
 ## Start here
 
@@ -10,6 +10,7 @@ A complete 127-unknown variable-conductivity heat solve uses **298,006,900 cycle
 |---|---|
 | [English technical report](docs/REFINEMENT_REPORT.md) | Problem, contribution, contracts, application and competitor boundaries |
 | [Measured results](docs/REFINEMENT_RESULTS.md) | Tables generated from actual numerical/RTL/synthesis receipts |
+| [Physical and integration results](docs/HARDWARE_INTEGRATION.md) | Same-device place/route, public exact-dot RTL, AXI applications and generated Chisel tests |
 | [從零開始的中文講解](docs/REFINEMENT_ZH_TW.md) | CPU、浮點、精確內積、瑕積分、主值、矩陣、貢獻與展示 |
 | [Reproduction](docs/REFINEMENT_REPRODUCE.md) | Pinned tool/source versions and rebuild commands |
 | [Development and review log](docs/REFINEMENT_DEVLOG.md) | Findings, fixes, validation and remaining gates |
@@ -29,7 +30,7 @@ python -m pip install -r requirements-refinement.txt
 python tools/reproduce_refinement.py --synthesis
 ```
 
-The target performs its own arithmetic. NumPy/SciPy/mpmath are independent host references, not substitutes for RISC-V execution. This is a custom integer-register extension on RV32IM, not a complete RV32D processor or a completed course-Chisel-MyCPU port.
+The target performs its own arithmetic. NumPy/SciPy/mpmath are independent host references. Both CUSTOM-1 and standard-load/store AXI access are implemented. The [2026 MyCPU-compatible peripheral](xcal/integrations/mycpu/README.md) is compiled through Chisel/firtool and tested as generated RTL; complete AXI applications run on the separate Xcal RV32IM platform with all custom decoders disabled. These are distinct from running a completed course CPU, and this core does not implement the complete standard RISC-V D extension.
 
 ## Historical material and attribution
 

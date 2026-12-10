@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "numeric_vectors": 201,
+  "rounding_checks": 1005,
+  "commands": 8635,
+  "cycles": 356542,
+  "coverage": [
+    "independent AW/W arrival",
+    "B/R response stalls",
+    "concurrent status reads",
+    "byte strobes",
+    "zero-strobe writes",
+    "invalid addresses/commands",
+    "all five rounding modes",
+    "IEEE special values",
+    "full exponent range",
+    "context access",
+    "partial-request reset"
+  ],
+  "negative_control_rejected": true,
+  "chisel_generated_rtl": true,
+  "sources": {
+    "integrations/mycpu/build/generated/xc_acc_unit.sv": "8ebbcb7335955a0944d6fa6b93ddfd6e98b55bc29e94e3518339d01f3e389c5b",
+    "integrations/mycpu/build/generated/xc_acc_axi.sv": "36f530a18c028473f925eb842836ab2ae377d04b3db864b1417986113ab1e54f",
+    "integrations/mycpu/build/generated/XaccPeripheral.sv": "3e476bdd71e3ddc7cb4a3a582fd5e0fd2df513d2ea28ba1e4e1b04259953233e",
+    "tests/xc_acc_chisel_test.sv": "22cec5ef127cddef8cf3a9bb5021b25014b458289f154b1486bfefa79cd8191c",
+    "tools/test_axi_driver.cpp": "4dc85b71618d636429db1c77841094e2ae931389cbdf9a97680e1471123206b1"
+  }
+}

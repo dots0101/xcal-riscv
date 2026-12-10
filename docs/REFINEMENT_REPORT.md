@@ -2,7 +2,7 @@
 
 This work implements a full-range binary64 exact-dot accelerator, integrates it into a clocked RV32IM processor, and runs matrix operations, singular quadrature, automatic differentiation, and a complete variable-conductivity heat solver on that processor. The [measured results](REFINEMENT_RESULTS.md) include a pinned upstream CVFPU hardware competitor, upstream xsum, independent numerical references, and whole-CPU cost ablations.
 
-**Status: measured research implementation, not an established SOTA result or an instructor-approved final project.** Measurements are simulation cycles and generic-cell synthesis. There is no post-route frequency, physical area, energy, FPGA board result, or completed port to the course's Chisel MyCPU. The remaining acceptance gaps are explicit below.
+The [device implementation and integration report](HARDWARE_INTEGRATION.md) now adds full-CPU ECP5 placement/routing at a common 25 MHz internal-clock target, an unmodified public exact-dot RTL competitor, complete applications over AXI, and a course-compatible Chisel peripheral tested after Verilog generation. The supported claim is a measured cost/performance advantage for exact reductions in this small RV32 configuration. Board power, external-memory timing closure, a completed course CPU run and instructor acceptance are not inferred from those results.
 
 ## 1. The actual problem and contribution
 
@@ -16,6 +16,7 @@ Original work in this refinement consists of:
 
 * A synthesizable CUSTOM-1 exact accumulator, serial 27×27 multiplication, word-serial carry/rounding logic, and context access; software and RTL implementations have the same specified semantics.
 * Integration into the existing RV32IM core, including decode, stalls, retirement, reset and disabled-extension traps. Target C emits real custom instructions.
+* An AXI4-Lite peripheral and standard-load/store C driver, plus a Chisel wrapper using the unmodified public 2026 MyCPU bundle. Eight full applications run with all custom decoders disabled on the Xcal MMIO platform.
 * Reusable vector quadrature, endpoint-aware tanh-sinh, explicit-pole principal values, forward-AD JVP/Jacobian, matrix products and a CSR PCG solver, all running as target code.
 * A CUSTOM-2 adapter for an **unmodified upstream CVFPU FMA**; this adapter is ours, the floating-point unit is not. Plain FMA and guarded FMA-TwoProduct+xsum comparisons use that real hardware.
 * Independent-reference tests, application workloads, whole-CPU cost ablations, and an accelerated Verilator harness cross-checked against Icarus.
@@ -100,7 +101,7 @@ CVFPU is pinned to `d50d385226d916ef7fc10c6c629591b5d4be32ef`, common_cells to `
 
 The guarded FMA+xsum implementation checks product exponent range before using the error-free transform, and falls back for extreme exponents and special values. It matches exact-dot numerical values on tested cases, including signed zero via fallback, but does not expose the XACC IEEE flag interface. In contrast, plain xsum dot computes exact sums of rounded products. The cancellation failures of sequential and plain FMA remain in the results.
 
-All application costs include startup, runtime data generation, load/store traffic, setup/readout, application control and output ECALLs. All whole-CPU cell comparisons use the same Yosys/Slang/ABC flow. They exclude memory macros, pads, place-and-route, clock trees and board peripherals. **Cycles are not nanoseconds, and generic cells are not square micrometres.**
+All application costs include startup, runtime data generation, load/store traffic, setup/readout, application control and output ECALLs. Generic-cell comparisons use the same Yosys/Slang/ABC flow. Separate ECP5 device experiments include mapping, placement, routing, global clock resources and automatically assigned package I/O. Their external-memory timing is unconstrained and they are not board measurements. **Cycles are not nanoseconds, and generic cells are not square micrometres.**
 
 ## 6. Comparison with the 2026 project expectations
 
@@ -108,14 +109,14 @@ The [course project page](https://hackmd.io/@sysprog/arch2026-projects) requests
 
 | Reference specification | Standard extracted | Xcal evidence / remaining gap |
 |---|---|---|
-| [FIR](https://hackmd.io/@sysprog/BkjGdD4xme) | Frozen numeric contract, strong competitors, matched-throughput post-route cost, end-to-end MyCPU | Exact contract, competitor and application measurements exist; physical mapping and course-MyCPU port do not |
+| [FIR](https://hackmd.io/@sysprog/BkjGdD4xme) | Frozen numeric contract, strong competitors, matched-throughput post-route cost, end-to-end MyCPU | Exact contract, full applications, common 25 MHz post-route CPU target, generated Chisel AXI peripheral; course-CPU application execution is a distinct experiment |
 | [GQA](https://hackmd.io/@sysprog/BkOA-0Ug7g) | Pinned reference, harness calibration, resource matching, ablations and negative controls | Pinned CVFPU/xsum, Icarus calibration, seven CPU configurations, retained failures; no matching against a high-throughput vector design |
 | [INT8 inference](https://hackmd.io/@sysprog/HJtzg8VlXe) | Real workload, justified comparator, same-board resources/throughput/energy | Complete numerical workloads and mesh convergence; no same-board energy or deployment data |
 
-This closes specific deficiencies in the old prototype, but does not certify that the course standard has been met. The next SOTA gate is a bounded claim about **full-range exact binary64 reduction on a small RV32 core**: compare additional optimized reproducible-dot implementations, map both designs to the same technology/board with matched throughput, report frequency/area/energy, and port the extension to the designated course core. ExBLAS and recent TwoProduct/xsum-based approaches belong in that comparison; listing their names is not a completed benchmark. A public claim of “general calculus SOTA” is not supported.
+The concrete result concerns **full-range exact binary64 reduction on a small RV32 core**. Against the guarded CVFPU-TwoProduct+xsum exact-value method, the 127-unknown heat solve uses 1.420× fewer cycles, while both CPU configurations meet the common 25 MHz internal-clock target in three route seeds. XACC uses fewer LUT/DSP resources but more flip-flops and distributed RAM. The additional public parallel exact-dot unit wins on cycles; its complete comparison and flag differences are retained in the hardware report. These facts support a bounded implementation contribution, not a claim of universally fastest general calculus. Academic Kulisch/Rocket hardware is explicitly credited and is not ranked using incomparable ASIC/FPGA measurements.
 
 ## 7. Demonstration and review material
 
-Use the [reproduction guide](REFINEMENT_REPRODUCE.md), [results tables](REFINEMENT_RESULTS.md), [beginner explanation](REFINEMENT_ZH_TW.md), [development log](REFINEMENT_DEVLOG.md), and [raw receipts](../xcal/results/refine). A defensible demonstration shows cancellation first, an actual application second, and the accuracy/cost tradeoff third. It must include the plain-FMA win and remaining physical-design gap.
+Use the [reproduction guide](REFINEMENT_REPRODUCE.md), [results tables](REFINEMENT_RESULTS.md), [hardware/integration evidence](HARDWARE_INTEGRATION.md), [beginner explanation](REFINEMENT_ZH_TW.md), [development log](REFINEMENT_DEVLOG.md), and [raw receipts](../xcal/results/refine). A demonstration shows cancellation first, an actual application second, and the accuracy/cost tradeoff third. Include the competing cycle-count wins, all resource costs and the distinction between routed-device timing and board timing.
 
 The project still requires the student's own explanation and presentation, and any instructor topic agreement. No instructor acceptance or email exchange is claimed here. AI assisted implementation, review and documentation; independent tests reduce mistakes but do not substitute for the student's understanding.

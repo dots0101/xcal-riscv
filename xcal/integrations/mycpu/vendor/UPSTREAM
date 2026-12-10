@@ -1,0 +1,5 @@
+Repository: https://github.com/sysprog21/ca2026-mycpu
+Commit: cac8a96ce4a35c8754f85b6d3858fe428bfb78c3
+File: 5-soc/src/main/scala/mycpu/soc/Axi4Lite.scala
+Git blob: 76f3dcd11f3dfa3f608e65fcad7af84d41ea120c
+Unmodified public interface definition only. No exercise solutions included.

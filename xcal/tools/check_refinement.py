@@ -9,7 +9,7 @@ def main():
               'heat_scaling','fma_validation','mp_kernel','legacy_ranges','xacc_wait2','xacc_cpu_reset','xacc_disabled']:
   report=json.loads((directory/(name+'.json')).read_text());assert report['passed'],name
   for path,want in {**report.get('sources',{}),**report.get('source_sha256',{})}.items():
-   assert hashlib.sha256((ROOT/path).read_bytes()).hexdigest()==want,('stale source',name,path)
+   assert hashlib.sha256((ROOT/path.replace('\\','/')).read_bytes()).hexdigest()==want,('stale source',name,path)
   checks.append(name)
  rtl=json.loads((directory/'applications_core_verilator.json').read_text())['runs']
  emu={(x['case'],x['mode']):x for x in json.loads((directory/'applications_emu.json').read_text())['runs']}

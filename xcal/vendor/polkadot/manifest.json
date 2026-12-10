@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/fommil/polkadot",
+  "commit": "bc1fe724b2130e1dadb89dc9f3bf921e083f235f",
+  "license": "BSD-2-Clause",
+  "files": {
+    "polkadot.v": "c9c0b3e9cc9d96b9733983d7bc555344201d326bd6c9358875c21174b3da8a9a",
+    "LICENSE": "0e4364eb162093697e30222bbf3494d6c01f5e4ceb06e5ed17db7d5798f73f11"
+  }
+}

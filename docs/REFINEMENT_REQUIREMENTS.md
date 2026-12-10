@@ -1,6 +1,6 @@
 # Xcal refinement: frozen questions and acceptance evidence
 
-Date: 2026-12-10. Status: implementation and bounded measurements completed; physical/SOTA acceptance gates remain open.
+Date: 2026-12-10. Status: numerical implementation, full-CPU device placement/routing, AXI applications and course-compatible generated Chisel tests completed. See [current hardware evidence](HARDWARE_INTEGRATION.md) for the exact scope.
 This is a development record, not a claim of instructor acceptance or SOTA.
 
 ## Course and comparable project requirements
@@ -96,5 +96,10 @@ must have no Python service or host-math substitution in the executed path.
   in-app browser. No desktop interaction or external communication occurred.
 * Downloaded pinned official RISC-V GCC and OSS CAD Suite into the workspace,
   with SHA256 verification, to replace earlier unrerun hardware evidence.
-* Added a portable binary64 exact accumulator and a CUSTOM-1 reference
-  interface. Testing and RTL integration are the next evidence gates.
+* Added and independently tested a portable binary64 exact accumulator,
+  CUSTOM-1 CPU integration, complete numerical applications and upstream competitors.
+* Completed matching 25 MHz internal-clock ECP5 runs for XACC and CVFPU;
+  added a direct public exact-dot RTL comparison with unfavorable results retained.
+* Compiled a wrapper against the unmodified 2026 MyCPU public AXI bundle,
+  generated Verilog, and tested its actual bus/numerical behavior. Complete
+  AXI applications also run on the separate Xcal RV32IM platform.

@@ -40,3 +40,42 @@ The plain FMA win is retained, along with its cancellation failure. The appropri
 * A host-only verification build omitted `-fno-builtin` when including a custom memory routine and stalled. That build was discarded; the corrected host build omits the custom memory routine and uses freestanding/no-builtin flags. Target builds already used these flags. No result from the stalled build is accepted.
 
 See [reproduction](REFINEMENT_REPRODUCE.md) for exact commands, source pins and known portability boundaries. `tools/check_refinement.py` rejects mismatched current-source receipts rather than treating a stale pass as current evidence.
+
+## Continued device implementation and portable integration
+
+The first published refinement was not treated as completion of the stronger
+physical/integration request. Full CPU configurations were mapped, placed and
+routed on ECP5 using the same package, speed grade, 25 MHz target and three
+seeds. XACC and CVFPU meet that internal-clock target; LUT, DSP, FF and RAM
+resource costs are all retained. The boundary excludes external-memory timing
+closure, a board-specific pinout and power measurement.
+
+An AXI4-Lite slave was added with independent AW/W buffering, stable responses
+under stalls, byte strobes, error responses and context registers. Its C driver
+and a separate Xcal RV32IM platform allow the eight numerical applications to
+execute using standard loads/stores with custom decoders disabled. Output bytes
+match the independently validated software-exact applications; memory-stall
+variants pass as well.
+
+The live course homework page identified `sysprog21/ca2026-mycpu`, rather than
+the older 2025 repository. Only its public AXI bundle and license were vendored,
+byte-for-byte at the recorded commit. A separate Chisel wrapper compiled with
+the course versions, generated Verilog through firtool 1.160.0, and passed the
+same 8,635 bus transactions and 1,005 rounding checks as the raw slave. This is
+not relabeled as a completed course-core application run.
+
+The public Polkadot arithmetic was configured for binary64 with 32 headroom
+bits, retaining its source and BSD license unchanged. All 6,000 independently
+checked result values match; 150 signaling-NaN NV-flag differences are retained.
+All eight applications use the same native ELFs and match output bytes. The
+parallel unit wins on cycles, which is shown in the results. Its area/timing
+comparison requires the same full-CPU physical flow. Host stack and loop-unroll
+limits were addressed without removing checks or modifying upstream arithmetic.
+
+Post-implementation review used separate reuse, quality and efficiency passes.
+The AXI harness was tightened to reject missing, empty or truncated command
+streams; raw and Chisel-generated simulations were rerun. Large detailed timing
+reports are kept in lossless archives rather than duplicated in JSON summaries.
+Generated Chisel artifacts have their own hashes/archive, distinct from tracked
+source and historical build binaries. Existing numerical/CPU source remains
+unchanged, so its accepted numerical results remain applicable.

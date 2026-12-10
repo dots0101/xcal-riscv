@@ -1,0 +1,496 @@
+{
+  "device": "LFE5U-85F",
+  "package": "CABGA756",
+  "speed_grade": 6,
+  "target_mhz": 25,
+  "mode": "acc",
+  "sources": {
+    "vendor\\cvfpu\\common_cells\\src\\cf_math_pkg.sv": "bbf0614771ceb9526356bb8e5234787324ef215884bc11b4aa27e91fc3cc8910",
+    "vendor\\cvfpu\\cvfpu\\src\\fpnew_pkg.sv": "64e62e4f66ee3f92918bcb7deb0ed50f0dc1d482c79bab337c9a844f284ef45c",
+    "vendor\\cvfpu\\common_cells\\src\\lzc.sv": "f31989be4369ea7c4809c0c3d61df28581e9ac7666005fde6e476a975d1acd07",
+    "vendor\\cvfpu\\cvfpu\\src\\fpnew_classifier.sv": "cfff43772aea7d918cb0ab3c2e0e996ea34b8740d8edb43f359582ce9978546f",
+    "vendor\\cvfpu\\cvfpu\\src\\fpnew_rounding.sv": "67d0a15d9e418159eea18a4b521e5d30a563f251e058049041cb2a0cbb0327bd",
+    "vendor\\cvfpu\\cvfpu\\src\\fpnew_fma.sv": "fa01fd6f8934056da2de855e3f53aa802006834d8ff1467899f8af67400e8845",
+    "rtl\\xc_fma_unit.sv": "e7c33e710bebb98f12fedf978ba513608e4da03b0fca157ca3f02e32ae9e43f4",
+    "rtl\\xcal_unit.sv": "03a8d28842f93d24fe7195f827833806472b25c6c60b74484aaeddd57e1dfec0",
+    "rtl\\xcal_umac_unit.sv": "5d007e91c355f4dea81aa849e883ddd0e2890eb9036efbc8747ed64ef787ecf6",
+    "rtl\\xc_acc_unit.sv": "f697bfb64c667fe08f89f2a00fa573728272e8166c8d2147cc8c78f30da3790b",
+    "rtl\\rv32_xcal_core.sv": "1d59ec0688ff7cb28477bc500a2cc77fcf87176cd9362d769ec072e4d903aee9",
+    "rtl\\rv32_physical_top.sv": "b0cf635d0db6e388423b7a24a736d6756a51eba66d22d30387cd9e7fca334b0f"
+  },
+  "netlist_sha256": "92b43759b6865bb9936f40119c85652ec23f461bd1112c7208d45c192989e4a0",
+  "boundary": "Full placed/routed CPU plus observable debug mux; automatic package pin assignment, no external-memory timing or board/power measurement",
+  "yosys": "Yosys 0.71+220 (git sha1 0717fcbab, Release, GNU /usr/bin/x86_64-w64-mingw32-g++ 15.2.1)",
+  "nextpnr": "\"nextpnr-ecp5\" -- Next Generation Place and Route (Version nextpnr-0.11.1-147-g4a262a28)",
+  "runs": [
+    {
+      "seed": 1,
+      "exit_code": 0,
+      "command": [
+        "nextpnr-ecp5",
+        "--85k",
+        "--package",
+        "CABGA756",
+        "--speed",
+        "6",
+        "--json",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\physical\\acc.json",
+        "--freq",
+        "25",
+        "--seed",
+        "1",
+        "--lpf-allow-unconstrained",
+        "--report",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\results\\physical\\acc_seed1.json",
+        "--detailed-timing-report",
+        "--textcfg",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\physical\\acc_seed1.config"
+      ],
+      "report": "acc_seed1.json",
+      "timing_passed": true,
+      "metrics": {
+        "fmax": {
+          "$glbnet$clk$TRELLIS_IO_IN": {
+            "achieved": 28.76786994934082,
+            "constraint": 25
+          }
+        },
+        "utilization": {
+          "ALU54B": {
+            "available": 78,
+            "used": 0
+          },
+          "CLKDIVF": {
+            "available": 4,
+            "used": 0
+          },
+          "DCCA": {
+            "available": 56,
+            "used": 1
+          },
+          "DCSC": {
+            "available": 2,
+            "used": 0
+          },
+          "DDRDLL": {
+            "available": 4,
+            "used": 0
+          },
+          "DLLDELD": {
+            "available": 8,
+            "used": 0
+          },
+          "DP16KD": {
+            "available": 208,
+            "used": 0
+          },
+          "DQSBUFM": {
+            "available": 14,
+            "used": 0
+          },
+          "DTR": {
+            "available": 1,
+            "used": 0
+          },
+          "ECLKBRIDGECS": {
+            "available": 2,
+            "used": 0
+          },
+          "ECLKSYNCB": {
+            "available": 10,
+            "used": 0
+          },
+          "EHXPLLL": {
+            "available": 4,
+            "used": 0
+          },
+          "EXTREFB": {
+            "available": 2,
+            "used": 0
+          },
+          "GND": {
+            "available": 1,
+            "used": 1
+          },
+          "GSR": {
+            "available": 1,
+            "used": 0
+          },
+          "IOLOGIC": {
+            "available": 224,
+            "used": 0
+          },
+          "JTAGG": {
+            "available": 1,
+            "used": 0
+          },
+          "MULT18X18D": {
+            "available": 156,
+            "used": 12
+          },
+          "OSCG": {
+            "available": 1,
+            "used": 0
+          },
+          "PCSCLKDIV": {
+            "available": 2,
+            "used": 0
+          },
+          "SEDGA": {
+            "available": 1,
+            "used": 0
+          },
+          "SIOLOGIC": {
+            "available": 141,
+            "used": 0
+          },
+          "TRELLIS_COMB": {
+            "available": 83640,
+            "used": 11902
+          },
+          "TRELLIS_ECLKBUF": {
+            "available": 8,
+            "used": 0
+          },
+          "TRELLIS_FF": {
+            "available": 83640,
+            "used": 3084
+          },
+          "TRELLIS_IO": {
+            "available": 365,
+            "used": 240
+          },
+          "TRELLIS_RAMW": {
+            "available": 10455,
+            "used": 73
+          },
+          "USRMCLK": {
+            "available": 1,
+            "used": 0
+          },
+          "VCC": {
+            "available": 1,
+            "used": 1
+          }
+        }
+      }
+    },
+    {
+      "seed": 2,
+      "exit_code": 0,
+      "command": [
+        "nextpnr-ecp5",
+        "--85k",
+        "--package",
+        "CABGA756",
+        "--speed",
+        "6",
+        "--json",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\physical\\acc.json",
+        "--freq",
+        "25",
+        "--seed",
+        "2",
+        "--lpf-allow-unconstrained",
+        "--report",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\results\\physical\\acc_seed2.json",
+        "--detailed-timing-report",
+        "--textcfg",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\physical\\acc_seed2.config"
+      ],
+      "report": "acc_seed2.json",
+      "timing_passed": true,
+      "metrics": {
+        "fmax": {
+          "$glbnet$clk$TRELLIS_IO_IN": {
+            "achieved": 27.39200782775879,
+            "constraint": 25
+          }
+        },
+        "utilization": {
+          "ALU54B": {
+            "available": 78,
+            "used": 0
+          },
+          "CLKDIVF": {
+            "available": 4,
+            "used": 0
+          },
+          "DCCA": {
+            "available": 56,
+            "used": 1
+          },
+          "DCSC": {
+            "available": 2,
+            "used": 0
+          },
+          "DDRDLL": {
+            "available": 4,
+            "used": 0
+          },
+          "DLLDELD": {
+            "available": 8,
+            "used": 0
+          },
+          "DP16KD": {
+            "available": 208,
+            "used": 0
+          },
+          "DQSBUFM": {
+            "available": 14,
+            "used": 0
+          },
+          "DTR": {
+            "available": 1,
+            "used": 0
+          },
+          "ECLKBRIDGECS": {
+            "available": 2,
+            "used": 0
+          },
+          "ECLKSYNCB": {
+            "available": 10,
+            "used": 0
+          },
+          "EHXPLLL": {
+            "available": 4,
+            "used": 0
+          },
+          "EXTREFB": {
+            "available": 2,
+            "used": 0
+          },
+          "GND": {
+            "available": 1,
+            "used": 1
+          },
+          "GSR": {
+            "available": 1,
+            "used": 0
+          },
+          "IOLOGIC": {
+            "available": 224,
+            "used": 0
+          },
+          "JTAGG": {
+            "available": 1,
+            "used": 0
+          },
+          "MULT18X18D": {
+            "available": 156,
+            "used": 12
+          },
+          "OSCG": {
+            "available": 1,
+            "used": 0
+          },
+          "PCSCLKDIV": {
+            "available": 2,
+            "used": 0
+          },
+          "SEDGA": {
+            "available": 1,
+            "used": 0
+          },
+          "SIOLOGIC": {
+            "available": 141,
+            "used": 0
+          },
+          "TRELLIS_COMB": {
+            "available": 83640,
+            "used": 11902
+          },
+          "TRELLIS_ECLKBUF": {
+            "available": 8,
+            "used": 0
+          },
+          "TRELLIS_FF": {
+            "available": 83640,
+            "used": 3084
+          },
+          "TRELLIS_IO": {
+            "available": 365,
+            "used": 240
+          },
+          "TRELLIS_RAMW": {
+            "available": 10455,
+            "used": 73
+          },
+          "USRMCLK": {
+            "available": 1,
+            "used": 0
+          },
+          "VCC": {
+            "available": 1,
+            "used": 1
+          }
+        }
+      }
+    },
+    {
+      "seed": 3,
+      "exit_code": 0,
+      "command": [
+        "nextpnr-ecp5",
+        "--85k",
+        "--package",
+        "CABGA756",
+        "--speed",
+        "6",
+        "--json",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\physical\\acc.json",
+        "--freq",
+        "25",
+        "--seed",
+        "3",
+        "--lpf-allow-unconstrained",
+        "--report",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\results\\physical\\acc_seed3.json",
+        "--detailed-timing-report",
+        "--textcfg",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\physical\\acc_seed3.config"
+      ],
+      "report": "acc_seed3.json",
+      "timing_passed": true,
+      "metrics": {
+        "fmax": {
+          "$glbnet$clk$TRELLIS_IO_IN": {
+            "achieved": 28.455167770385742,
+            "constraint": 25
+          }
+        },
+        "utilization": {
+          "ALU54B": {
+            "available": 78,
+            "used": 0
+          },
+          "CLKDIVF": {
+            "available": 4,
+            "used": 0
+          },
+          "DCCA": {
+            "available": 56,
+            "used": 1
+          },
+          "DCSC": {
+            "available": 2,
+            "used": 0
+          },
+          "DDRDLL": {
+            "available": 4,
+            "used": 0
+          },
+          "DLLDELD": {
+            "available": 8,
+            "used": 0
+          },
+          "DP16KD": {
+            "available": 208,
+            "used": 0
+          },
+          "DQSBUFM": {
+            "available": 14,
+            "used": 0
+          },
+          "DTR": {
+            "available": 1,
+            "used": 0
+          },
+          "ECLKBRIDGECS": {
+            "available": 2,
+            "used": 0
+          },
+          "ECLKSYNCB": {
+            "available": 10,
+            "used": 0
+          },
+          "EHXPLLL": {
+            "available": 4,
+            "used": 0
+          },
+          "EXTREFB": {
+            "available": 2,
+            "used": 0
+          },
+          "GND": {
+            "available": 1,
+            "used": 1
+          },
+          "GSR": {
+            "available": 1,
+            "used": 0
+          },
+          "IOLOGIC": {
+            "available": 224,
+            "used": 0
+          },
+          "JTAGG": {
+            "available": 1,
+            "used": 0
+          },
+          "MULT18X18D": {
+            "available": 156,
+            "used": 12
+          },
+          "OSCG": {
+            "available": 1,
+            "used": 0
+          },
+          "PCSCLKDIV": {
+            "available": 2,
+            "used": 0
+          },
+          "SEDGA": {
+            "available": 1,
+            "used": 0
+          },
+          "SIOLOGIC": {
+            "available": 141,
+            "used": 0
+          },
+          "TRELLIS_COMB": {
+            "available": 83640,
+            "used": 11902
+          },
+          "TRELLIS_ECLKBUF": {
+            "available": 8,
+            "used": 0
+          },
+          "TRELLIS_FF": {
+            "available": 83640,
+            "used": 3084
+          },
+          "TRELLIS_IO": {
+            "available": 365,
+            "used": 240
+          },
+          "TRELLIS_RAMW": {
+            "available": 10455,
+            "used": 73
+          },
+          "USRMCLK": {
+            "available": 1,
+            "used": 0
+          },
+          "VCC": {
+            "available": 1,
+            "used": 1
+          }
+        }
+      }
+    }
+  ],
+  "raw_archive": {
+    "file": "acc_raw.zip",
+    "sha256": "27df5d527fd741a795bb8b508544f69431de48c9d60d2eeaea87d68092e6d717",
+    "entries": {
+      "acc_seed1.json": "3a6917bfcf85dfd391628d21357fea9bb9a6f6853b48497d5fd8e589b71f7b90",
+      "acc_seed1.log": "681b1f772ad9c804aceeb7f2b9c95aae17b49a7703ffe7ce0ec75b064f7b1c8d",
+      "acc_seed2.json": "f19f586f5cd07c65e29b1ed90ed3555e04a756b53996b2525d4c3f84e0e2c7f0",
+      "acc_seed2.log": "45aa4afb5f7631f0fd15163e6b419ca7878c4d2f9b1db98791a5d01ba8193001",
+      "acc_seed3.json": "4818413b4997e8756382f3e8eadb5e974c247e04a654881810d2037beb600f85",
+      "acc_seed3.log": "2a0951770fb0629aa04e7c15fcb5527e2506edb0556b42c1ecea521ff2d80e97",
+      "acc_synthesis.log": "99992f265e8f482f72e57717a48262d58bcab52446d0c16197c3df852b048457"
+    }
+  }
+}

@@ -4,3 +4,11 @@ __pycache__/
 .venv/
 demo/rebuild/*.o
 /xcal/results/refine/*.log
+
+/xcal/integrations/mycpu/target/
+/xcal/integrations/mycpu/project/target/
+/xcal/integrations/mycpu/build/
+/xcal/results/physical/*.log
+/xcal/results/physical/*seed*.json
+/xcal/results/polkadot/*.log
+/xcal/results/polkadot/seed*.json

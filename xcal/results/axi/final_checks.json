@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "checked": [
+    "validation",
+    "validation_chisel",
+    "course_bundle_chisel_generated_rtl",
+    "results/axi/applications.json",
+    "results/polkadot/applications.json",
+    "public_exact_dot_oracle_with_retained_flag_differences",
+    "acc_25mhz_three_seeds",
+    "fma_25mhz_three_seeds"
+  ],
+  "boundary": "Receipt/source/archive consistency and retained outcomes; not board validation or a global SOTA proof"
+}

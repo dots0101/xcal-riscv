@@ -44,3 +44,60 @@ The second command replaces the aggregate application report with its requested 
 The recorded `passed` field does not mean every weak baseline meets the numerical contract: the sequential and plain-FMA cancellation failures are retained with `numerical_tolerance_passed: false`. The suite requires its exact backends to meet the numerical thresholds.
 
 No simulator invocation substitutes Python, SciPy or mpmath for target arithmetic. Host wall-clock simulation time is diagnostic only; reported cycles come from the RTL processor's counter.
+
+## Device implementation, AXI and generated Chisel
+
+After the main refinement command has built the target libraries and reference
+application outputs, run:
+
+```sh
+python tools/reproduce_hardware.py --physical
+```
+
+This adds the AXI bus tests, Chisel/firtool generation and generated-RTL tests,
+eight MMIO applications plus two memory-stall variants, an unmodified public
+binary64 exact-dot RTL comparison, and same-device full-CPU mapping/routing.
+It preserves failures and competing wins. The physical reports use ECP5
+LFE5U-85F/CABGA756, speed grade 6, 25 MHz, seeds 1/2/3; the full timing paths
+and logs are archived losslessly. External-memory timing is not constrained.
+
+Additional tools are nextpnr-ecp5 `0.11.1-147-g4a262a28`, Java 21, sbt 1.13.1,
+Scala 2.13.18, Chisel 7.16.0 and firtool 1.160.0. The Chisel project fetches
+its pinned Maven dependencies on the first build. See its
+[integration instructions](../xcal/integrations/mycpu/README.md) for launcher
+and cache variables. The public course bundle is pinned at
+`cac8a96ce4a35c8754f85b6d3858fe428bfb78c3`.
+
+On Windows, the OSS CAD DLL directory must precede conflicting compiler DLLs
+for Yosys/nextpnr, whereas the C++ simulators need their native compiler DLLs.
+The orchestrator accepts `XCAL_CAD_PATH` and `XCAL_HOST_PATH` as PATH prefixes
+for those two phases. For example, set the first to
+`<oss-cad-suite>/lib;<oss-cad-suite>/bin` and the second to the native UCRT64
+compiler's `bin` directory. Supply the cross compiler through `RISCV_CC`.
+Use a writable `TEMP`/`TMP` directory for ABC.
+
+The public parallel binary64 unit exceeds two host-tool limits: Windows
+Yosys's default stack reserve, and the native Verilog frontend's 4,000-iteration
+unroll cap while expanding the ECP5 adder library. `compare_polkadot.py`
+sets the latter to 10,000 without skipping any checks. On Windows:
+
+```sh
+python tools/windows_yosys_stack.py <oss-cad-suite>/bin/yosys.exe
+```
+
+Set `YOSYS` to the resulting `yosys-stack64.exe`. The helper preserves the
+original executable and changes only the PE stack-reserve field in a copy,
+recording both hashes. Linux users can use `ulimit -s 65536`. This changes
+neither RTL nor synthesis algorithms.
+
+To validate published source hashes, archives and application-output parity
+without installed CAD tools or generated build files:
+
+```sh
+python tools/check_refinement.py
+python tools/check_hardware.py
+```
+
+The second checker retains Polkadot's signaling-NaN flag differences and
+physical timing failures as measured outcomes; it does not relabel them as
+successful equivalence or timing closure.

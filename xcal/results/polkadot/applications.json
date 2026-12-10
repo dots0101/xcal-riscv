@@ -1,0 +1,95 @@
+{
+  "passed": true,
+  "sources": {
+    "vendor/polkadot/polkadot.v": "c9c0b3e9cc9d96b9733983d7bc555344201d326bd6c9358875c21174b3da8a9a",
+    "rtl/polkadot_acc_adapter.sv": "d4b35a4417046333172f9d6d73f3785d215903fb714bc33c61cd0d388fcf5a6c",
+    "rtl/xcal_unit.sv": "03a8d28842f93d24fe7195f827833806472b25c6c60b74484aaeddd57e1dfec0",
+    "rtl/xcal_umac_unit.sv": "5d007e91c355f4dea81aa849e883ddd0e2890eb9036efbc8747ed64ef787ecf6",
+    "build/polkadot_core/rv32_xcal_core.sv": "4996feffb8f6b640ed6310db2861f5b67f067ab1883c93928db202af6aafd1de",
+    "rtl/rv32_xcal_core.sv": "1d59ec0688ff7cb28477bc500a2cc77fcf87176cd9362d769ec072e4d903aee9",
+    "tools/verilator_core.cpp": "f0bc9e4d0e1190fe0025aeacba158aed2dcf3688666e902e9fece75d109af34d",
+    "tools/compare_polkadot.py": "328146b6734aeaf6f67cb32bf49a59108f84641a1c4fd520fe61ecb1962bd78b"
+  },
+  "runs": [
+    {
+      "case": 0,
+      "cycles": 480570,
+      "instret": 115894,
+      "software_bit_match": true,
+      "elf_sha256": "be71b650ca9e1be64def89d8523409c28df16f06e2c5a39b74d131a1a4e62d31",
+      "loaded_words": 876,
+      "entry": 65536,
+      "output_sha256": "462efdb45d327148d17cca5c2a09ff7f1740171143a60e33706b2d7b4d347dd5"
+    },
+    {
+      "case": 1,
+      "cycles": 527099,
+      "instret": 126191,
+      "software_bit_match": true,
+      "elf_sha256": "042cf72922294928a744e79ef3a7bce4c5494e088aa4c1c746037f87cee188fd",
+      "loaded_words": 962,
+      "entry": 65536,
+      "output_sha256": "0bf3b3d3d4054d373c032efe8113b276618b4c46ab340fab97dadaa8b835f050"
+    },
+    {
+      "case": 2,
+      "cycles": 972137,
+      "instret": 235775,
+      "software_bit_match": true,
+      "elf_sha256": "2415335d1d4181d39ccacf0c6f7e6a8fc8350863ae2394c29d966fe32fdd5c0c",
+      "loaded_words": 5422,
+      "entry": 65536,
+      "output_sha256": "5dabb8d857533eef3fc4216cce179bbfed60aff2105b7e55c6d46962b05bf91c"
+    },
+    {
+      "case": 3,
+      "cycles": 92446,
+      "instret": 22436,
+      "software_bit_match": true,
+      "elf_sha256": "013310c320f3614116a07b1c25daeddf428e04ef1479dfc8d6e8bc5d97da047c",
+      "loaded_words": 6030,
+      "entry": 65536,
+      "output_sha256": "b10e7ac625c5ca2343b86074fba9be097f401080f543b323685c1a61874adb13"
+    },
+    {
+      "case": 4,
+      "cycles": 13750543,
+      "instret": 3236511,
+      "software_bit_match": true,
+      "elf_sha256": "eacb971bdb0e180aad75fae182a38cadf9c05daee049de8ce664fed475ef9f1a",
+      "loaded_words": 6408,
+      "entry": 65536,
+      "output_sha256": "8b73ea03311a2c79f83adca4964284de54ed7b32e1a80320ff1631a697d34b02"
+    },
+    {
+      "case": 5,
+      "cycles": 585544,
+      "instret": 140576,
+      "software_bit_match": true,
+      "elf_sha256": "8060fff96743e07de83e0a4065f8442283911e3b7037715c402953f38916c2a8",
+      "loaded_words": 8498,
+      "entry": 65536,
+      "output_sha256": "557952a4816ebc6f57ea76b24147bd7e9c026c0d753b3ffe9e94a0c924c222c4"
+    },
+    {
+      "case": 6,
+      "cycles": 6690550,
+      "instret": 1572524,
+      "software_bit_match": true,
+      "elf_sha256": "1dab3a3c160befc4ecdf327aaba032da7ab1bc469880ea61e5338543e256da8c",
+      "loaded_words": 5770,
+      "entry": 65536,
+      "output_sha256": "a0be783695c906f51bd31735e15065964a2f372e496bc35068d608a416ddecef"
+    },
+    {
+      "case": 7,
+      "cycles": 19748758,
+      "instret": 4585760,
+      "software_bit_match": true,
+      "elf_sha256": "da2fb8429207d231c1de1e16d1ec46bf4c371539a017879b43fdc308e7319148",
+      "loaded_words": 9280,
+      "entry": 65536,
+      "output_sha256": "87e27b34f50766deb351a6c963c78315067dcf4d7f7398565d9427da407a5da3"
+    }
+  ]
+}

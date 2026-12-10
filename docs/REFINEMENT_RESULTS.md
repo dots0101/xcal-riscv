@@ -17,7 +17,7 @@ Final source revision, 2026-12-10 experiment. All numbers below come from the li
 | Improper exponential moments | 8,237,198 | 6,731,968 | 7,791,926 | 9,289,185 | 8,344,488 | 12,552,091 | 6,702,533 | 8,071,015 |
 | Heat equation, 31 unknowns | 36,089,373 | 20,212,347 | 25,275,935 | 30,620,982 | 29,107,851 | 64,044,927 | 19,755,293 | 28,035,556 |
 
-The ordinary FMA is faster in these workloads, but fails the deliberately cancellation-sensitive dot. XACC is compared with guarded FMA+xsum when an exact numerical dot value is required. No per-clock frequency equivalence has been measured.
+The ordinary FMA is faster in these workloads, but fails the deliberately cancellation-sensitive dot. XACC is compared with guarded FMA+xsum when an exact numerical dot value is required. [Separate ECP5 place/route measurements](HARDWARE_INTEGRATION.md) establish a common 25 MHz internal-clock target, with the external-memory/board boundary stated there.
 
 ## Mesh scaling and numerical usefulness
 
