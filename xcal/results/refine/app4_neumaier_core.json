@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "implementation": "Clocked synthesizable RV32IM multicycle core with actual Xcal RTL",
+  "elf": "app4_neumaier.elf",
+  "elf_sha256": "a3c0f67aab96f76f11cec1723c3f167cb4311badbc7420c0e1e26fb04a0ad035",
+  "loaded_words": 6490,
+  "entry": 65536,
+  "memory_wait_cycles": 0,
+  "reset_state": -1,
+  "reset_performed": false,
+  "xcal_enabled": true,
+  "xacc_enabled": false,
+  "simulation_host_seconds": 77.49870249999731,
+  "stdout_file": "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\refine\\app4_neumaier_rtl.bin",
+  "log_file": "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\app4_neumaier_core.log",
+  "exit_code": 0,
+  "cycles": 15328098,
+  "retired_instructions": 3608283,
+  "ecalls": 3,
+  "stdout_size_bytes": 176,
+  "stdout_sha256": "8b73ea03311a2c79f83adca4964284de54ed7b32e1a80320ff1631a697d34b02",
+  "stdout_hex": "182d4454fb2109401b2d4454fb21193d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007f01000004000000"
+}

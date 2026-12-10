@@ -29,7 +29,7 @@ def build(target):
     host = target == "host"
     cc = os.environ.get("CC", "cc") if host else os.environ.get("RISCV_CC", "riscv64-unknown-elf-gcc")
     ar = os.environ.get("AR", "ar") if host else os.environ.get("RISCV_AR", "riscv64-unknown-elf-ar")
-    nm = "nm" if host else "riscv64-unknown-elf-nm"
+    nm = os.environ.get("NM", "nm") if host else os.environ.get("RISCV_NM", "riscv64-unknown-elf-nm")
     for tool in (cc, ar, nm):
         if not shutil.which(tool): raise SystemExit(f"Required tool unavailable: {tool}")
     out = ROOT / "build" / f"math-{target}"
@@ -63,7 +63,7 @@ def build(target):
         undefined = run([nm,"-u",so])
         # Toolchain startup weak symbols are permitted; system libm references
         # are not. --no-undefined also protects the link itself.
-        public = run([nm,"-D","--defined-only",so])
+        public = run([nm,*([] if os.name=="nt" else ["-D"]),"--defined-only",so])
     else:
         undefined = run([nm,"-u",archive])
         public = run([nm,"--defined-only",archive])

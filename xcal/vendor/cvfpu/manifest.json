@@ -1,0 +1,59 @@
+{
+  "upstreams": [
+    {
+      "name": "cvfpu",
+      "commit": "d50d385226d916ef7fc10c6c629591b5d4be32ef"
+    },
+    {
+      "name": "common_cells",
+      "commit": "1281545696eb3fcba50ec5b4275993476a3c710e"
+    }
+  ],
+  "modifications": "None; LF checkout",
+  "files": [
+    {
+      "path": "cvfpu/src/fpnew_pkg.sv",
+      "sha256": "64e62e4f66ee3f92918bcb7deb0ed50f0dc1d482c79bab337c9a844f284ef45c"
+    },
+    {
+      "path": "cvfpu/src/fpnew_fma.sv",
+      "sha256": "fa01fd6f8934056da2de855e3f53aa802006834d8ff1467899f8af67400e8845"
+    },
+    {
+      "path": "cvfpu/src/fpnew_classifier.sv",
+      "sha256": "cfff43772aea7d918cb0ab3c2e0e996ea34b8740d8edb43f359582ce9978546f"
+    },
+    {
+      "path": "cvfpu/src/fpnew_rounding.sv",
+      "sha256": "67d0a15d9e418159eea18a4b521e5d30a563f251e058049041cb2a0cbb0327bd"
+    },
+    {
+      "path": "cvfpu/LICENSE.solderpad",
+      "sha256": "93b73d82e2a9049adbee0a6c4c3327fdcaa5acdb2217e669e196bb3c60c2b0e1"
+    },
+    {
+      "path": "cvfpu/LICENSE.apache",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "path": "common_cells/src/cf_math_pkg.sv",
+      "sha256": "bbf0614771ceb9526356bb8e5234787324ef215884bc11b4aa27e91fc3cc8910"
+    },
+    {
+      "path": "common_cells/src/lzc.sv",
+      "sha256": "f31989be4369ea7c4809c0c3d61df28581e9ac7666005fde6e476a975d1acd07"
+    },
+    {
+      "path": "common_cells/include/common_cells/registers.svh",
+      "sha256": "532dfd1723d2936421b921235abdafcc8ca407990224992ca13575fdb620053a"
+    },
+    {
+      "path": "common_cells/include/common_cells/assertions.svh",
+      "sha256": "d39c7afa893656e235b0019233c1bcf12491cd421639791c827cc53236bd4841"
+    },
+    {
+      "path": "common_cells/LICENSE",
+      "sha256": "6527a46225891b976fa94f634f6ee0cd22e1c7129d6f11c5c98c997627625fc7"
+    }
+  ]
+}

@@ -1,0 +1,296 @@
+{
+  "passed": true,
+  "programs": 48,
+  "baseline": "Icarus runs of the pre-review candidate 387b7f1",
+  "compared": "cycle_count, instret, exit, ECALL count, byte-for-byte output",
+  "rows": [
+    {
+      "program": "app0_native",
+      "matched": true,
+      "cycles": 483963,
+      "host_seconds": 0.0769140000011248
+    },
+    {
+      "program": "app0_neumaier",
+      "matched": true,
+      "cycles": 1009497,
+      "host_seconds": 0.15721879999910016
+    },
+    {
+      "program": "app0_sequential",
+      "matched": true,
+      "cycles": 744578,
+      "host_seconds": 0.10211329999947338
+    },
+    {
+      "program": "app0_software",
+      "matched": true,
+      "cycles": 669632,
+      "host_seconds": 0.09064089999810676
+    },
+    {
+      "program": "app0_xsum_large",
+      "matched": true,
+      "cycles": 767892,
+      "host_seconds": 0.0983654999981809
+    },
+    {
+      "program": "app0_xsum_small",
+      "matched": true,
+      "cycles": 710910,
+      "host_seconds": 0.09282040000107372
+    },
+    {
+      "program": "app1_native",
+      "matched": true,
+      "cycles": 562907,
+      "host_seconds": 0.08877760000177659
+    },
+    {
+      "program": "app1_neumaier",
+      "matched": true,
+      "cycles": 2645351,
+      "host_seconds": 0.29524960000344436
+    },
+    {
+      "program": "app1_sequential",
+      "matched": true,
+      "cycles": 1604344,
+      "host_seconds": 0.18457819999821368
+    },
+    {
+      "program": "app1_software",
+      "matched": true,
+      "cycles": 2054403,
+      "host_seconds": 0.3010781000011775
+    },
+    {
+      "program": "app1_xsum_large",
+      "matched": true,
+      "cycles": 4056127,
+      "host_seconds": 0.4332074999983888
+    },
+    {
+      "program": "app1_xsum_small",
+      "matched": true,
+      "cycles": 1774157,
+      "host_seconds": 0.20071230000030482
+    },
+    {
+      "program": "app2_native",
+      "matched": true,
+      "cycles": 982963,
+      "host_seconds": 0.1414150000018708
+    },
+    {
+      "program": "app2_neumaier",
+      "matched": true,
+      "cycles": 1530584,
+      "host_seconds": 0.177064600000449
+    },
+    {
+      "program": "app2_sequential",
+      "matched": true,
+      "cycles": 1215235,
+      "host_seconds": 0.15009750000172062
+    },
+    {
+      "program": "app2_software",
+      "matched": true,
+      "cycles": 1428410,
+      "host_seconds": 0.1643475999990187
+    },
+    {
+      "program": "app2_xsum_large",
+      "matched": true,
+      "cycles": 2567005,
+      "host_seconds": 0.2809866999996302
+    },
+    {
+      "program": "app2_xsum_small",
+      "matched": true,
+      "cycles": 1364389,
+      "host_seconds": 0.16760789999898407
+    },
+    {
+      "program": "app3_native",
+      "matched": true,
+      "cycles": 92800,
+      "host_seconds": 0.034677399999054614
+    },
+    {
+      "program": "app3_neumaier",
+      "matched": true,
+      "cycles": 96109,
+      "host_seconds": 0.0292345000016212
+    },
+    {
+      "program": "app3_sequential",
+      "matched": true,
+      "cycles": 93315,
+      "host_seconds": 0.026482699999178294
+    },
+    {
+      "program": "app3_software",
+      "matched": true,
+      "cycles": 106628,
+      "host_seconds": 0.027488800002174685
+    },
+    {
+      "program": "app3_xsum_large",
+      "matched": true,
+      "cycles": 131460,
+      "host_seconds": 0.030979500003013527
+    },
+    {
+      "program": "app3_xsum_small",
+      "matched": true,
+      "cycles": 99574,
+      "host_seconds": 0.02640150000297581
+    },
+    {
+      "program": "app4_native",
+      "matched": true,
+      "cycles": 14477482,
+      "host_seconds": 1.8232266999984859
+    },
+    {
+      "program": "app4_neumaier",
+      "matched": true,
+      "cycles": 15328098,
+      "host_seconds": 1.6080357000028016
+    },
+    {
+      "program": "app4_sequential",
+      "matched": true,
+      "cycles": 14871324,
+      "host_seconds": 1.575034900000901
+    },
+    {
+      "program": "app4_software",
+      "matched": true,
+      "cycles": 14760716,
+      "host_seconds": 1.5489469999993162
+    },
+    {
+      "program": "app4_xsum_large",
+      "matched": true,
+      "cycles": 15236482,
+      "host_seconds": 1.6019341999999597
+    },
+    {
+      "program": "app4_xsum_small",
+      "matched": true,
+      "cycles": 14857661,
+      "host_seconds": 1.5722146000007342
+    },
+    {
+      "program": "app5_native",
+      "matched": true,
+      "cycles": 586308,
+      "host_seconds": 0.0997996999976749
+    },
+    {
+      "program": "app5_neumaier",
+      "matched": true,
+      "cycles": 650371,
+      "host_seconds": 0.08535489999849233
+    },
+    {
+      "program": "app5_sequential",
+      "matched": true,
+      "cycles": 613452,
+      "host_seconds": 0.0814368999999715
+    },
+    {
+      "program": "app5_software",
+      "matched": true,
+      "cycles": 630835,
+      "host_seconds": 0.08348670000123093
+    },
+    {
+      "program": "app5_xsum_large",
+      "matched": true,
+      "cycles": 755479,
+      "host_seconds": 0.09624189999885857
+    },
+    {
+      "program": "app5_xsum_small",
+      "matched": true,
+      "cycles": 627414,
+      "host_seconds": 0.08258809999824734
+    },
+    {
+      "program": "app6_native",
+      "matched": true,
+      "cycles": 6722891,
+      "host_seconds": 0.8577929999992193
+    },
+    {
+      "program": "app6_neumaier",
+      "matched": true,
+      "cycles": 9280108,
+      "host_seconds": 0.9841975000017555
+    },
+    {
+      "program": "app6_sequential",
+      "matched": true,
+      "cycles": 7782849,
+      "host_seconds": 0.8303764999982377
+    },
+    {
+      "program": "app6_software",
+      "matched": true,
+      "cycles": 8228121,
+      "host_seconds": 0.8681238999997731
+    },
+    {
+      "program": "app6_xsum_large",
+      "matched": true,
+      "cycles": 12543014,
+      "host_seconds": 1.3175042000002577
+    },
+    {
+      "program": "app6_xsum_small",
+      "matched": true,
+      "cycles": 8335411,
+      "host_seconds": 0.877803600000334
+    },
+    {
+      "program": "app7_native",
+      "matched": true,
+      "cycles": 20259921,
+      "host_seconds": 2.490145699997811
+    },
+    {
+      "program": "app7_neumaier",
+      "matched": true,
+      "cycles": 30668556,
+      "host_seconds": 3.2166294000016933
+    },
+    {
+      "program": "app7_sequential",
+      "matched": true,
+      "cycles": 25323509,
+      "host_seconds": 2.748303600001236
+    },
+    {
+      "program": "app7_software",
+      "matched": true,
+      "cycles": 36136947,
+      "host_seconds": 3.8134796999984246
+    },
+    {
+      "program": "app7_xsum_large",
+      "matched": true,
+      "cycles": 64092501,
+      "host_seconds": 6.6644292999990284
+    },
+    {
+      "program": "app7_xsum_small",
+      "matched": true,
+      "cycles": 29155425,
+      "host_seconds": 3.0683542000006128
+    }
+  ]
+}

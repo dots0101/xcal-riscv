@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "vector_cases": 4304,
+  "rounding_checks": 21520,
+  "products": 93182,
+  "oracle": "Python Fraction from IEEE binary64 as_integer_ratio; Python correctly rounded conversion and nextafter",
+  "rounding_modes": [
+    "RNE",
+    "RTZ",
+    "RDN",
+    "RUP",
+    "RMM"
+  ],
+  "seed": "0x5843414c"
+}

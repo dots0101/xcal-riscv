@@ -1,0 +1,4 @@
+# Preserve tested source/evidence bytes and vendor SHA-256 manifests.
+* -text whitespace=cr-at-eol
+xcal/results/** -whitespace
+xcal/vendor/** -whitespace

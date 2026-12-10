@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "implementation": "Clocked synthesizable RV32IM multicycle core with actual Xcal RTL",
+  "elf": "app1_sequential.elf",
+  "elf_sha256": "b69c270a28a01dea1d7f6554f16dd55fb0c7fe94a89abc19eb530d97ff3ef419",
+  "loaded_words": 1732,
+  "entry": 65536,
+  "memory_wait_cycles": 0,
+  "reset_state": -1,
+  "reset_performed": false,
+  "xcal_enabled": true,
+  "xacc_enabled": false,
+  "simulation_host_seconds": 8.623791899997741,
+  "stdout_file": "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\refine\\app1_sequential_rtl.bin",
+  "log_file": "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\app1_sequential_core.log",
+  "exit_code": 0,
+  "cycles": 1604344,
+  "retired_instructions": 389536,
+  "ecalls": 3,
+  "stdout_size_bytes": 176,
+  "stdout_sha256": "0bf3b3d3d4054d373c032efe8113b276618b4c46ab340fab97dadaa8b835f050",
+  "stdout_hex": "00c20e3e2c56744080d08a7304807740000ab5c33c527b4080e1d44e1d2f8240c0fc0abaf99485400060e06b314f61400018e2bf723f78c0a0b8c03c85d891c000989c9f5ac15ec0807db9e32ad971c000fbe0b0415f67400038eb0b2ae486408056213081978340004aaf3c33276e4000b3b3f58a9a7cc040074c83614780c0e0d22c1a9be79dc0c0fd4429079e87c0004a78bf735c5d40803340b17abc844000000000000000000000000001000000"
+}

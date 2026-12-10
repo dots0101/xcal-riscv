@@ -1,0 +1,40 @@
+{
+  "builds": [
+    {
+      "bits": 128,
+      "native": false,
+      "elf": "mp128_base.elf",
+      "sha256": "fed5b1f425a2e568ac95991d2451684be6d558b95abb1792aeb78019ed4b6616"
+    },
+    {
+      "bits": 256,
+      "native": false,
+      "elf": "mp256_base.elf",
+      "sha256": "084b3d532190725401080edb1986f9a6e7fba5d33dbe718cec5ec089c94b0614"
+    },
+    {
+      "bits": 512,
+      "native": false,
+      "elf": "mp512_base.elf",
+      "sha256": "6ac3d9197aaa0e4ab72bcd57056ce860e28f60a4f2662c7f1692af78741235e6"
+    },
+    {
+      "bits": 128,
+      "native": true,
+      "elf": "mp128_custom.elf",
+      "sha256": "f034bfd2d79cf1428df9d91fb300e06570a5953797a5ec1d6484d599b4618503"
+    },
+    {
+      "bits": 256,
+      "native": true,
+      "elf": "mp256_custom.elf",
+      "sha256": "eae9a111470378a4377aef188e72ab68f9248a1fcc0073cacf44e8bd5b13c2ae"
+    },
+    {
+      "bits": 512,
+      "native": true,
+      "elf": "mp512_custom.elf",
+      "sha256": "8726758a5c56a2f270ee10841caf9068bc554a72675508bf5178e68f87097e0e"
+    }
+  ]
+}

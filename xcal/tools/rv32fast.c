@@ -9,8 +9,18 @@
 #include <string.h>
 #include <inttypes.h>
 #include <limits.h>
+#ifdef _WIN32
+#include "elf32_portable.h"
+#include <fcntl.h>
+#include <io.h>
+#else
 #include <elf.h>
+#endif
 #include "xcal.h"
+#ifdef XCAL_ACC_EMULATE
+#include "xc_acc.h"
+static xc_acc exact_accumulator;
+#endif
 #define MEM_SIZE (16u*1024u*1024u)
 static uint8_t memory[MEM_SIZE];
 static uint32_t regs[32],pc;
@@ -84,6 +94,11 @@ static int execute(void){
         case 0x0b:
             if(xcal_ref_execute(insn,a,b,regs[(insn>>27)&31],&v))fault("illegal Xcal");
             ++custom_count;++custom_hist[f3];break;
+#ifdef XCAL_ACC_EMULATE
+        case 0x2b:
+            if(xc_acc_execute(&exact_accumulator,insn,a,b,&v))fault("illegal XACC");
+            break;
+#endif
         case 0x0f:if(f3)fault("unsupported fence");write=0;break;
         case 0x73:
             if(insn==0x73){write=0;
@@ -116,6 +131,9 @@ static int execute(void){
     }fault("instruction limit");return 2;
 }
 int main(int argc,char **argv){
+#ifdef _WIN32
+    _setmode(_fileno(stdout),_O_BINARY);
+#endif
     if(argc<2){fprintf(stderr,"usage: rv32fast program.elf [--json file] [--max-steps N]\n");return 2;}
     const char *report=NULL;
     for(int i=2;i<argc;++i){if(!strcmp(argv[i],"--json")&&i+1<argc)report=argv[++i];

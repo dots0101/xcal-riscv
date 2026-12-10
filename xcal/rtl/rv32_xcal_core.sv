@@ -2,7 +2,10 @@
 // Single-issue multicycle RV32IM + Xcal. No speculative or privileged state.
 module rv32_xcal_core #(
     parameter RESET_PC = 32'h00010000,
-    parameter ENABLE_XCAL = 1
+    parameter ENABLE_XCAL = 1,
+    parameter ENABLE_XACC = 0,
+    parameter XCAL_UMAC_ONLY = 0,
+    parameter ENABLE_FMA = 0
 )(
     input wire clk, reset,
     output reg mem_valid, mem_write,
@@ -21,7 +24,7 @@ module rv32_xcal_core #(
     output reg [63:0] cycle_count, instret_count
 );
     localparam [3:0] FETCH=0, DECODE=1, EXECUTE=2, MEMORY=3,
-        WRITEBACK=4, MULTIPLY=5, DIVIDE=6, XWAIT=7, TRAPPED=8;
+        WRITEBACK=4, MULTIPLY=5, DIVIDE=6, XWAIT=7, TRAPPED=8, AWAIT=9, FWAIT=10;
     reg [3:0] state;
     reg [31:0] regs[0:31];
     reg [31:0] pc, ir, ir_pc, next_pc, a, b, c, result;
@@ -64,7 +67,12 @@ module rv32_xcal_core #(
     wire x_ready,x_valid,x_illegal;
     wire [31:0] x_result;
     wire x_request=(state==EXECUTE)&&(opcode==7'h0b)&&ENABLE_XCAL;
-    generate if (ENABLE_XCAL) begin: with_xcal
+    generate if (ENABLE_XCAL && XCAL_UMAC_ONLY) begin: with_umac
+        xcal_umac_unit unit(.clk(clk),.reset(reset),.flush(1'b0),
+            .req_valid(x_request),.req_ready(x_ready),.req_insn(ir),
+            .req_a(a),.req_b(b),.req_c(c),.resp_valid(x_valid),
+            .resp_ready(state==XWAIT),.resp_result(x_result),.resp_illegal(x_illegal));
+    end else if (ENABLE_XCAL) begin: with_xcal
         xcal_unit unit(.clk(clk),.reset(reset),.flush(1'b0),
             .req_valid(x_request),.req_ready(x_ready),.req_insn(ir),
             .req_a(a),.req_b(b),.req_c(c),.resp_valid(x_valid),
@@ -73,6 +81,34 @@ module rv32_xcal_core #(
         assign x_ready=1'b0; assign x_valid=1'b0;
         assign x_result=32'd0; assign x_illegal=1'b0;
     end endgenerate
+
+    wire acc_ready,acc_valid,acc_illegal;
+    wire [31:0] acc_result;
+    wire acc_request=(state==EXECUTE)&&(opcode==7'h2b)&&ENABLE_XACC;
+    generate if(ENABLE_XACC)begin:with_acc
+        xc_acc_unit unit(.clk(clk),.reset(reset),.flush(1'b0),
+            .req_valid(acc_request),.req_ready(acc_ready),.req_insn(ir),
+            .req_a(a),.req_b(b),.resp_valid(acc_valid),.resp_ready(state==AWAIT),
+            .resp_result(acc_result),.resp_illegal(acc_illegal));
+    end else begin:without_acc
+        assign acc_ready=1'b0;assign acc_valid=1'b0;
+        assign acc_result=32'd0;assign acc_illegal=1'b0;
+    end endgenerate
+
+    wire fp_ready,fp_valid,fp_illegal;
+    wire [31:0] fp_result;
+`ifdef XCAL_CVFPU
+    generate if(ENABLE_FMA)begin:with_fma
+      xc_fma_unit unit(.clk(clk),.reset(reset),.flush(1'b0),
+        .req_valid((state==EXECUTE)&&(opcode==7'h5b)),.req_ready(fp_ready),
+        .req_insn(ir),.req_a(a),.req_b(b),.resp_valid(fp_valid),
+        .resp_ready(state==FWAIT),.resp_result(fp_result),.resp_illegal(fp_illegal));
+    end else begin:without_fma
+`endif
+      assign fp_ready=0;assign fp_valid=0;assign fp_illegal=0;assign fp_result=0;
+`ifdef XCAL_CVFPU
+    end endgenerate
+`endif
 
     always @* begin
         mem_valid=1'b0; mem_write=1'b0; mem_addr=pc;
@@ -235,6 +271,14 @@ module rv32_xcal_core #(
                             if(!ENABLE_XCAL) fault(2,ir);
                             else if(x_ready) begin write_rd<=1;state<=XWAIT;end
                         end
+                        7'h2b: begin
+                            if(!ENABLE_XACC)fault(2,ir);
+                            else if(acc_ready)begin write_rd<=1;state<=AWAIT;end
+                        end
+                        7'h5b: begin
+                            if(!ENABLE_FMA)fault(2,ir);
+                            else if(fp_ready)begin write_rd<=1;state<=FWAIT;end
+                        end
                         7'h0f: begin
                             if(funct3==0) state<=WRITEBACK; else fault(2,ir);
                         end
@@ -262,6 +306,14 @@ module rv32_xcal_core #(
                 XWAIT: if(x_valid) begin
                     if(x_illegal) fault(2,ir);
                     else begin result<=x_result;state<=WRITEBACK;end
+                end
+                AWAIT: if(acc_valid)begin
+                    if(acc_illegal)fault(2,ir);
+                    else begin result<=acc_result;state<=WRITEBACK;end
+                end
+                FWAIT: if(fp_valid)begin
+                    if(fp_illegal)fault(2,ir);
+                    else begin result<=fp_result;state<=WRITEBACK;end
                 end
                 MEMORY: if(mem_ready) begin
                     if(mem_fault) fault(is_store?32'd7:32'd5,effective_addr);

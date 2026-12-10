@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "implementation": "Clocked synthesizable RV32IM multicycle core with actual Xcal RTL",
+  "elf": "app6_xsum_large.elf",
+  "elf_sha256": "9ae2a1e35e9df4acf384e6dc4fa313e0d554b01977dc97828a172a9c8ebb9d85",
+  "loaded_words": 8788,
+  "entry": 65536,
+  "memory_wait_cycles": 0,
+  "reset_state": -1,
+  "reset_performed": false,
+  "xcal_enabled": true,
+  "xacc_enabled": false,
+  "simulation_host_seconds": 65.44446610000159,
+  "stdout_file": "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\refine\\app6_xsum_large_rtl.bin",
+  "log_file": "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\app6_xsum_large_core.log",
+  "exit_code": 0,
+  "cycles": 12543014,
+  "retired_instructions": 2937644,
+  "ecalls": 3,
+  "stdout_size_bytes": 176,
+  "stdout_sha256": "f45889124a551a826b24f4854fde77dc9c97935cee293f8e8f903b148e6d9b82",
+  "stdout_hex": "d9899dd8899de83f1da5db5756efe23f7b60b4247121ed3f7efa65eba0c45d3df8137c7c8f9aa23d73df460501e9c63d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c300000006000000"
+}

@@ -1,0 +1,57 @@
+{
+  "mapping": "Yosys/ABC generic gates; not physical area, frequency, energy or FPGA usage",
+  "source_sha256": "f697bfb64c667fe08f89f2a00fa573728272e8166c8d2147cc8c78f30da3790b",
+  "yosys": "Yosys 0.71+220 (git sha1 0717fcbab, Release, GNU /usr/bin/x86_64-w64-mingw32-g++ 15.2.1)",
+  "variants": [
+    {
+      "serial_multiplier": false,
+      "hardware_cells": 34857,
+      "cells_by_type": {
+        "$_NOT_": 173,
+        "$_AND_": 5890,
+        "$_XOR_": 5683,
+        "$_OR_": 973,
+        "$_ORNOT_": 519,
+        "$_ANDNOT_": 560,
+        "$_NOR_": 627,
+        "$_NAND_": 10216,
+        "$_MUX_": 4828,
+        "$_XNOR_": 293,
+        "$_DFFE_PP_": 4288,
+        "$_SDFFE_PP0P_": 807
+      },
+      "multipliers": [
+        {
+          "A_WIDTH": 53,
+          "B_WIDTH": 53,
+          "Y_WIDTH": 106
+        }
+      ]
+    },
+    {
+      "serial_multiplier": true,
+      "hardware_cells": 23670,
+      "cells_by_type": {
+        "$_NOT_": 190,
+        "$_ORNOT_": 575,
+        "$_OR_": 1099,
+        "$_ANDNOT_": 681,
+        "$_AND_": 3990,
+        "$_NOR_": 644,
+        "$_NAND_": 4576,
+        "$_XOR_": 1638,
+        "$_MUX_": 4780,
+        "$_XNOR_": 294,
+        "$_DFFE_PP_": 4288,
+        "$_SDFFE_PP0P_": 915
+      },
+      "multipliers": [
+        {
+          "A_WIDTH": 27,
+          "B_WIDTH": 27,
+          "Y_WIDTH": 54
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,6 @@
 __pycache__/
 *.pyc
+/xcal/build/
 .venv/
 demo/rebuild/*.o
+/xcal/results/refine/*.log

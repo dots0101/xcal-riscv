@@ -10,7 +10,7 @@ def run(a):
  return p.stdout
 
 def build(target,bits,cache=True):
- host=target=='host';native=target=='rv32-xcal';cc=os.environ.get('CC','cc') if host else os.environ.get('RISCV_CC','riscv64-unknown-elf-gcc');ar='ar' if host else 'riscv64-unknown-elf-ar'
+ host=target=='host';native=target=='rv32-xcal';cc=os.environ.get('CC','cc') if host else os.environ.get('RISCV_CC','riscv64-unknown-elf-gcc');ar=os.environ.get('AR','ar') if host else os.environ.get('RISCV_AR','riscv64-unknown-elf-ar')
  suffix='' if cache else '-nocache'
  out=ROOT/'build'/('mp-'+target+suffix);out.mkdir(parents=True,exist_ok=True)
  flags=['-std=c11','-O2','-ffunction-sections','-fdata-sections','-fno-builtin','-ffp-contract=off','-fno-stack-protector','-U__SIZEOF_INT128__','-I'+str(V),'-I'+str(ROOT/'include')]

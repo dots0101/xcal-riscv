@@ -2,6 +2,8 @@
 `timescale 1ns/1ps
 module tb_core;
     parameter ENABLE_XCAL=1;
+    parameter ENABLE_XACC=0;
+    parameter XCAL_UMAC_ONLY=0;
     localparam MEM_BYTES=16777216, MEM_WORDS=MEM_BYTES/4;
     reg clk=0,reset=1;
     always #5 clk=~clk;
@@ -13,6 +15,7 @@ module tb_core;
     wire [31:0] mem_rdata=mem_fault?32'd0:memory[mem_addr[23:2]];
     integer memory_wait=0;
     integer reset_state=-1,reset_done=0,reset_hold=0;
+    wire [63:0] cycle_count,instret_count;
     wire mem_ready=mem_valid && ((memory_wait==0) || ((cycle_count%(memory_wait+1))==0));
     wire trap_valid;
     wire [31:0] trap_cause,trap_value,debug_a0,debug_a1,debug_a2,debug_a7;
@@ -21,8 +24,7 @@ module tb_core;
     wire retire_valid;
     wire [31:0] retire_pc,retire_insn,retire_data;
     wire [4:0] retire_rd;
-    wire [63:0] cycle_count,instret_count;
-    rv32_xcal_core #(.ENABLE_XCAL(ENABLE_XCAL)) core(.*);
+    rv32_xcal_core #(.ENABLE_XCAL(ENABLE_XCAL),.ENABLE_XACC(ENABLE_XACC),.XCAL_UMAC_ONLY(XCAL_UMAC_ONLY)) core(.*);
     reg [1023:0] image_path,output_path,trace_path;
     reg [63:0] max_cycles=50000000;
     integer image_arg,out_arg,trace_arg,wait_arg,max_arg,reset_arg;
