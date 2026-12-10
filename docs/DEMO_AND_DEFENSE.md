@@ -1,3 +1,5 @@
+> Historical experiment record. The [current English report](REPORT.md) and [中文入門](CURRENT_GUIDE_ZH_TW.md) provide the unified current result. Numerical tables below preserve their original experiment scope.
+
 # Xcal: presentation and live defense outline
 
 This outline uses the actual implementation and retained results. It supports

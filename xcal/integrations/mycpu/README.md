@@ -1,3 +1,5 @@
+> The current V5 execution path uses this course interface with official rv32emu. See the [unified report](../../../docs/REPORT.md). This document preserves the original peripheral wiring and integration details.
+
 # XACC peripheral for the 2026 MyCPU AXI interface
 
 This project compiles a Chisel wrapper against the **unmodified public**

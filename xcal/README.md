@@ -1,4 +1,4 @@
-> **歷史版本說明（2026-12-06）**：最新擴充、實測與限制請見 [2026-12-10 完整報告](../docs/REFINEMENT_REPORT.md)。下文保留當時狀態。
+> **歷史版本說明（2026-12-06）**：目前版本請由[專案首頁](../README.md)進入[中文講解](../docs/CURRENT_GUIDE_ZH_TW.md)或[英文報告](../docs/REPORT.md)。下文保留原始封裝的狀態。`make build/test/verify` 已改用目前流程；原始流程使用 `legacy-build/legacy-test/legacy-verify/legacy-package`。
 
 # Xcal：RISC-V 微積分指令擴充與數值運算系統
 

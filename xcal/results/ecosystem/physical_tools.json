@@ -1,0 +1,9 @@
+{
+  "original": "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\toolchains\\oss-cad-suite\\bin\\yosys.exe",
+  "copy": "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\toolchains\\oss-cad-suite\\bin\\yosys-stack64.exe",
+  "original_stack_bytes": 2097152,
+  "new_stack_bytes": 67108864,
+  "original_sha256": "17a63564135dbe7b013a2ba44dfae9fe77ef1f63bd426688a1498c3fe861a608",
+  "copy_sha256": "27c7ad3fe81be9e6ff7ce35969e5b44166cb4d06956301b633a5777b43087095",
+  "changed_field": "PE32+ SizeOfStackReserve only; binary code and RTL unchanged"
+}

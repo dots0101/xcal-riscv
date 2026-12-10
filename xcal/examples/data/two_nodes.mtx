@@ -1,0 +1,6 @@
+%%MatrixMarket matrix coordinate real symmetric
+% Two coupled interior nodes with fixed boundary contributions in the RHS.
+2 2 3
+1 1 2
+2 1 -1
+2 2 2

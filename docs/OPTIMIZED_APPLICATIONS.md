@@ -1,3 +1,5 @@
+> Historical experiment record. The [current English report](REPORT.md) and [中文入門](CURRENT_GUIDE_ZH_TW.md) provide the unified current result. Numerical tables below preserve their original experiment scope.
+
 # Xcal: exact reductions at near-FMA application cost on RV32
 
 Measured December 10, 2026. Current implementation: XACC V4 plus a pinned

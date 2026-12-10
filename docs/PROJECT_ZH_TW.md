@@ -1,3 +1,5 @@
+> Historical experiment record. The [current English report](REPORT.md) and [中文入門](CURRENT_GUIDE_ZH_TW.md) provide the unified current result. Numerical tables below preserve their original experiment scope.
+
 > **歷史版本說明（2026-12-06）**：最新擴充、實測與限制請見 [2026-12-10 完整報告](REFINEMENT_REPORT.md)。下文保留當時狀態。
 
 # Xcal：RISC-V 數值運算擴充的實作、驗證與成本效益評估

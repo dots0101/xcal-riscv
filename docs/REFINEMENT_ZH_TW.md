@@ -1,3 +1,5 @@
+> Historical experiment record. The [current English report](REPORT.md) and [中文入門](CURRENT_GUIDE_ZH_TW.md) provide the unified current result. Numerical tables below preserve their original experiment scope.
+
 # Xcal 這次到底做了什麼：從零開始的說明
 
 這份專案現在研究的是：**讓一顆小型 RISC-V 處理器，在做矩陣、積分與方程求解時，用可負擔的硬體成本算出精確的浮點內積。** 它已有完整應用、處理器、硬體電路與比較結果；兩套比較用 CPU 都已在同一款 FPGA 上完成布局繞線、通過相同的 25 MHz 內部時脈要求。新增的 AXI 周邊可以透過普通 RISC-V 指令使用，課程相容的 Chisel 接線也已生成 Verilog 並實際測試。以下從這些名詞的意思開始說明。

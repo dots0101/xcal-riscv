@@ -1,48 +1,83 @@
-# Xcal: exact binary64 numerical reductions on RV32
+# Xcal: certified numerical computing on RISC-V
 
-Xcal implements a full-range exact binary64 dot-product accelerator in a clocked RV32IM processor, with reusable matrix, calculus and sparse-solver applications. The December 10 refinement includes actual target execution, pinned CVFPU/xsum competitors, independent references and whole-CPU cost ablations.
+Xcal is an installable C numerical library, a command for solving and checking
+external sparse systems, and a full-range exact binary64 reduction accelerator.
+It runs standard RV32IMFD software on the current official `sysprog21/rv32emu`,
+with actual Chisel/AXI accelerator RTL using this semester's MyCPU interface.
 
-The complete **1,138-unknown SuiteSparse power-system matrix solve** now takes **356,402,015 cycles**, versus **2,950,174,698** for guarded CVFPU TwoProduct/xsum with identical hardware scalar floating point: **8.28× faster**, with all 1,138 solution values bit-identical. The exact version costs **3.01% more cycles** than an independently optimized ordinary-FMA streaming solver. [The current result](docs/OPTIMIZED_APPLICATIONS.md) includes expansion-filter competitors, three exact-hardware ablations, full-CPU physical costs and complete input/ELF/output archives.
+<!-- README_RESULTS_BEGIN -->
 
-The reusable C solver also handles an **82,654-unknown thermal problem with its original RHS** on the host. Matrix/vector calculus, finite and improper integrals, Cauchy principal values, forward AD and target-side math remain available. [Engineering applications](docs/SPARSE_APPLICATIONS.md) distinguish host results from the actual clocked RISC-V runs.
+The complete 1,138-variable power-system solve takes **351,750,053 CPU cycles**: **7.30× faster** than the fastest measured exact-software alternative, with every solution value bit-identical. It costs **1.66% more cycles** than optimized ordinary FMA. The public parallel exact RTL is faster, while V5 uses **72.47% fewer full-CPU LUTs** on the matched FPGA comparison.
 
-The strongest measured exact-value alternative is the lazy length-2 expansion filter at **2,567,457,939 cycles**. The current V4 result is **7.20× faster than that best measured baseline**; the separate guarded-xsum comparison is 8.28×. All four lazy expansion lengths (1/2/4/8) have complete application results.
+Three existing engineering datasets cover power, thermal FEM and structural mechanics. The complete **82,654-variable thermal solve with its original RHS** runs through official rv32emu and actual AXI RTL, including refinement to pass a conservative `1e-8` componentwise error bound. All inputs, complete outputs, competitors and measurement conditions are preserved in the report.
 
-## Start here
+<!-- README_RESULTS_END -->
 
-| Document | Purpose |
-|---|---|
-| [Current engineering/architecture result](docs/OPTIMIZED_APPLICATIONS.md) | Full application ranking, V1–V4 ablation, scalar FPU, current physical costs |
-| [目前版本的中文入門](docs/CURRENT_GUIDE_ZH_TW.md) | 先讀這份：專案在解決什麼、結果怎麼讀、每項貢獻怎麼解釋 |
-| [English technical report](docs/REFINEMENT_REPORT.md) | Problem, contribution, contracts, application and competitor boundaries |
-| [Measured results](docs/REFINEMENT_RESULTS.md) | Tables generated from actual numerical/RTL/synthesis receipts |
-| [Physical and integration results](docs/HARDWARE_INTEGRATION.md) | Same-device place/route, public exact-dot RTL, AXI applications and generated Chisel tests |
-| [從零開始的中文講解](docs/REFINEMENT_ZH_TW.md) | CPU、浮點、精確內積、瑕積分、主值、矩陣、貢獻與展示 |
-| [Reproduction](docs/REFINEMENT_REPRODUCE.md) | Pinned tool/source versions and rebuild commands |
-| [Development and review log](docs/REFINEMENT_DEVLOG.md) | Findings, fixes, validation and remaining gates |
-| [2026 requirements comparison](docs/REFINEMENT_REQUIREMENTS.md) | Course and FIR/GQA/INT8 specifications compared with Xcal |
-| [Presentation and live defense outline](docs/DEMO_AND_DEFENSE.md) | Evidence-based 27-minute speaking plan and defense prompts, aligned to the December 10 requirements |
-| [HackMD report](https://hackmd.io/@dots0101/SydAbk7lXg) | Public reading version |
-| [XACC ISA](xcal/XACC_SPEC.md) | Exact-dot state, rounding, flags, custom instructions and context |
-| [Numerical API](xcal/include/xc_vector.h) | Matrix products, vector integration, AD and sparse PCG |
-| [Raw refinement evidence](xcal/results/refine) | Independent numerical tests, 64 clocked application runs, mesh sweep and cost ablations |
+## Read one coherent account
 
-## Build and verify
+- **[從零開始的中文講解](docs/CURRENT_GUIDE_ZH_TW.md)** — 手算例子、名詞、操作、成果、程式導讀與展示路線。
+- **[Current English report](docs/REPORT.md)** — practical use, contributions, current-semester requirements, actual competitors, full results and reproduction.
+- **[Public HackMD](https://hackmd.io/@dots0101/SydAbk7lXg)** — reading copy of the English report.
 
-With the documented compilers and hardware tools installed:
+## Use your own data
+
+With GCC/Clang, CMake, Ninja and Python installed:
+
+```sh
+cmake -S xcal -B xcal/build/library-host -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build xcal/build/library-host --parallel 4
+python xcal/tools/import_matrix.py xcal/examples/data/two_nodes.mtx demo.xcsr --rhs xcal/examples/data/two_nodes_rhs.mtx
+xcal/build/library-host/xcal solve demo.xcsr solution.mtx
+xcal/build/library-host/xcal verify demo.xcsr solution.mtx
+```
+
+Use `xcal.exe` on Windows. Replace the two Matrix Market inputs with your
+matrix and right-hand side. `verify` can check a solution produced by another
+solver. A successful command returns a conservative componentwise backward-error
+bound below the requested threshold; a failed certificate has a nonzero exit code.
+The verifier accepts general finite square sparse matrices. The supplied PCG
+solver requires symmetric positive-definite matrices.
+
+The C API also provides an [adaptive FMA verifier](xcal/include/xc_verify_adaptive.h)
+for ordinary CPUs. It computes a conservative error bound cheaply and falls
+back to exact verification when necessary; the report compares both choices.
+
+The [C client](xcal/examples/client.c) also demonstrates the installed
+`Xcal::xcal` CMake package. Dense matrices, automatic differentiation, vector
+calculus, finite/improper integration and explicit-pole Cauchy principal values
+use the same library. Their numerical estimates and conditions are explained in
+the report; exact accumulation does not make every numerical method exact.
+
+## Verify the evidence or rebuild
 
 ```sh
 cd xcal
-python -m pip install -r requirements-refinement.txt
-python tools/reproduce_refinement.py --synthesis
-# Then obtain the pinned SuiteSparse inputs as documented:
-python tools/reproduce_optimized.py --physical
+python tools/check_ecosystem.py
+python tools/check_optimized.py
+python tools/check_v5.py
+python tools/reproduce_ecosystem.py
 ```
 
-The target performs its own arithmetic. NumPy/SciPy/mpmath are independent host references. Both CUSTOM-1 and standard-load/store AXI access are implemented. The [2026 MyCPU-compatible peripheral](xcal/integrations/mycpu/README.md) is compiled through Chisel/firtool and tested as generated RTL; complete AXI applications run on the separate Xcal RV32IM platform with all custom decoders disabled. These are distinct from running a completed course CPU, and this core does not implement the complete standard RISC-V D extension.
+The first three commands independently audit archived complete outputs and source
+provenance without executing archived binaries. The fourth builds and tests the
+host package. The report provides the full official-rv32emu, RTL, performance
+and physical-rebuild commands, with pinned inputs and tool requirements.
 
-## Historical material and attribution
+## Source and attribution
 
-The [December 6 report](docs/PROJECT_ZH_TW.md), [original README](xcal/README.md), archived binaries and earlier results remain available. `xcal/MANIFEST.sha256` describes the original ZIP snapshot; it is **not** a manifest of the current modified tree. Source and evidence bytes are preserved by `.gitattributes` so vendor/source SHA-256 checks are stable across checkouts.
+The target performs its numerical arithmetic. NumPy/SciPy and rational Python
+oracles are development references, not hidden target-computation services.
+Newlib supplies target I/O/allocation; bundled musl math is compiled to RISC-V.
 
-AI assisted implementation, review and documentation. Exact accumulation, CVFPU, xsum, musl and LibBF are existing work; the report separates them from the new integration, implementation and experiments. Main-project code is [MIT licensed](LICENSE); third-party source licenses and pins remain in [vendor](xcal/vendor). An [email draft](docs/INSTRUCTOR_EMAIL_DRAFT.md) is provided for review only; no email was sent.
+AI assisted implementation, review and documentation. Exact accumulation,
+PCG, iterative refinement, CVFPU, xsum, musl and rv32emu are existing work;
+the report separates those foundations from the measured implementation and
+integration contributions. Main-project code is [MIT licensed](LICENSE).
+Third-party source, pins and licenses remain in [vendor](xcal/vendor).
+
+[Current V5 evidence](xcal/results/v5), [V4 controls](xcal/results/ecosystem) and
+[controlled performance/physical evidence](xcal/results/optimized) contain the
+complete outputs and receipts. Earlier documents retain historical experiments
+and link back to the current report. `xcal/MANIFEST.sha256` identifies the
+original ZIP snapshot, not this modified tree. The
+[instructor email](docs/INSTRUCTOR_EMAIL_DRAFT.md) is a draft; it has not been sent.

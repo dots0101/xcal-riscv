@@ -1,3 +1,5 @@
+> Historical experiment record. The [current English report](REPORT.md) and [中文入門](CURRENT_GUIDE_ZH_TW.md) provide the unified current result. Numerical tables below preserve their original experiment scope.
+
 # Xcal refinement: frozen questions and acceptance evidence
 
 Date: 2026-12-10. Status: numerical implementation, full-CPU device placement/routing, AXI applications and course-compatible generated Chisel tests completed. See [current hardware evidence](HARDWARE_INTEGRATION.md) for the exact scope.

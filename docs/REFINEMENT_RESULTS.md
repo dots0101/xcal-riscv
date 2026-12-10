@@ -1,3 +1,5 @@
+> Historical experiment record. The [current English report](REPORT.md) and [中文入門](CURRENT_GUIDE_ZH_TW.md) provide the unified current result. Numerical tables below preserve their original experiment scope.
+
 # Measured refinement results
 
 This table preserves the first refinement stage. For the current scalar-FPU/V4 engineering application, stronger baselines and matched physical costs, see [the current report](OPTIMIZED_APPLICATIONS.md).

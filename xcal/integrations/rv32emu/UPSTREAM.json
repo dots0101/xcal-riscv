@@ -1,0 +1,25 @@
+{
+  "rv32emu": {
+    "url": "https://github.com/sysprog21/rv32emu.git",
+    "commit": "6acb1ae6eae2ea73450e20b3e6a05408646d6716"
+  },
+  "kconfig": {
+    "url": "https://github.com/sysprog21/Kconfiglib.git",
+    "commit": "6d9102abd55b614d3c6133529ffa40dbea7fd2cf"
+  },
+  "submodules": {
+    "src/softfloat": "3b70b5d8147675932c38b36cd09af6df4eedd919",
+    "src/ieeelib": "8bd3044791e12d196c2af6639312cfbf8b49677c",
+    "src/mini-gdbstub": "4df4da717324859000bb90b1af4947f55a009172"
+  },
+  "mycpu": {
+    "url": "https://github.com/sysprog21/ca2026-mycpu",
+    "commit": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+    "interface": "mycpu.soc.Axi4LiteIO"
+  },
+  "clang_format_major": 20,
+  "native_isa": "RV32IMFD / ILP32",
+  "device_base": "0x60000000",
+  "guest_ram_bytes": 67108864,
+  "heap_limit": 50331648
+}

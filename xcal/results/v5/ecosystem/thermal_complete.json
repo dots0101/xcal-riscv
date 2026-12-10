@@ -1,0 +1,57 @@
+{
+  "passed": true,
+  "result": {
+    "n": 82654,
+    "nnz": 574458,
+    "iterations": 563,
+    "refinement_steps": 1,
+    "residual_inf_upper": 2.1090252042218784e-09,
+    "backward_error_upper": 3.407741374417026e-09,
+    "worst_row": 79254,
+    "threshold": 1e-08,
+    "certificate_passed": true
+  },
+  "complete_solution_bit_match": true,
+  "command": [
+    "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-v5\\xcal\\build\\ecosystem\\xcal-rv32.exe",
+    "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-v5\\xcal\\build\\ecosystem\\thermal\\xcal.elf",
+    "solve",
+    "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-v5\\xcal\\build\\sparse\\thermal1.xcsr",
+    "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-v5\\xcal\\build\\ecosystem\\thermal\\solution.mtx",
+    "ic0",
+    "1e-8"
+  ],
+  "host_seconds": 12374.44595819999,
+  "instructions": 29493225535,
+  "device_clocks": 19280421896,
+  "reads": 1003607226,
+  "writes": 3287315262,
+  "sources": {
+    "CMakeLists.txt": "3042e3727b8aff9378e03cff5c7548e62a38acb0f30ba31c6375bbfab641214a",
+    "cmake/rv32.cmake": "f0fef8b9b2f6a4a3420aaf5c3b6ef8e4436c03983a27d0c553048071b7849b1b",
+    "examples/xcal_tool.c": "d58459e67d4cc1bf4cc2a8c69cc704f2649142103d7d648eae3fc8aa47fdf00f",
+    "src/xc_certified.c": "48a1c7dfc87d5e4f8835c3791335d14b88c4f1952f15fd0eb7ac17d701f26592",
+    "src/xc_verify.c": "ab4a22a682efbcd3ee593ca8d9624decc76a3e1e8ee995f3fe6961d1972ce176",
+    "src/xc_sparse.c": "610fac80532353ecf4056ada14b60917c8ba301cb31471956c27b46d2ce3f8b6",
+    "src/xc_acc.c": "dbcee032b070a1d6fd60d75186ef174f9a87c0d991c9648cced7a6f7beec90c8",
+    "src/xc_mmio_backend.c": "a0d80f9e86994c4e49e7a001d931a42ef74e57ab538b80d5abebe415c8cbfb5c",
+    "include/xc_mmio_backend.h": "2ee5b5ade555b11d1fe8be9a52375291b6f9e8525fad5e92de041cf2dc2b8534",
+    "include/xc_verify.h": "4509a783a0344c51197beb16ce952e4b345ef32b7799e3d64590f62f89172027",
+    "integrations/rv32emu/start.S": "169eb4069e2505069fbb74d81c863dfc4053c4b551e10f3e6ae3bd583d4cea18",
+    "integrations/rv32emu/syscalls.c": "3bad7df235f0294036cbb7c13b4694c25c7eda4af9f62ddc5e379ba046b56803",
+    "integrations/rv32emu/linker.ld": "faa1046e41cd6bac3988aaa398ba2ece1d5247375e3212ea9597b4e311e75d9c",
+    "tools/run_thermal_ecosystem.py": "527cfecb9e0c4152cd287e07fdcea27bc21bec849bc358457beb36ec499c22a1"
+  },
+  "runner_sha256": "26288b2a7535fc2ffe8109a1ebb3695132750e98e9cb1a1f289bf803588746e1",
+  "artifacts": {
+    "build/ecosystem/thermal/xcal.elf": "57ac7d0f413a051120b29a600b9602d882b92661431113e07ee0fd1ffa1f86e4",
+    "build/sparse/thermal1.xcsr": "a754016144cea6527861ecdd7b54fd880db9c16f3b77e91527f6d66ef0f5bb23",
+    "build/ecosystem/thermal/solution.mtx": "831d97eb6fa7a13d69703e86a679d52736f1e284d9383bf7e55e03252c0ab151",
+    "build/ecosystem/thermal/stdout.json": "7d3042e7f535f6f1dfbdb5e90ae903f3719891362c5572688ec3a6c4e1ec8c60",
+    "build/ecosystem/thermal/stderr.log": "e91978cab5e420cd928c9d98fb648cbb3c77800d531728a9ecfc38059b82cf21"
+  },
+  "archive_sha256": "54a85db4921b2c8e560096ea3c7be6e09a56ddad3f8d18c96f5f77c20df5ccbb",
+  "exact_backward_error": "239549487541193409577035/70295677171855221075241479496357",
+  "rhs": "Original Schmid/thermal1 data, no constructed physical load",
+  "measurement": "RV32IMFD ISA plus actual Chisel/AXI RTL; accumulator identified by build.json; instructions and device clocks are separate"
+}

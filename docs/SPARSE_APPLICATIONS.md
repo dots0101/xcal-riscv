@@ -1,3 +1,5 @@
+> Historical experiment record. The [current English report](REPORT.md) and [中文入門](CURRENT_GUIDE_ZH_TW.md) provide the unified current result. Numerical tables below preserve their original experiment scope.
+
 # External engineering matrices and complete RV32 execution
 
 Xcal now solves externally supplied sparse systems, rather than only generated small heat examples. The reusable C implementation adds whole-row exact products/sums and an optional standard IC(0) incomplete Cholesky preconditioner. A standalone executable accepts converted Matrix Market data and exports every solution entry.

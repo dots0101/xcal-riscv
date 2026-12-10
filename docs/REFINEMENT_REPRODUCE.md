@@ -1,3 +1,5 @@
+> Historical experiment record. The [current English report](REPORT.md) and [中文入門](CURRENT_GUIDE_ZH_TW.md) provide the unified current result. Numerical tables below preserve their original experiment scope.
+
 # Reproducing the December 10 refinement
 
 Run commands from `xcal/`. Rebuild libraries; the original repository contains historical binaries that are not portable across operating systems. Do not use them as fresh build inputs.

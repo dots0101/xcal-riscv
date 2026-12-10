@@ -1,3 +1,5 @@
+> Historical experiment record. The [current English report](REPORT.md) and [中文入門](CURRENT_GUIDE_ZH_TW.md) provide the unified current result. Numerical tables below preserve their original experiment scope.
+
 # Xcal: exact binary64 reductions for reusable numerical applications on RV32
 
 The current result is a complete 1,138-unknown external power-system matrix solve in **356,402,015 cycles**, **8.28× faster** than guarded CVFPU TwoProduct/xsum with the same hardware scalar floating point and all returned values bit-identical. It costs **3.01% more cycles** than optimized ordinary FMA while retaining the exact-product-sum contract. The [current application and architecture report](OPTIMIZED_APPLICATIONS.md) contains the full ranking, V1–V4 ablations, current physical costs, independent verification and artifacts.

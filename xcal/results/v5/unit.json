@@ -1,0 +1,157 @@
+{
+  "passed": true,
+  "runs": [
+    {
+      "serial_multiplier": true,
+      "passed": true,
+      "commands": 206513,
+      "negative_control_rejected": true,
+      "cycles_by_op": {
+        "0": {
+          "min": 1,
+          "max": 1,
+          "sum": 4435,
+          "count": 4435
+        },
+        "1": {
+          "min": 1,
+          "max": 1,
+          "sum": 49016,
+          "count": 49016
+        },
+        "2": {
+          "min": 1,
+          "max": 121,
+          "sum": 716112,
+          "count": 49010
+        },
+        "3": {
+          "min": 1,
+          "max": 136,
+          "sum": 363229,
+          "count": 21297
+        },
+        "4": {
+          "min": 1,
+          "max": 136,
+          "sum": 22638,
+          "count": 21213
+        },
+        "5": {
+          "min": 1,
+          "max": 1,
+          "sum": 41160,
+          "count": 41160
+        },
+        "6": {
+          "min": 1,
+          "max": 1,
+          "sum": 20270,
+          "count": 20270
+        },
+        "7": {
+          "min": 1,
+          "max": 1,
+          "sum": 94,
+          "count": 94
+        }
+      },
+      "command": [
+        "iverilog",
+        "-g2012",
+        "-s",
+        "tb_acc",
+        "-P",
+        "tb_acc.SERIAL_MUL=1",
+        "-o",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\v5\\unit\\unit1.vvp",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\rtl\\xc_acc_v5_unit.sv",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\v5\\unit\\tb_acc.sv"
+      ]
+    },
+    {
+      "serial_multiplier": false,
+      "passed": true,
+      "commands": 206513,
+      "negative_control_rejected": true,
+      "cycles_by_op": {
+        "0": {
+          "min": 1,
+          "max": 1,
+          "sum": 4435,
+          "count": 4435
+        },
+        "1": {
+          "min": 1,
+          "max": 1,
+          "sum": 49016,
+          "count": 49016
+        },
+        "2": {
+          "min": 1,
+          "max": 118,
+          "sum": 569592,
+          "count": 49010
+        },
+        "3": {
+          "min": 1,
+          "max": 136,
+          "sum": 363229,
+          "count": 21297
+        },
+        "4": {
+          "min": 1,
+          "max": 136,
+          "sum": 22638,
+          "count": 21213
+        },
+        "5": {
+          "min": 1,
+          "max": 1,
+          "sum": 41160,
+          "count": 41160
+        },
+        "6": {
+          "min": 1,
+          "max": 1,
+          "sum": 20270,
+          "count": 20270
+        },
+        "7": {
+          "min": 1,
+          "max": 1,
+          "sum": 94,
+          "count": 94
+        }
+      },
+      "command": [
+        "iverilog",
+        "-g2012",
+        "-s",
+        "tb_acc",
+        "-P",
+        "tb_acc.SERIAL_MUL=0",
+        "-o",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\v5\\unit\\unit0.vvp",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\rtl\\xc_acc_v5_unit.sv",
+        "C:\\Users\\dots\\Documents\\Codex\\2026-12-06\\new-chat-2\\work\\xcal-refine\\xcal\\build\\v5\\unit\\tb_acc.sv"
+      ]
+    }
+  ],
+  "sources": {
+    "rtl/xc_acc_v5_unit.sv": "41a817bf7dd7cfb5c58a5100e389b1b6d69cf839534c68d98be76181e484ef14",
+    "tests/tb_acc.sv": "2f8786cbb0295b856ecbd64c5f4b687a11d727d17e91cf0c26ed08602ba36fde",
+    "tools/test_acc_v5.py": "2bfab36868b449154691dc2aff0ad637f9c2937a2251ce7b22e67b0f2cc4c4ce"
+  },
+  "archive_sha256": "f409d8b42e0b0330abf98b0c367122285d5f89b4f239fa305b1c5241dae34f3d",
+  "artifacts": {
+    "rtl/xc_acc_v5_unit.sv": "41a817bf7dd7cfb5c58a5100e389b1b6d69cf839534c68d98be76181e484ef14",
+    "build/v5/unit/tb_acc.sv": "d7f85662e812cecb75bb6b43bb83f7e3008bcf0530773936a9ef022ebb454ba0",
+    "build/v5/unit/vectors.txt": "fdbd945ed16bef717b004eb64aff8b9f41ca212b248ec4800d8cb7e57117fe72",
+    "build/v5/unit/bad.txt": "aea9b6d27e35d279505b8b9011fa79155693b9481ca7bd9167914279501f22f3",
+    "build/v5/unit/unit1.log": "b9436f616243e7748fdc76232d4ee738dd316e470e6005900e17fb987d3d3e53",
+    "build/v5/unit/bad1.log": "3ebf385e43d36e5d9973d2cdabb7ad903541741674d7f73472494ac864c96f79",
+    "build/v5/unit/unit0.log": "37003441dbfde9367a292ccaf9b9c1f93e2aaf5c7191b5e7f982591f59a1c2d5",
+    "build/v5/unit/bad0.log": "3ebf385e43d36e5d9973d2cdabb7ad903541741674d7f73472494ac864c96f79"
+  }
+}

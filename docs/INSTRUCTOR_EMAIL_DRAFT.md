@@ -1,15 +1,33 @@
 # Instructor email draft — not sent
 
-Subject: Xcal: 7.20× faster exact binary64 engineering solve on RV32
+Subject: Xcal: exact binary64 engineering computation on RISC-V, with complete application and hardware comparisons
 
-My RV32 exact binary64 reduction implementation solves the 1,138-unknown SuiteSparse power-system matrix in 356,402,015 CPU cycles, 7.20× faster than the strongest measured exact-value CVFPU/xsum/expansion alternative with identical hardware scalar floating point and all 1,138 solution values bit-identical; both complete CPU configurations meet the same 25 MHz ECP5 target in three placement/routing seeds.
+<!-- EMAIL_RESULT_BEGIN -->
 
-The implementation combines cached readout, exponent-bounded normalization and implicit sign-extension words. The complete exact solver costs 3.01% more cycles than an independently optimized ordinary-FMA streaming version. Expansion-filter alternatives, all factorization/iteration/data-transfer costs, unfavorable results and full physical resources are published. The power-system matrix uses benchmark b=ones; a separate 82,654-unknown thermal problem uses its original RHS on the host.
+My RISC-V exact binary64 implementation completes a 1,138-variable engineering solve in 351,750,053 CPU cycles, 7.30× faster than the fastest measured exact-software alternative with identical scalar floating-point hardware and every solution value bit-identical; its complete CPU uses 72.47% fewer LUTs than the reproduced public parallel exact RTL, at 3.11% more solve cycles.
 
-Reusable target applications include matrix products, vector calculus, improper integrals, explicit-pole Cauchy principal values and sparse PCG. The contribution and established algorithms are attributed separately. The public report includes independent rational oracles, source hashes, ELFs, complete outputs, raw routing archives and reproduction commands.
+The reusable file interface also completes an 82,654-variable original-RHS thermal FEM solve through the current official rv32emu and actual Chisel/AXI RTL. One refinement reduces its certified componentwise backward-error bound to 3.40774e-09, below 1e-8. Three engineering domains, ordinary-FMA controls, multiple exact-software alternatives, unfavorable comparator results and three physical seeds are included.
+
+<!-- EMAIL_RESULT_END -->
+
+The contribution combines cached readout, exponent-bounded scans and implicit
+sign-extension state with a usable C library and external-file solve/verify
+interface. The verifier computes conservative componentwise backward-error
+bounds, and the solver applies exact-residual iterative refinement when an
+initial answer misses that bound. Established numerical methods and upstream
+hardware/software are explicitly attributed.
+
+The complete library executes standard RV32IMFD instructions in the pinned,
+unmodified current official rv32emu, using actual Chisel/AXI accumulator RTL
+and the 2026 MyCPU interface. A separate matched clocked CPU/scalar-FPU platform
+provides the performance figures; the report keeps those measurement layers
+distinct. Full output vectors, independent rational checks, failure controls,
+source versions and reproduction commands are public.
 
 Source: https://github.com/dots0101/xcal-riscv
-Current result: https://github.com/dots0101/xcal-riscv/blob/main/docs/OPTIMIZED_APPLICATIONS.md
+
 Report: https://hackmd.io/@dots0101/SydAbk7lXg
+
+Current technical account: https://github.com/dots0101/xcal-riscv/blob/main/docs/REPORT.md
 
 This is a reviewable draft. No email has been sent.
