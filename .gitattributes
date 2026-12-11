@@ -1,4 +1,6 @@
 # Preserve tested source/evidence bytes and vendor SHA-256 manifests.
 * -text whitespace=cr-at-eol
-xcal/results/** -whitespace
+xcal/results/** -whitespace linguist-generated
 xcal/vendor/** -whitespace
+xcal/src/xc_gauss_tables.h linguist-generated
+xcal/data/gauss_rules.json linguist-generated

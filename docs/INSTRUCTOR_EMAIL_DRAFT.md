@@ -1,33 +1,19 @@
-# Instructor email draft — not sent
+# Instructor email draft
 
-Subject: Xcal: exact binary64 engineering computation on RISC-V, with complete application and hardware comparisons
+Subject: Xcal: certified RV32IM calculus with 94.6% less code/data than FLINT and shared XACC acceleration
 
-<!-- EMAIL_RESULT_BEGIN -->
+Dear Professor Huang,
 
-My RISC-V exact binary64 implementation completes a 1,138-variable engineering solve in 351,750,053 CPU cycles, 7.30× faster than the fastest measured exact-software alternative with identical scalar floating-point hardware and every solution value bit-identical; its complete CPU uses 72.47% fewer LUTs than the reproduced public parallel exact RTL, at 3.11% more solve cycles.
+The integration client for my native RV32IM calculus library uses 94.58% less linked code and initialized data than FLINT 3.6.0 (374,052 versus 6,900,892 bytes), and at 512 bits FLINT needs 3.18 times as many cold-process instructions by geometric mean across 63 fixed public Genz/FLINT problems. Both implementations meet every 128- and 512-bit enclosure contract. Matched whole-library LTO preserves a 95.00% space reduction and a 3.16 cold instruction ratio. Reusing the exact accumulator also reduces complete-CPU cycles by 17.66% for a 1024-bit root and 8.91% for a 512-bit Gaussian integral, with identical output bounds.
 
-The reusable file interface also completes an 82,654-variable original-RHS thermal FEM solve through the current official rv32emu and actual Chisel/AXI RTL. One refinement reduces its certified componentwise backward-error bound to 3.40774e-09, below 1e-8. Three engineering domains, ordinary-FMA controls, multiple exact-software alternatives, unfavorable comparator results and three physical seeds are included.
+Xcal provides function values, derivatives, finite and improper integrals, Cauchy principal values and bracketed roots through one native C API. The arithmetic executes on RV32IM. Its CUSTOM-1 and course-compatible Chisel/AXI backend decomposes large integers into exact 53-bit pieces; scaling them by 2^-1074 aligns the complete product with the accumulator and removes shifted readback. All 16,900 rectangular-size/pattern product tests pass on the actual AXI RTL.
 
-<!-- EMAIL_RESULT_END -->
+One application connects the whole stack: enclosed heat-source integrals become CSR loads, and a shared solver combines load uncertainty with an exact residual to bound the final temperature error. The installed API runs this pipeline through 4,095 unknowns on host, RV32 software and AXI RTL.
 
-The contribution combines cached readout, exponent-bounded scans and implicit
-sign-extension state with a usable C library and external-file solve/verify
-interface. The verifier computes conservative componentwise backward-error
-bounds, and the solver applies exact-residual iterative refinement when an
-initial answer misses that bound. Established numerical methods and upstream
-hardware/software are explicitly attributed.
+The English report derives the error bounds and operation counts, publishes every public benchmark result, and explains FLINT's repeated-call advantage. Both implementations use the same RV32 compiler and runner; FLINT receives per-case precision tuning, and cold, repeated, memory and complete-CPU results are reported separately. Source-bound evidence, reproducible commands, GCC/Clang CI and the development log accompany the implementation. AI assistance and upstream work are attributed in the report.
 
-The complete library executes standard RV32IMFD instructions in the pinned,
-unmodified current official rv32emu, using actual Chisel/AXI accumulator RTL
-and the 2026 MyCPU interface. A separate matched clocked CPU/scalar-FPU platform
-provides the performance figures; the report keeps those measurement layers
-distinct. Full output vectors, independent rational checks, failure controls,
-source versions and reproduction commands are public.
+- [Source and quick start](https://github.com/dots0101/xcal-riscv)
+- [English report and public comparison](https://github.com/dots0101/xcal-riscv/blob/main/docs/REPORT.md)
+- [中文導讀](https://github.com/dots0101/xcal-riscv/blob/main/docs/CURRENT_GUIDE_ZH_TW.md)
 
-Source: https://github.com/dots0101/xcal-riscv
-
-Report: https://hackmd.io/@dots0101/SydAbk7lXg
-
-Current technical account: https://github.com/dots0101/xcal-riscv/blob/main/docs/REPORT.md
-
-This is a reviewable draft. No email has been sent.
+May I register Xcal as my final project for the 2026 computer-architecture course? I will prepare the personal presentation and defense around these implementations and experiments.

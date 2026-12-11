@@ -21,14 +21,16 @@ def source_checks(report,*,thermal=False):
         if not path.startswith('build/'):
             raw=(ROOT/path).read_bytes()
             if digest(raw)==want:continue
+            from published_adapters import published_adapter
+            if published_adapter(path,want) is not None:continue
             # This directory preserves the V4 control. Packaging, replay and
             # accumulator-selection drivers evolved for V5; require their
             # exact frozen bytes below. Numerical/RTL sources remain strict.
-            historical_drivers={'CMakeLists.txt','tools/build_ecosystem.py',
+            historical_drivers={'cmake/rv32.cmake','CMakeLists.txt','tools/build_ecosystem.py',
                 'tools/test_ecosystem.py','tools/run_thermal_ecosystem.py',
                 'tools/test_install.py','examples/client.c','tools/reproduce_ecosystem.py',
                 'tools/compare_full_hardware.py','tools/test_file_workflow.py',
-                'tools/test_full_software.py','tests/test_verify.py'}
+                'tools/test_full_software.py','tests/test_verify.py','examples/xcal_tool.c'}
             need(path in historical_drivers,f'Current numerical source changed: {path}')
         found=False
         for archive in snapshots:

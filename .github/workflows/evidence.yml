@@ -1,0 +1,85 @@
+name: Audit published evidence
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact Git bytes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Recompute numerical evidence and verify source provenance
+        working-directory: xcal
+        run: python3 tools/check_review.py
+
+  native-calculus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - name: Check out exact Git bytes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install development oracles
+        run: |
+          python3 -m venv /tmp/xcal-oracles
+          /tmp/xcal-oracles/bin/pip install python-flint==0.9.0 sympy==1.14.0 mpmath==1.3.0 scipy==1.16.3
+      - name: Build native library and run API contracts
+        run: |
+          cmake -S xcal -B xcal/build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON
+          cmake --build xcal/build/ci --parallel 4
+          ctest --test-dir xcal/build/ci --verbose
+      - name: Check vector calculus and the shared sparse solver
+        run: |
+          ${{ matrix.compiler }} -shared -Wl,--whole-archive xcal/build/ci/libxcal.a -Wl,--no-whole-archive -lm -o xcal/build/ci/libxcal-test.so
+          /tmp/xcal-oracles/bin/python xcal/tests/test_vector.py --library xcal/build/ci/libxcal-test.so
+      - name: Check AVX2 host compatibility with the 32-bit limb ABI
+        run: |
+          cmake -S xcal -B xcal/build/avx2 -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON -DCMAKE_C_FLAGS="-mavx2 -mfma"
+          cmake --build xcal/build/avx2 --parallel 4
+          ctest --test-dir xcal/build/avx2 --verbose
+      - name: Verify Gauss certificates with exact integer arithmetic
+        working-directory: xcal
+        run: python3 tools/gauss_tables.py
+      - name: Check all native calculus results against independent enclosures
+        working-directory: xcal
+        run: /tmp/xcal-oracles/bin/python tools/test_calculus.py --exe build/ci/xcal --output build/ci/calculus-results.json
+      - name: Check the coupled calculus and sparse-solver pipeline
+        working-directory: xcal
+        run: /tmp/xcal-oracles/bin/python tools/test_heat_pipeline.py --exe build/ci/heat-pipeline --output build/ci/heat-results.json
+      - name: Build with memory and undefined-behavior checks
+        if: ${{ !cancelled() }}
+        run: |
+          cmake -S xcal -B xcal/build/sanitized -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake --build xcal/build/sanitized --parallel 4
+          ctest --test-dir xcal/build/sanitized --verbose
+      - name: Exercise calculus with sanitizers
+        if: ${{ !cancelled() }}
+        working-directory: xcal
+        run: /tmp/xcal-oracles/bin/python tools/test_calculus.py --exe build/sanitized/xcal --bits 128 --timeout 300 --output build/sanitized/calculus-results.json
+      - name: Exercise the coupled pipeline with sanitizers
+        if: ${{ !cancelled() }}
+        working-directory: xcal
+        run: /tmp/xcal-oracles/bin/python tools/test_heat_pipeline.py --exe build/sanitized/heat-pipeline --output build/sanitized/heat-results.json

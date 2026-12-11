@@ -10,8 +10,7 @@ static double decay(double x, void *context) {
     return xc_exp(-x);
 }
 
-static double endpoint(double x, double distance_left, double distance_right,
-                       void *context) {
+static double endpoint(double x, double distance_left, double distance_right, void *context) {
     (void)x;
     (void)context;
     /* Distances stay usable even when x rounds to an endpoint. */
@@ -24,8 +23,7 @@ static double zero(double x, void *context) {
     return 0;
 }
 
-static enum xc_status field(const xc_dual *x, size_t n, xc_dual *y, size_t m,
-                            void *context) {
+static enum xc_status field(const xc_dual *x, size_t n, xc_dual *y, size_t m, void *context) {
     (void)context;
     if (n != 3 || m != 3)
         return XC_BAD_ARGUMENT;
@@ -39,20 +37,18 @@ static enum xc_status field(const xc_dual *x, size_t n, xc_dual *y, size_t m,
 int main(void) {
     xc_interval intervals[64];
     xc_integral_result tail, singular, pv;
-    if (xc_integrate_improper(decay, NULL, 0, 0, 0, 1, 1e-10, 1e-10,
-                              intervals, 64, 10000, &tail) != XC_OK)
+    if (xc_integrate_improper(decay, NULL, 0, 0, 0, 1, 1e-10, 1e-10, intervals, 64, 10000, &tail) !=
+        XC_OK)
         return 1;
-    if (xc_integrate_tanh_sinh(endpoint, NULL, 0, 1, 1e-10, 1e-10, 10,
-                               50000, &singular) != XC_OK)
+    if (xc_integrate_tanh_sinh(endpoint, NULL, 0, 1, 1e-10, 1e-10, 10, 50000, &singular) != XC_OK)
         return 2;
     const double pole = 0.5, residue = 1;
-    if (xc_principal_value_parts(zero, NULL, 0, 2, &pole, &residue, 1,
-                                 1e-10, 1e-10, intervals, 64, 10000, &pv) != XC_OK)
+    if (xc_principal_value_parts(zero, NULL, 0, 2, &pole, &residue, 1, 1e-10, 1e-10, intervals, 64,
+                                 10000, &pv) != XC_OK)
         return 3;
     /* These are closed-form checks, not claims that quadrature's error
      * estimates are rigorous enclosures for arbitrary callbacks. */
-    if (xc_fabs(tail.value - 1) > 1e-9 ||
-        xc_fabs(singular.value - 3.14159265358979323846) > 1e-9 ||
+    if (xc_fabs(tail.value - 1) > 1e-9 || xc_fabs(singular.value - 3.14159265358979323846) > 1e-9 ||
         xc_fabs(pv.value - xc_log(3)) > 1e-9)
         return 4;
 
@@ -76,8 +72,8 @@ int main(void) {
     for (size_t i = 0; i < 4; ++i)
         if (product[i] != expected_product[i])
             return 9;
-    printf("infinite integral = %.12g; endpoint integral = %.12g; Cauchy PV = %.12g\n",
-           tail.value, singular.value, pv.value);
+    printf("infinite integral = %.12g; endpoint integral = %.12g; Cauchy PV = %.12g\n", tail.value,
+           singular.value, pv.value);
     printf("Jacobian checked; divergence = 6; curl = [-2, -3, -1]; matrix product checked\n");
     return 0;
 }

@@ -1,0 +1,1145 @@
+{
+  "schema": 1,
+  "bits": [
+    128,
+    512
+  ],
+  "accuracy": "relative full enclosure width <= 2^-bits * min(abs(lower),abs(upper))",
+  "timeout_seconds": 1800,
+  "maximum_panels": 4096,
+  "repeats": [
+    1,
+    3
+  ],
+  "flint_guards": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    32,
+    64
+  ],
+  "sources": [
+    "https://people.math.sc.edu/Burkardt/c_src/testpack/testpack.html",
+    "https://www.sfu.ca/~ssurjano/integration.html",
+    "https://github.com/flintlib/flint/blob/v3.6.0/examples/integrals.c"
+  ],
+  "flint_source_sha256": "89fd6061eaf00c19ba73cff7fc039900bc93b3ccb6608032f03ebca494abb32c",
+  "cases": [
+    {
+      "id": "genz-1-c1-w0.015625",
+      "family": 1,
+      "c": 1,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "cos(2*pi*0.015625+1*x)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-1-c1-w0.5",
+      "family": 1,
+      "c": 1,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "cos(2*pi*0.5+1*x)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-1-c1-w0.984375",
+      "family": 1,
+      "c": 1,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "cos(2*pi*0.984375+1*x)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-1-c8-w0.015625",
+      "family": 1,
+      "c": 8,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "cos(2*pi*0.015625+8*x)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-1-c8-w0.5",
+      "family": 1,
+      "c": 8,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "cos(2*pi*0.5+8*x)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-1-c8-w0.984375",
+      "family": 1,
+      "c": 8,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "cos(2*pi*0.984375+8*x)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-1-c64-w0.015625",
+      "family": 1,
+      "c": 64,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "cos(2*pi*0.015625+64*x)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-1-c64-w0.5",
+      "family": 1,
+      "c": 64,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "cos(2*pi*0.5+64*x)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-1-c64-w0.984375",
+      "family": 1,
+      "c": 64,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "cos(2*pi*0.984375+64*x)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-2-c1-w0.015625",
+      "family": 2,
+      "c": 1,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "1/(1/1^2+(x-0.015625)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-2-c1-w0.5",
+      "family": 2,
+      "c": 1,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "1/(1/1^2+(x-0.5)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-2-c1-w0.984375",
+      "family": 2,
+      "c": 1,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "1/(1/1^2+(x-0.984375)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-2-c8-w0.015625",
+      "family": 2,
+      "c": 8,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "1/(1/8^2+(x-0.015625)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-2-c8-w0.5",
+      "family": 2,
+      "c": 8,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "1/(1/8^2+(x-0.5)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-2-c8-w0.984375",
+      "family": 2,
+      "c": 8,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "1/(1/8^2+(x-0.984375)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-2-c64-w0.015625",
+      "family": 2,
+      "c": 64,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "1/(1/64^2+(x-0.015625)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-2-c64-w0.5",
+      "family": 2,
+      "c": 64,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "1/(1/64^2+(x-0.5)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-2-c64-w0.984375",
+      "family": 2,
+      "c": 64,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "1/(1/64^2+(x-0.984375)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-3-c1-w0.015625",
+      "family": 3,
+      "c": 1,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "1/(1+1*x)^2",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-3-c1-w0.5",
+      "family": 3,
+      "c": 1,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "1/(1+1*x)^2",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-3-c1-w0.984375",
+      "family": 3,
+      "c": 1,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "1/(1+1*x)^2",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-3-c8-w0.015625",
+      "family": 3,
+      "c": 8,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "1/(1+8*x)^2",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-3-c8-w0.5",
+      "family": 3,
+      "c": 8,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "1/(1+8*x)^2",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-3-c8-w0.984375",
+      "family": 3,
+      "c": 8,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "1/(1+8*x)^2",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-3-c64-w0.015625",
+      "family": 3,
+      "c": 64,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "1/(1+64*x)^2",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-3-c64-w0.5",
+      "family": 3,
+      "c": 64,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "1/(1+64*x)^2",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-3-c64-w0.984375",
+      "family": 3,
+      "c": 64,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "1/(1+64*x)^2",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-4-c1-w0.015625",
+      "family": 4,
+      "c": 1,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "exp(-1^2*(x-0.015625)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-4-c1-w0.5",
+      "family": 4,
+      "c": 1,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "exp(-1^2*(x-0.5)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-4-c1-w0.984375",
+      "family": 4,
+      "c": 1,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "exp(-1^2*(x-0.984375)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-4-c8-w0.015625",
+      "family": 4,
+      "c": 8,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "exp(-8^2*(x-0.015625)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-4-c8-w0.5",
+      "family": 4,
+      "c": 8,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "exp(-8^2*(x-0.5)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-4-c8-w0.984375",
+      "family": 4,
+      "c": 8,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "exp(-8^2*(x-0.984375)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-4-c64-w0.015625",
+      "family": 4,
+      "c": 64,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "exp(-64^2*(x-0.015625)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-4-c64-w0.5",
+      "family": 4,
+      "c": 64,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "exp(-64^2*(x-0.5)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-4-c64-w0.984375",
+      "family": 4,
+      "c": 64,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "exp(-64^2*(x-0.984375)^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-5-c1-w0.015625",
+      "family": 5,
+      "c": 1,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "exp(1*(x-0.015625))",
+          "a": "0",
+          "b": "0.015625"
+        },
+        {
+          "expression": "exp(-1*(x-0.015625))",
+          "a": "0.015625",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-5-c1-w0.5",
+      "family": 5,
+      "c": 1,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "exp(1*(x-0.5))",
+          "a": "0",
+          "b": "0.5"
+        },
+        {
+          "expression": "exp(-1*(x-0.5))",
+          "a": "0.5",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-5-c1-w0.984375",
+      "family": 5,
+      "c": 1,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "exp(1*(x-0.984375))",
+          "a": "0",
+          "b": "0.984375"
+        },
+        {
+          "expression": "exp(-1*(x-0.984375))",
+          "a": "0.984375",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-5-c8-w0.015625",
+      "family": 5,
+      "c": 8,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "exp(8*(x-0.015625))",
+          "a": "0",
+          "b": "0.015625"
+        },
+        {
+          "expression": "exp(-8*(x-0.015625))",
+          "a": "0.015625",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-5-c8-w0.5",
+      "family": 5,
+      "c": 8,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "exp(8*(x-0.5))",
+          "a": "0",
+          "b": "0.5"
+        },
+        {
+          "expression": "exp(-8*(x-0.5))",
+          "a": "0.5",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-5-c8-w0.984375",
+      "family": 5,
+      "c": 8,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "exp(8*(x-0.984375))",
+          "a": "0",
+          "b": "0.984375"
+        },
+        {
+          "expression": "exp(-8*(x-0.984375))",
+          "a": "0.984375",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-5-c64-w0.015625",
+      "family": 5,
+      "c": 64,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "exp(64*(x-0.015625))",
+          "a": "0",
+          "b": "0.015625"
+        },
+        {
+          "expression": "exp(-64*(x-0.015625))",
+          "a": "0.015625",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-5-c64-w0.5",
+      "family": 5,
+      "c": 64,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "exp(64*(x-0.5))",
+          "a": "0",
+          "b": "0.5"
+        },
+        {
+          "expression": "exp(-64*(x-0.5))",
+          "a": "0.5",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-5-c64-w0.984375",
+      "family": 5,
+      "c": 64,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "exp(64*(x-0.984375))",
+          "a": "0",
+          "b": "0.984375"
+        },
+        {
+          "expression": "exp(-64*(x-0.984375))",
+          "a": "0.984375",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-6-c1-w0.015625",
+      "family": 6,
+      "c": 1,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "exp(1*x)",
+          "a": "0",
+          "b": "0.015625"
+        },
+        {
+          "expression": "0",
+          "a": "0.015625",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-6-c1-w0.5",
+      "family": 6,
+      "c": 1,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "exp(1*x)",
+          "a": "0",
+          "b": "0.5"
+        },
+        {
+          "expression": "0",
+          "a": "0.5",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-6-c1-w0.984375",
+      "family": 6,
+      "c": 1,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "exp(1*x)",
+          "a": "0",
+          "b": "0.984375"
+        },
+        {
+          "expression": "0",
+          "a": "0.984375",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-6-c8-w0.015625",
+      "family": 6,
+      "c": 8,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "exp(8*x)",
+          "a": "0",
+          "b": "0.015625"
+        },
+        {
+          "expression": "0",
+          "a": "0.015625",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-6-c8-w0.5",
+      "family": 6,
+      "c": 8,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "exp(8*x)",
+          "a": "0",
+          "b": "0.5"
+        },
+        {
+          "expression": "0",
+          "a": "0.5",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-6-c8-w0.984375",
+      "family": 6,
+      "c": 8,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "exp(8*x)",
+          "a": "0",
+          "b": "0.984375"
+        },
+        {
+          "expression": "0",
+          "a": "0.984375",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-6-c64-w0.015625",
+      "family": 6,
+      "c": 64,
+      "w": "0.015625",
+      "pieces": [
+        {
+          "expression": "exp(64*x)",
+          "a": "0",
+          "b": "0.015625"
+        },
+        {
+          "expression": "0",
+          "a": "0.015625",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-6-c64-w0.5",
+      "family": 6,
+      "c": 64,
+      "w": "0.5",
+      "pieces": [
+        {
+          "expression": "exp(64*x)",
+          "a": "0",
+          "b": "0.5"
+        },
+        {
+          "expression": "0",
+          "a": "0.5",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "genz-6-c64-w0.984375",
+      "family": 6,
+      "c": 64,
+      "w": "0.984375",
+      "pieces": [
+        {
+          "expression": "exp(64*x)",
+          "a": "0",
+          "b": "0.984375"
+        },
+        {
+          "expression": "0",
+          "a": "0.984375",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "flint-0",
+      "upstream_id": 0,
+      "callback": "f_sin",
+      "factor": 1,
+      "pieces": [
+        {
+          "expression": "sin(x)",
+          "a": "0",
+          "b": "100"
+        }
+      ]
+    },
+    {
+      "id": "flint-1",
+      "upstream_id": 1,
+      "callback": "f_atanderiv",
+      "factor": 4,
+      "pieces": [
+        {
+          "expression": "1/(1+x^2)",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "flint-4",
+      "upstream_id": 4,
+      "callback": "f_rump",
+      "factor": 1,
+      "pieces": [
+        {
+          "expression": "sin(x+exp(x))",
+          "a": "0",
+          "b": "8"
+        }
+      ]
+    },
+    {
+      "id": "flint-10",
+      "upstream_id": 10,
+      "callback": "f_factorial1000",
+      "factor": 1,
+      "pieces": [
+        {
+          "expression": "x^1000*exp(-x)",
+          "a": "0",
+          "b": "10000"
+        }
+      ]
+    },
+    {
+      "id": "flint-12",
+      "upstream_id": 12,
+      "callback": "f_sin_plus_small",
+      "factor": 1,
+      "pieces": [
+        {
+          "expression": "sin(x)+exp(-200-x^2)",
+          "a": "-10",
+          "b": "10"
+        }
+      ]
+    },
+    {
+      "id": "flint-13",
+      "upstream_id": 13,
+      "callback": "f_exp",
+      "factor": 1,
+      "pieces": [
+        {
+          "expression": "exp(x)",
+          "a": "-1020",
+          "b": "-1010"
+        }
+      ]
+    },
+    {
+      "id": "flint-15",
+      "upstream_id": 15,
+      "callback": "f_spike",
+      "factor": 1,
+      "pieces": [
+        {
+          "expression": "1/cosh(10*(x-0.2))^2+1/cosh(100*(x-0.4))^4+1/cosh(1000*(x-0.6))^6",
+          "a": "0",
+          "b": "1"
+        }
+      ]
+    },
+    {
+      "id": "flint-31",
+      "upstream_id": 31,
+      "callback": "f_sin_cos_frac",
+      "factor": 1,
+      "pieces": [
+        {
+          "expression": "x*sin(x)/(1+cos(x)^2)",
+          "a": "0",
+          "b": "pi"
+        }
+      ]
+    },
+    {
+      "id": "flint-32",
+      "upstream_id": 32,
+      "callback": "f_sin_near_essing",
+      "factor": 1,
+      "pieces": [
+        {
+          "expression": "sin((0.001+(1-x)^2)^(-1.5))",
+          "a": "0",
+          "b": "3"
+        }
+      ]
+    }
+  ],
+  "flint_inventory": [
+    {
+      "id": 0,
+      "upstream_description": "int_0^100 sin(x) dx",
+      "group": "finite-smooth-real-elementary"
+    },
+    {
+      "id": 1,
+      "upstream_description": "4 int_0^1 1/(1+x^2) dx",
+      "group": "finite-smooth-real-elementary"
+    },
+    {
+      "id": 2,
+      "upstream_description": "2 int_0^{inf} 1/(1+x^2) dx   (using domain truncation)",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 3,
+      "upstream_description": "4 int_0^1 sqrt(1-x^2) dx",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 4,
+      "upstream_description": "int_0^8 sin(x+exp(x)) dx",
+      "group": "finite-smooth-real-elementary"
+    },
+    {
+      "id": 5,
+      "upstream_description": "int_1^101 floor(x) dx",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 6,
+      "upstream_description": "int_0^1 |x^4+10x^3+19x^2-6x-6| exp(x) dx",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 7,
+      "upstream_description": "1/(2 pi i) int zeta(s) ds  (closed path around s = 1)",
+      "group": "complex"
+    },
+    {
+      "id": 8,
+      "upstream_description": "int_0^1 sin(1/x) dx  (slow convergence, use -heap and/or -tol)",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 9,
+      "upstream_description": "int_0^1 x sin(1/x) dx  (slow convergence, use -heap and/or -tol)",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 10,
+      "upstream_description": "int_0^10000 x^1000 exp(-x) dx",
+      "group": "finite-smooth-real-elementary"
+    },
+    {
+      "id": 11,
+      "upstream_description": "int_1^{1+1000i} gamma(x) dx",
+      "group": "complex"
+    },
+    {
+      "id": 12,
+      "upstream_description": "int_{-10}^{10} sin(x) + exp(-200-x^2) dx",
+      "group": "finite-smooth-real-elementary"
+    },
+    {
+      "id": 13,
+      "upstream_description": "int_{-1020}^{-1010} exp(x) dx  (use -tol 0 for relative error)",
+      "group": "finite-smooth-real-elementary"
+    },
+    {
+      "id": 14,
+      "upstream_description": "int_0^{inf} exp(-x^2) dx   (using domain truncation)",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 15,
+      "upstream_description": "int_0^1 sech(10(x-0.2))^2 + sech(100(x-0.4))^4 + sech(1000(x-0.6))^6 dx",
+      "group": "finite-smooth-real-elementary"
+    },
+    {
+      "id": 16,
+      "upstream_description": "int_0^8 (exp(x)-floor(exp(x))) sin(x+exp(x)) dx  (use higher -eval)",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 17,
+      "upstream_description": "int_0^{inf} sech(x) dx   (using domain truncation)",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 18,
+      "upstream_description": "int_0^{inf} sech^3(x) dx   (using domain truncation)",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 19,
+      "upstream_description": "int_0^1 -log(x)/(1+x) dx   (using domain truncation)",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 20,
+      "upstream_description": "int_0^{inf} x exp(-x)/(1+exp(-x)) dx   (using domain truncation)",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 21,
+      "upstream_description": "int_C wp(x)/x^(11) dx   (contour for 10th Laurent coefficient of Weierstrass p-function)",
+      "group": "complex"
+    },
+    {
+      "id": 22,
+      "upstream_description": "N(1000) = count zeros with 0 < t <= 1000 of zeta(s) using argument principle",
+      "group": "complex"
+    },
+    {
+      "id": 23,
+      "upstream_description": "int_0^{1000} W_0(x) dx",
+      "group": "real-special-function"
+    },
+    {
+      "id": 24,
+      "upstream_description": "int_0^pi max(sin(x), cos(x)) dx",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 25,
+      "upstream_description": "int_{-1}^1 erf(x/sqrt(0.0002)*0.5+1.5)*exp(-x) dx",
+      "group": "real-special-function"
+    },
+    {
+      "id": 26,
+      "upstream_description": "int_{-10}^10 Ai(x) dx",
+      "group": "real-special-function"
+    },
+    {
+      "id": 27,
+      "upstream_description": "int_0^10 (x-floor(x)-1/2) max(sin(x),cos(x)) dx",
+      "group": "real-nonsmooth-or-improper-elementary"
+    },
+    {
+      "id": 28,
+      "upstream_description": "int_{-1-i}^{-1+i} sqrt(x) dx",
+      "group": "complex"
+    },
+    {
+      "id": 29,
+      "upstream_description": "int_0^{inf} exp(-x^2+ix) dx   (using domain truncation)",
+      "group": "complex"
+    },
+    {
+      "id": 30,
+      "upstream_description": "int_0^{inf} exp(-x) Ai(-x) dx   (using domain truncation)",
+      "group": "real-special-function"
+    },
+    {
+      "id": 31,
+      "upstream_description": "int_0^pi x sin(x) / (1 + cos(x)^2) dx",
+      "group": "finite-smooth-real-elementary"
+    },
+    {
+      "id": 32,
+      "upstream_description": "int_0^3 sin(0.001 + (1-x)^2)^(-3/2)) dx  (slow convergence, use higher -eval)",
+      "group": "finite-smooth-real-elementary"
+    },
+    {
+      "id": 33,
+      "upstream_description": "int_0^{inf} exp(-x) I_0(x/3)^3 dx   (using domain truncation)",
+      "group": "real-special-function"
+    },
+    {
+      "id": 34,
+      "upstream_description": "int_0^{inf} exp(-x) I_0(x/15)^{15} dx   (using domain truncation)",
+      "group": "real-special-function"
+    },
+    {
+      "id": 35,
+      "upstream_description": "int_{-1-i}^{-1+i} 1/sqrt(x) dx",
+      "group": "complex"
+    },
+    {
+      "id": 36,
+      "upstream_description": "int_0^{inf} 1/gamma(x) dx   (using domain truncation)",
+      "group": "real-special-function"
+    },
+    {
+      "id": 37,
+      "upstream_description": "int_0^{1000} Si(x) dx",
+      "group": "real-special-function"
+    },
+    {
+      "id": 38,
+      "upstream_description": "int_0^{1000} J_0(x) J_1(x) J_2(x) dx",
+      "group": "real-special-function"
+    }
+  ]
+}

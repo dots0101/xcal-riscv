@@ -1,0 +1,36 @@
+{
+  "passed": true,
+  "cases": 725,
+  "rows": 3556,
+  "invalid_cases": 12,
+  "oracle": "Python Fraction exact binary64 inputs, products, sums and ratios",
+  "false_zero_regression": {
+    "ordinary_residual": 0,
+    "exact_residual_hex": "0x1.0000000000000p-104",
+    "certificate_upper": 2.465190328815663e-32
+  },
+  "negative_control_rejected": true,
+  "command": [
+    "C:/msys64/ucrt64/bin/gcc.exe",
+    "-std=c11",
+    "-O3",
+    "-shared",
+    "-fPIC",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-ffp-contract=off",
+    "-fno-fast-math",
+    "-Iinclude",
+    "src/xc_verify.c",
+    "src/xc_acc.c",
+    "-o",
+    "C:\\Users\\dots\\Documents\\Codex\\2026-12-11\\new-chat-2\\work\\final-review\\xcal\\build\\verify\\verify.dll"
+  ],
+  "sources": {
+    "src/xc_verify.c": "ab4a22a682efbcd3ee593ca8d9624decc76a3e1e8ee995f3fe6961d1972ce176",
+    "src/xc_acc.c": "dbcee032b070a1d6fd60d75186ef174f9a87c0d991c9648cced7a6f7beec90c8",
+    "include/xc_verify.h": "4509a783a0344c51197beb16ce952e4b345ef32b7799e3d64590f62f89172027",
+    "tests/test_verify.py": "516ba861b97a612d87a1171ad11123914c1ee0b2234cfb019d8683d072237cff"
+  }
+}

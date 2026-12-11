@@ -1,0 +1,505 @@
+{
+  "completed": true,
+  "variant": "v12",
+  "sources": {
+    "vendor/cvfpu/common_cells/src/cf_math_pkg.sv": "bbf0614771ceb9526356bb8e5234787324ef215884bc11b4aa27e91fc3cc8910",
+    "vendor/cvfpu/cvfpu/src/fpnew_pkg.sv": "64e62e4f66ee3f92918bcb7deb0ed50f0dc1d482c79bab337c9a844f284ef45c",
+    "vendor/cvfpu/common_cells/src/lzc.sv": "f31989be4369ea7c4809c0c3d61df28581e9ac7666005fde6e476a975d1acd07",
+    "vendor/cvfpu/cvfpu/src/fpnew_classifier.sv": "cfff43772aea7d918cb0ab3c2e0e996ea34b8740d8edb43f359582ce9978546f",
+    "vendor/cvfpu/cvfpu/src/fpnew_rounding.sv": "67d0a15d9e418159eea18a4b521e5d30a563f251e058049041cb2a0cbb0327bd",
+    "vendor/cvfpu/cvfpu/src/fpnew_fma.sv": "fa01fd6f8934056da2de855e3f53aa802006834d8ff1467899f8af67400e8845",
+    "vendor/cvfpu_extra/vendor/opene906/E906_RTL_FACTORY/gen_rtl/clk/rtl/gated_clk_cell.v": "22a4a5f41c7733bd4935adc8a036870a110a8e2f2a70f1f3cf64476b7a49eb9e",
+    "vendor/cvfpu_extra/vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_ctrl.v": "52e386bf4399a5e599bfc31ac8b924d337cda9e1cb4ff2a042554315efe2aa54",
+    "vendor/cvfpu_extra/vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_double.v": "14901bd729d40dfb13c6e6130390c17786f54dc388c5fb325289c811660e3748",
+    "vendor/cvfpu_extra/vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_ff1.v": "5df80c7b5f91aec33893fe8fe1a05cdd11cfe2c92518226933cd6fcbbbc58c1b",
+    "vendor/cvfpu_extra/vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_pack.v": "fe2cc8b2717ab39b627c67c4f9c831208216c8ac7f1c6e4b77670d114b56fc1a",
+    "vendor/cvfpu_extra/vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_prepare.v": "e7b24e037e5ad78ec0f7201de5f4593c4edfa4384c9646391878887d67d0474f",
+    "vendor/cvfpu_extra/vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_round.v": "9e3ba6079023f087b67ba18a20b31bf7a80784f8da9803a7903b0deb71cdb522",
+    "vendor/cvfpu_extra/vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_scalar_dp.v": "f97cf092cf63c8f11638b344530d27767e569b447ca26460408c08add1d50e2d",
+    "vendor/cvfpu_extra/vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_srt.v": "1d090b2332afe2a651eeef99977ccd16bfba164c009ac42166eb2bb4ec3dc837",
+    "vendor/cvfpu_extra/vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_srt_radix16_bound_table.v": "dd3fe6708001b89cf78d52db5d81085e05bc4bd0e1b60ea3f269c60094193fdb",
+    "vendor/cvfpu_extra/vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_srt_radix16_with_sqrt.v": "685b6469e6c307cb46eb21c05047388565d0c08caf528922dea64e98ec9655e6",
+    "vendor/cvfpu_extra/vendor/openc910/C910_RTL_FACTORY/gen_rtl/vfdsu/rtl/ct_vfdsu_top.v": "9b773bd65c105afc8a057f658da2e4ca10454e2bbc9eb7aabd3a00b19dae69a3",
+    "vendor/cvfpu_extra/src/fpnew_divsqrt_th_64_multi.sv": "1f1759afdc752367427a31da79ceb51cea9f2506a9880521d31050abcc8a29e2",
+    "rtl/xc_fp_unit.sv": "f500d0b0dd6b5feaadc2d46aa49a91ed8f9df7dc1d13d93996ea9dab6cf8425f",
+    "rtl/xcal_unit.sv": "03a8d28842f93d24fe7195f827833806472b25c6c60b74484aaeddd57e1dfec0",
+    "rtl/xcal_umac_unit.sv": "5d007e91c355f4dea81aa849e883ddd0e2890eb9036efbc8747ed64ef787ecf6",
+    "rtl/xc_acc_v12_unit.sv": "9ebca74546953d469b16761fe7f84f60fcd1b1e9426f1a882c1a9628d50ee107",
+    "build/v5/v12/rv32_xcal_core.sv": "27fccb4d13e9b4762403c6cf04dbcf3357b12cbc8a2a37e086b12ccc12a93f0c",
+    "tools/verilator_core.cpp": "f0bc9e4d0e1190fe0025aeacba158aed2dcf3688666e902e9fece75d109af34d",
+    "tools/matched_core_sources.py": "85c34e9a8e95ada28ff8a16f2e70d95272aa35c4b96b17995c21fd431622984b",
+    "tools/evaluate_v5.py": "7eff96ac054cb26a7d260a2b3297ee559f1a7dba4aef40cf2faff245287200c5",
+    "rtl/rv32_physical_top.sv": "b0cf635d0db6e388423b7a24a736d6756a51eba66d22d30387cd9e7fca334b0f"
+  },
+  "runs": [
+    {
+      "seed": 1,
+      "exit_code": 1,
+      "fmax": {
+        "$glbnet$clk$TRELLIS_IO_IN": {
+          "achieved": 24.87685775756836,
+          "constraint": 25
+        }
+      },
+      "utilization": {
+        "ALU54B": {
+          "available": 78,
+          "used": 0
+        },
+        "CLKDIVF": {
+          "available": 4,
+          "used": 0
+        },
+        "DCCA": {
+          "available": 56,
+          "used": 1
+        },
+        "DCSC": {
+          "available": 2,
+          "used": 0
+        },
+        "DDRDLL": {
+          "available": 4,
+          "used": 0
+        },
+        "DLLDELD": {
+          "available": 8,
+          "used": 0
+        },
+        "DP16KD": {
+          "available": 208,
+          "used": 0
+        },
+        "DQSBUFM": {
+          "available": 14,
+          "used": 0
+        },
+        "DTR": {
+          "available": 1,
+          "used": 0
+        },
+        "ECLKBRIDGECS": {
+          "available": 2,
+          "used": 0
+        },
+        "ECLKSYNCB": {
+          "available": 10,
+          "used": 0
+        },
+        "EHXPLLL": {
+          "available": 4,
+          "used": 0
+        },
+        "EXTREFB": {
+          "available": 2,
+          "used": 0
+        },
+        "GND": {
+          "available": 1,
+          "used": 1
+        },
+        "GSR": {
+          "available": 1,
+          "used": 0
+        },
+        "IOLOGIC": {
+          "available": 224,
+          "used": 0
+        },
+        "JTAGG": {
+          "available": 1,
+          "used": 0
+        },
+        "MULT18X18D": {
+          "available": 156,
+          "used": 26
+        },
+        "OSCG": {
+          "available": 1,
+          "used": 0
+        },
+        "PCSCLKDIV": {
+          "available": 2,
+          "used": 0
+        },
+        "SEDGA": {
+          "available": 1,
+          "used": 0
+        },
+        "SIOLOGIC": {
+          "available": 141,
+          "used": 0
+        },
+        "TRELLIS_COMB": {
+          "available": 83640,
+          "used": 28053
+        },
+        "TRELLIS_ECLKBUF": {
+          "available": 8,
+          "used": 0
+        },
+        "TRELLIS_FF": {
+          "available": 83640,
+          "used": 4377
+        },
+        "TRELLIS_IO": {
+          "available": 365,
+          "used": 240
+        },
+        "TRELLIS_RAMW": {
+          "available": 10455,
+          "used": 73
+        },
+        "USRMCLK": {
+          "available": 1,
+          "used": 0
+        },
+        "VCC": {
+          "available": 1,
+          "used": 1
+        }
+      },
+      "passed": false,
+      "errors": [
+        "ERROR: Max frequency for clock '$glbnet$clk$TRELLIS_IO_IN': 24.88 MHz (FAIL at 25.00 MHz)"
+      ],
+      "command": [
+        "nextpnr-ecp5",
+        "--85k",
+        "--package",
+        "CABGA756",
+        "--speed",
+        "6",
+        "--json",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v5\\v12\\netlist.json",
+        "--freq",
+        "25",
+        "--seed",
+        "1",
+        "--lpf-allow-unconstrained",
+        "--report",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v5\\v12\\seed1.json",
+        "--detailed-timing-report",
+        "--textcfg",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v5\\v12\\seed1.config"
+      ]
+    },
+    {
+      "seed": 2,
+      "exit_code": 0,
+      "fmax": {
+        "$glbnet$clk$TRELLIS_IO_IN": {
+          "achieved": 25.34083366394043,
+          "constraint": 25
+        }
+      },
+      "utilization": {
+        "ALU54B": {
+          "available": 78,
+          "used": 0
+        },
+        "CLKDIVF": {
+          "available": 4,
+          "used": 0
+        },
+        "DCCA": {
+          "available": 56,
+          "used": 1
+        },
+        "DCSC": {
+          "available": 2,
+          "used": 0
+        },
+        "DDRDLL": {
+          "available": 4,
+          "used": 0
+        },
+        "DLLDELD": {
+          "available": 8,
+          "used": 0
+        },
+        "DP16KD": {
+          "available": 208,
+          "used": 0
+        },
+        "DQSBUFM": {
+          "available": 14,
+          "used": 0
+        },
+        "DTR": {
+          "available": 1,
+          "used": 0
+        },
+        "ECLKBRIDGECS": {
+          "available": 2,
+          "used": 0
+        },
+        "ECLKSYNCB": {
+          "available": 10,
+          "used": 0
+        },
+        "EHXPLLL": {
+          "available": 4,
+          "used": 0
+        },
+        "EXTREFB": {
+          "available": 2,
+          "used": 0
+        },
+        "GND": {
+          "available": 1,
+          "used": 1
+        },
+        "GSR": {
+          "available": 1,
+          "used": 0
+        },
+        "IOLOGIC": {
+          "available": 224,
+          "used": 0
+        },
+        "JTAGG": {
+          "available": 1,
+          "used": 0
+        },
+        "MULT18X18D": {
+          "available": 156,
+          "used": 26
+        },
+        "OSCG": {
+          "available": 1,
+          "used": 0
+        },
+        "PCSCLKDIV": {
+          "available": 2,
+          "used": 0
+        },
+        "SEDGA": {
+          "available": 1,
+          "used": 0
+        },
+        "SIOLOGIC": {
+          "available": 141,
+          "used": 0
+        },
+        "TRELLIS_COMB": {
+          "available": 83640,
+          "used": 28053
+        },
+        "TRELLIS_ECLKBUF": {
+          "available": 8,
+          "used": 0
+        },
+        "TRELLIS_FF": {
+          "available": 83640,
+          "used": 4377
+        },
+        "TRELLIS_IO": {
+          "available": 365,
+          "used": 240
+        },
+        "TRELLIS_RAMW": {
+          "available": 10455,
+          "used": 73
+        },
+        "USRMCLK": {
+          "available": 1,
+          "used": 0
+        },
+        "VCC": {
+          "available": 1,
+          "used": 1
+        }
+      },
+      "passed": true,
+      "errors": [],
+      "command": [
+        "nextpnr-ecp5",
+        "--85k",
+        "--package",
+        "CABGA756",
+        "--speed",
+        "6",
+        "--json",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v5\\v12\\netlist.json",
+        "--freq",
+        "25",
+        "--seed",
+        "2",
+        "--lpf-allow-unconstrained",
+        "--report",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v5\\v12\\seed2.json",
+        "--detailed-timing-report",
+        "--textcfg",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v5\\v12\\seed2.config"
+      ]
+    },
+    {
+      "seed": 3,
+      "exit_code": 0,
+      "fmax": {
+        "$glbnet$clk$TRELLIS_IO_IN": {
+          "achieved": 26.02743148803711,
+          "constraint": 25
+        }
+      },
+      "utilization": {
+        "ALU54B": {
+          "available": 78,
+          "used": 0
+        },
+        "CLKDIVF": {
+          "available": 4,
+          "used": 0
+        },
+        "DCCA": {
+          "available": 56,
+          "used": 1
+        },
+        "DCSC": {
+          "available": 2,
+          "used": 0
+        },
+        "DDRDLL": {
+          "available": 4,
+          "used": 0
+        },
+        "DLLDELD": {
+          "available": 8,
+          "used": 0
+        },
+        "DP16KD": {
+          "available": 208,
+          "used": 0
+        },
+        "DQSBUFM": {
+          "available": 14,
+          "used": 0
+        },
+        "DTR": {
+          "available": 1,
+          "used": 0
+        },
+        "ECLKBRIDGECS": {
+          "available": 2,
+          "used": 0
+        },
+        "ECLKSYNCB": {
+          "available": 10,
+          "used": 0
+        },
+        "EHXPLLL": {
+          "available": 4,
+          "used": 0
+        },
+        "EXTREFB": {
+          "available": 2,
+          "used": 0
+        },
+        "GND": {
+          "available": 1,
+          "used": 1
+        },
+        "GSR": {
+          "available": 1,
+          "used": 0
+        },
+        "IOLOGIC": {
+          "available": 224,
+          "used": 0
+        },
+        "JTAGG": {
+          "available": 1,
+          "used": 0
+        },
+        "MULT18X18D": {
+          "available": 156,
+          "used": 26
+        },
+        "OSCG": {
+          "available": 1,
+          "used": 0
+        },
+        "PCSCLKDIV": {
+          "available": 2,
+          "used": 0
+        },
+        "SEDGA": {
+          "available": 1,
+          "used": 0
+        },
+        "SIOLOGIC": {
+          "available": 141,
+          "used": 0
+        },
+        "TRELLIS_COMB": {
+          "available": 83640,
+          "used": 28053
+        },
+        "TRELLIS_ECLKBUF": {
+          "available": 8,
+          "used": 0
+        },
+        "TRELLIS_FF": {
+          "available": 83640,
+          "used": 4377
+        },
+        "TRELLIS_IO": {
+          "available": 365,
+          "used": 240
+        },
+        "TRELLIS_RAMW": {
+          "available": 10455,
+          "used": 73
+        },
+        "USRMCLK": {
+          "available": 1,
+          "used": 0
+        },
+        "VCC": {
+          "available": 1,
+          "used": 1
+        }
+      },
+      "passed": true,
+      "errors": [],
+      "command": [
+        "nextpnr-ecp5",
+        "--85k",
+        "--package",
+        "CABGA756",
+        "--speed",
+        "6",
+        "--json",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v5\\v12\\netlist.json",
+        "--freq",
+        "25",
+        "--seed",
+        "3",
+        "--lpf-allow-unconstrained",
+        "--report",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v5\\v12\\seed3.json",
+        "--detailed-timing-report",
+        "--textcfg",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v5\\v12\\seed3.config"
+      ]
+    }
+  ],
+  "netlist_sha256": "5fa0a5c1188a1eb401927a752e7750680c8fc1515989d740210824ef890ebd59",
+  "device": "LFE5U-85F",
+  "package": "CABGA756",
+  "speed_grade": 6,
+  "target_mhz": 25,
+  "boundary": "Same full CPU and scalar FPU as V4. External RAM excluded; automatic pins; no board or power measurement.",
+  "archive_sha256": "b3411b565e6e98b69230d0161b02bbae984dbaa5bb995a9691bde503d6a2dbd2",
+  "artifacts": {
+    "build/v5/v12/rv32_xcal_core.sv": "27fccb4d13e9b4762403c6cf04dbcf3357b12cbc8a2a37e086b12ccc12a93f0c",
+    "build/v5/v12/seed1.log": "49d3acdb84832cc372e4000341303fd1c834fc7edbed8dbaeab0a9d01a37f86a",
+    "build/v5/v12/seed2.log": "9be15b12d4b09ef4761328fefd054ecaef2d8b027ff3c9ecc0f61b343bf0ac71",
+    "build/v5/v12/seed3.log": "8f0e15c532b7eecf25cc7186f18ecb055f001714a9b3ec3198539412bb0894ad",
+    "build/v5/v12/seed1.json": "f95db1a0f30022076aa3a0e4b9ffafcff1d01d8adbb1ea0e47249a39a5f9dbf9",
+    "build/v5/v12/seed2.json": "0502d4aabc851e462cf8e23cbdbd20c02b658133cc4d171f5befcaff2ff0f6c4",
+    "build/v5/v12/seed3.json": "2db1d92427f3422b52451765419d35b065201c25454ef16ead264941d56c3fc9",
+    "build/v5/v12/synthesis.log": "2666e246280be6096c129c940b173710ef3c7eb1796dbeff56d34eb4be8e7466"
+  }
+}

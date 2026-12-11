@@ -1,0 +1,302 @@
+/* SPDX-License-Identifier: MIT */
+#include "calculus_command.h"
+#include "xc_expression.h"
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void xc_calculus_usage(void) {
+    fputs("  xcal eval EXPRESSION X [bits]\n"
+          "  xcal differentiate EXPRESSION X [bits [ORDER]]\n"
+          "  xcal integrate EXPRESSION A B [bits]\n"
+          "  xcal root EXPRESSION LO HI [bits [DERIVATIVE]]\n"
+          "  xcal pv NUMERATOR A B POLE [bits [REGULARIZED_QUOTIENT]]\n"
+          "  xcal pv-infinity EXPRESSION [bits]\n"
+          "Results are certified enclosures by default. Append --estimate for an estimate.\n"
+          "Accuracy: --absolute, --relative, or --both. Default: both when zero is excluded,\n"
+          "absolute otherwise. Strict relative accuracy never accepts an unresolved zero.\n"
+          "Quote expressions containing spaces. Infinite bounds: -inf and inf.\n"
+          "PV integrates NUMERATOR(x)/(x-POLE). Default precision: 128 bits.\n",
+          stderr);
+}
+
+typedef struct {
+    xc_expression *function, *auxiliary;
+} expressions;
+static int function(xc_mp_context *c, bf_t *y, const bf_t *x, limb_t p, void *arg) {
+    return xc_expression_eval(c, y, x, p, ((expressions *)arg)->function);
+}
+static int auxiliary(xc_mp_context *c, bf_t *y, const bf_t *x, limb_t p, void *arg) {
+    return xc_expression_eval(c, y, x, p, ((expressions *)arg)->auxiliary);
+}
+static int number(bf_t *value, const char *text, limb_t precision) {
+    const char *end;
+    int status = bf_atof(value, text, &end, 10, precision, BF_RNDN);
+    return end != text && !*end && !(status & ~BF_ST_INEXACT) && !bf_is_nan(value);
+}
+
+int xc_calculus_command(int argc, char **argv) {
+    if (argc < 2)
+        return -1;
+    int certified = 1;
+    enum xc_mp_accuracy accuracy = XC_MP_MIXED;
+    while (argc > 2) {
+        const char *option = argv[argc - 1];
+        if (!strcmp(option, "--estimate"))
+            certified = 0;
+        else if (!strcmp(option, "--certified"))
+            certified = 1;
+        else if (!strcmp(option, "--absolute"))
+            accuracy = XC_MP_ABSOLUTE;
+        else if (!strcmp(option, "--relative"))
+            accuracy = XC_MP_RELATIVE;
+        else if (!strcmp(option, "--both"))
+            accuracy = XC_MP_BOTH;
+        else
+            break;
+        --argc;
+    }
+    if (!certified && accuracy != XC_MP_MIXED) {
+        fputs("Accuracy policies require certified enclosures.\n", stderr);
+        return 2;
+    }
+    enum { EVAL, INTEGRATE, ROOT, PV, INFINITY_PV, DERIVATIVE } mode;
+    int required;
+    if (!strcmp(argv[1], "eval")) {
+        mode = EVAL;
+        required = 4;
+    } else if (!strcmp(argv[1], "differentiate")) {
+        mode = DERIVATIVE;
+        required = 4;
+        certified = 1;
+    } else if (!strcmp(argv[1], "integrate")) {
+        mode = INTEGRATE;
+        required = 5;
+    } else if (!strcmp(argv[1], "root")) {
+        mode = ROOT;
+        required = 5;
+    } else if (!strcmp(argv[1], "pv")) {
+        mode = PV;
+        required = 6;
+    } else if (!strcmp(argv[1], "pv-infinity")) {
+        mode = INFINITY_PV;
+        required = 3;
+    } else
+        return -1;
+    int maximum = required + ((mode == ROOT || mode == PV || mode == DERIVATIVE) ? 2 : 1);
+    if (argc < required || argc > maximum) {
+        xc_calculus_usage();
+        return 2;
+    }
+    if (certified && (mode != DERIVATIVE && argc == required + 2)) {
+        fputs("Certified mode uses automatic derivatives; omit the auxiliary expression.\n",
+              stderr);
+        return 2;
+    }
+    unsigned long bits = 128;
+    if (argc > required) {
+        char *end;
+        errno = 0;
+        bits = strtoul(argv[required], &end, 10);
+        if (errno || end == argv[required] || *end || bits < 32 || bits > 1000000) {
+            fputs("Precision must be an integer from 32 to 1000000 bits.\n", stderr);
+            return 2;
+        }
+    }
+    xc_mp_context c;
+    xc_mp_init(&c);
+    c.accuracy = accuracy;
+    bf_t a, b, pole, value;
+    bf_init(&c.bf, &a);
+    bf_init(&c.bf, &b);
+    bf_init(&c.bf, &pole);
+    bf_init(&c.bf, &value);
+    expressions expressions = {0};
+    size_t offset;
+    int code = 2, status = 0;
+    unsigned iterations = 0;
+    expressions.function = xc_expression_create(&c, argv[2], &offset);
+    if (!expressions.function) {
+        fprintf(stderr, "Invalid expression at byte %zu.\n", offset);
+        goto done;
+    }
+    unsigned derivative_order = 1;
+    if (mode == DERIVATIVE && argc == required + 2) {
+        char *end;
+        errno = 0;
+        unsigned long n = strtoul(argv[required + 1], &end, 10);
+        if (errno || end == argv[required + 1] || *end || n > 256) {
+            fputs("Derivative order must be 0 through 256.\n", stderr);
+            goto done;
+        }
+        derivative_order = (unsigned)n;
+    } else if (argc == required + 2) {
+        expressions.auxiliary = xc_expression_create(&c, argv[required + 1], &offset);
+        if (!expressions.auxiliary) {
+            fprintf(stderr, "Invalid auxiliary expression at byte %zu.\n", offset);
+            goto done;
+        }
+    }
+    limb_t precision = (limb_t)bits;
+    if (certified) {
+        xc_mp_interval left, right, enclosure, center;
+        xc_mp_interval_init(&c, &left);
+        xc_mp_interval_init(&c, &right);
+        xc_mp_interval_init(&c, &enclosure);
+        xc_mp_interval_init(&c, &center);
+        xc_enclosure_work work = {0};
+        limb_t input_bits = precision + 128, solve_bits = precision + 8;
+        size_t evaluations = 0, panels = 0;
+        limb_t maximum_working_bits = 0;
+        for (unsigned attempt = 0; attempt < 4; ++attempt) {
+            status = 0;
+            if (mode != INFINITY_PV)
+                status = xc_mp_interval_parse(&left, argv[3], input_bits);
+            if (!status && mode != EVAL && mode != DERIVATIVE && mode != INFINITY_PV)
+                status = xc_mp_interval_parse(&right, argv[4], input_bits);
+            if (!status && mode == PV)
+                status = xc_mp_interval_parse(&center, argv[5], input_bits);
+            if (!status && mode == INFINITY_PV)
+                status = xc_expression_infinity_pv_enclosed(&c, &enclosure, expressions.function,
+                                                            solve_bits, 4096, &work);
+            else if (!status && mode == INTEGRATE)
+                status = xc_expression_integrate_enclosed(&c, &enclosure, expressions.function,
+                                                          &left, &right, solve_bits, 4096, &work);
+            else if (!status && mode == PV)
+                status = xc_pv_enclosed(&c, &enclosure, xc_expression_taylor, expressions.function,
+                                        &left, &right, &center, solve_bits, 4096, &work);
+            else if (!status && mode == ROOT)
+                status =
+                    xc_root_enclosed(&c, &enclosure, xc_expression_taylor, expressions.function,
+                                     &left.upper, &right.lower, solve_bits, 4096, &work);
+            else if (!status)
+                status = xc_evaluate_enclosed(
+                    &c, &enclosure, xc_expression_taylor, expressions.function, &left,
+                    mode == DERIVATIVE ? derivative_order : 0, solve_bits, &work);
+            evaluations += work.evaluations;
+            panels += work.panels;
+            if (maximum_working_bits < work.working_bits)
+                maximum_working_bits = work.working_bits;
+            if (status != XC_MP_NO_CONVERGENCE || mode == INFINITY_PV)
+                break;
+            int uncertain = bf_cmp(&left.lower, &left.upper) != 0;
+            if (mode != EVAL && mode != DERIVATIVE)
+                uncertain |= bf_cmp(&right.lower, &right.upper) != 0;
+            if (mode == PV)
+                uncertain |= bf_cmp(&center.lower, &center.upper) != 0;
+            if (!uncertain)
+                break;
+            /* CLI decimals denote exact decimal values. Unlike caller-owned
+             * API intervals, they can be reparsed after severe cancellation. */
+            input_bits *= 2;
+        }
+        work.evaluations = evaluations;
+        work.panels = panels;
+        work.working_bits = maximum_working_bits;
+        code = status ? 4 : 0;
+        if (!status) {
+            slimb_t exponent = enclosure.lower.expn > enclosure.upper.expn ? enclosure.lower.expn
+                                                                           : enclosure.upper.expn;
+            uint64_t output_bits = bits + 64;
+            if (accuracy != XC_MP_RELATIVE && exponent > 0)
+                output_bits += (uint64_t)exponent;
+            unsigned digits =
+                output_bits > 30000000 ? 0 : (unsigned)((output_bits * 30103 + 99999) / 100000);
+            char *lower = xc_enclosure_decimal(&enclosure.lower, digits, 0);
+            char *upper = xc_enclosure_decimal(&enclosure.upper, digits, 1);
+            xc_mp_interval printed_lower, printed_upper;
+            xc_mp_interval_init(&c, &printed_lower);
+            xc_mp_interval_init(&c, &printed_upper);
+            int printed_ok =
+                lower && upper &&
+                !xc_mp_interval_parse(&printed_lower, lower, (limb_t)digits * 4 + 64) &&
+                !xc_mp_interval_parse(&printed_upper, upper, (limb_t)digits * 4 + 64);
+            if (printed_ok) {
+                printed_ok = !bf_set(&printed_lower.upper, &printed_upper.upper) &&
+                             xc_enclosure_meets_accuracy(&c, &printed_lower, precision);
+            }
+            if (!printed_ok) {
+                code = 4;
+                fputs("Could not produce checked outward decimal bounds.\n", stderr);
+            } else {
+                const char *goals[] = {"mixed", "absolute", "relative", "both"};
+                printf("{\"lower\":\"%s\",\"upper\":\"%s\",\"guarantee\":\"enclosure\","
+                       "\"accuracy_goal\":\"%s\",\"precision_bits\":%lu,\"working_bits\":%lu,"
+                       "\"panels\":%zu,"
+                       "\"function_evaluations\":%zu,\"unique_root\":%s}\n",
+                       lower, upper, goals[accuracy], bits, (unsigned long)work.working_bits,
+                       work.panels, work.evaluations, work.unique_root ? "true" : "false");
+            }
+            bf_free(&c.bf, lower);
+            bf_free(&c.bf, upper);
+            xc_mp_interval_clear(&printed_lower);
+            xc_mp_interval_clear(&printed_upper);
+        } else
+            fprintf(stderr,
+                    "Could not certify the requested result: status=%u, panels=%zu, "
+                    "working_bits=%lu.\n",
+                    (unsigned)status, work.panels, (unsigned long)work.working_bits);
+        xc_mp_interval_clear(&left);
+        xc_mp_interval_clear(&right);
+        xc_mp_interval_clear(&enclosure);
+        xc_mp_interval_clear(&center);
+        goto done;
+    }
+    if (mode != INFINITY_PV && !number(&a, argv[3], precision + 64))
+        goto invalid;
+    if (mode != INFINITY_PV && mode != EVAL && !number(&b, argv[4], precision + 64))
+        goto invalid;
+    if (mode == PV && !number(&pole, argv[5], precision + 64))
+        goto invalid;
+    if (mode == EVAL)
+        status = function(&c, &value, &a, precision, &expressions);
+    else if (mode == ROOT)
+        status = xc_mp_root(&c, &value, function, expressions.auxiliary ? auxiliary : NULL,
+                            &expressions, &a, &b, precision, &iterations);
+    else if (mode == PV)
+        status = xc_mp_integrate_pv(&c, &value, function, expressions.auxiliary ? auxiliary : NULL,
+                                    &expressions, &a, &b, &pole, precision);
+    else if (mode == INFINITY_PV)
+        status = xc_mp_integrate_infinity_pv(&c, &value, function, &expressions, precision);
+    else if (bf_is_finite(&a) && bf_is_finite(&b))
+        status = xc_mp_integrate(&c, &value, function, &expressions, &a, &b, precision);
+    else if (bf_is_finite(&a) && b.expn == BF_EXP_INF && !b.sign)
+        status = xc_mp_integrate_infinite(&c, &value, function, &expressions, &a, 1, precision);
+    else if (a.expn == BF_EXP_INF && a.sign && bf_is_finite(&b))
+        status = xc_mp_integrate_infinite(&c, &value, function, &expressions, &b, -1, precision);
+    else if (a.expn == BF_EXP_INF && a.sign && b.expn == BF_EXP_INF && !b.sign)
+        status = xc_mp_integrate_infinite(&c, &value, function, &expressions, &a, 0, precision);
+    else
+        goto invalid;
+    code = (status & ~BF_ST_INEXACT) || !bf_is_finite(&value) ? 4 : 0;
+    if (code) {
+        fprintf(stderr, "Calculation failed: status=%u.\n", (unsigned)status);
+    } else {
+        size_t length;
+        unsigned digits = (unsigned)(((uint64_t)bits * 30103 + 99999) / 100000) + 2;
+        char *decimal = bf_ftoa(&length, &value, 10, digits, BF_RNDN | BF_FTOA_FORMAT_FIXED);
+        if (!decimal) {
+            code = 4;
+            goto done;
+        }
+        printf(
+            "{\"value\":\"%s\",\"guarantee\":\"estimate\",\"precision_bits\":%lu,\"iterations\":%u,"
+            "\"function_evaluations\":%llu,\"quadrature_calls\":%llu}\n",
+            decimal, bits, iterations, (unsigned long long)c.function_evaluations,
+            (unsigned long long)c.quadrature_calls);
+        bf_free(&c.bf, decimal);
+    }
+    goto done;
+invalid:
+    fputs("Invalid bounds or numeric argument.\n", stderr);
+done:
+    xc_expression_destroy(expressions.function);
+    xc_expression_destroy(expressions.auxiliary);
+    bf_delete(&a);
+    bf_delete(&b);
+    bf_delete(&pole);
+    bf_delete(&value);
+    xc_mp_end(&c);
+    return code;
+}

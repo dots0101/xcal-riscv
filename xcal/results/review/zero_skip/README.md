@@ -1,0 +1,1 @@
+Intermediate zero-skipping experiment. Checking every product for zero slowed the normal 1138_bus residual. The selected adapter instead tests zero only when its exponent is outside the safe transform range, and preserves the normal TwoProduct loop. Only completed runs have results; stopped runs are not performance evidence.

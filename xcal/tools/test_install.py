@@ -12,7 +12,11 @@ def main():
        'find_package(Xcal CONFIG REQUIRED)\nadd_executable(client "'+source+'")\n'
        'target_link_libraries(client PRIVATE Xcal::xcal)\n'
        'add_executable(calculus_client "'+(ROOT/'examples/calculus_client.c').as_posix()+'")\n'
-       'target_link_libraries(calculus_client PRIVATE Xcal::xcal)\n')
+       'target_link_libraries(calculus_client PRIVATE Xcal::xcal)\n'
+       'add_executable(enclosed_client "'+(ROOT/'examples/enclosed_client.c').as_posix()+'")\n'
+       'target_link_libraries(enclosed_client PRIVATE Xcal::xcal)\n'
+       'add_executable(heat_pipeline "'+(ROOT/'examples/heat_pipeline.c').as_posix()+'")\n'
+       'target_link_libraries(heat_pipeline PRIVATE Xcal::xcal)\n')
     commands=[['cmake','--install',str(ROOT/'build/library-host'),'--prefix',str(prefix)],
               ['cmake','-S',str(client),'-B',str(client/'build'),'-G','Ninja',
                '-DCMAKE_PREFIX_PATH='+str(prefix),'-DCMAKE_C_COMPILER='+os.environ.get('CC','gcc')],
@@ -23,11 +27,18 @@ def main():
     r=subprocess.run([str(executable)],capture_output=True,text=True);assert r.returncode==0,r.stdout+r.stderr
     calculus=client/'build'/('calculus_client.exe' if os.name=='nt' else 'calculus_client')
     broad=subprocess.run([str(calculus)],capture_output=True,text=True);assert broad.returncode==0,broad.stdout+broad.stderr
-    expected={'xcal.h','xc_acc.h','xc_math.h','xcalculus.h','xc_vector.h','xc_sparse.h','xc_verify.h','xc_verify_adaptive.h'}
+    enclosed=client/'build'/('enclosed_client.exe' if os.name=='nt' else 'enclosed_client')
+    precise=subprocess.run([str(enclosed)],capture_output=True,text=True);assert precise.returncode==0,precise.stdout+precise.stderr
+    heat=client/'build'/('heat_pipeline.exe' if os.name=='nt' else 'heat_pipeline')
+    coupled=subprocess.run([str(heat)],capture_output=True,text=True);assert coupled.returncode==0,coupled.stdout+coupled.stderr
+    expected={'xcal.h','xc_acc.h','xc_math.h','xcalculus.h','xc_vector.h','xc_sparse.h','xc_verify.h','xc_verify_adaptive.h',
+              'xc_mp.h','xc_expression.h','xc_enclosure.h','libbf.h'}
     assert {p.name for p in (prefix/'include/xcal').iterdir()}==expected,'Private or unimplemented headers leaked into the package'
     result={'passed':True,'commands':commands,'client_stdout':r.stdout.strip(),'calculus_client_stdout':broad.stdout.strip(),
+            'enclosed_client_stdout':precise.stdout.strip(),
+            'heat_pipeline_stdout':coupled.stdout.strip(),
             'public_headers':sorted(expected),'sources':{p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest()
-              for p in ('CMakeLists.txt','examples/client.c','examples/calculus_client.c','tools/test_install.py')}}
+              for p in ('CMakeLists.txt','examples/client.c','examples/calculus_client.c','examples/enclosed_client.c','examples/heat_pipeline.c','tools/test_install.py')}}
     (Path(os.environ.get('XCAL_ECOSYSTEM_RESULTS',ROOT/'results/ecosystem'))/'package.json').write_text(json.dumps(result,indent=2)+'\n')
     print('INSTALLED_PACKAGE_PASS',r.stdout.strip())
 if __name__=='__main__':main()

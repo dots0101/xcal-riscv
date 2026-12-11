@@ -28,13 +28,17 @@ static void insert(double f[XCAL_FPE_LENGTH],double x,xsum_small_accumulator *ta
 }
 
 double xc_fma_dot(const double *x,ptrdiff_t sx,const double *y,ptrdiff_t sy,size_t n){
+    const double *const original_x=x, *const original_y=y;
     const double *px=x,*py=y;
     if(n>UINT32_MAX)return xc_dot64_sw(x,sx,y,sy,n,0);
     for(size_t i=0;i<n;++i){
         uint64_t a=xc_double_bits(*px),b=xc_double_bits(*py);
         int ea=(int)((a>>52)&2047),eb=(int)((b>>52)&2047);
         int exponent=(ea?ea:1)+(eb?eb:1)-2046;
-        if(ea==2047||eb==2047||exponent < -970||exponent > 970)
+        // A finite zero product is exact at every exponent. It must not
+        // force the whole vector into the long-accumulator fallback.
+        if(ea==2047||eb==2047||
+           ((exponent < -970||exponent > 970) && (a<<1)!=0 && (b<<1)!=0))
             return xc_dot64_sw(x,sx,y,sy,n,0);
         if(i+1<n){px+=sx;py+=sy;}
     }
@@ -50,5 +54,6 @@ double xc_fma_dot(const double *x,ptrdiff_t sx,const double *y,ptrdiff_t sy,size
     }
     for(unsigned k=0;k<XCAL_FPE_LENGTH;++k)xsum_small_add1(&tail,f[k]);
     double out=xsum_small_round(&tail);
-    return out==0?xc_dot64_sw(x,sx,y,sy,n,0):out;
+    // Restart from the caller's vectors, not the final loop pointers.
+    return out==0?xc_dot64_sw(original_x,sx,original_y,sy,n,0):out;
 }

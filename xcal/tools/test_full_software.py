@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Complete large engineering solves using standard RV32IMFD software only."""
+"""Complete large engineering solves using the selected standard RV32 ISA, software only."""
 import json,os,re,subprocess,time,zipfile
+import argparse
 from pathlib import Path
+from ecosystem_isa import ISAS, library_directory
 from fractions import Fraction
 from test_file_workflow import ROOT,values,binary,exact_bounds,sha
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--isa',choices=ISAS,default='rv32im');args=parser.parse_args()
     build=ROOT/'build/ecosystem/full_software';build.mkdir(parents=True,exist_ok=True)
     out=Path(os.environ.get('XCAL_ECOSYSTEM_RESULTS',ROOT/'results/ecosystem'));runner=ROOT/'build/ecosystem'/('xcal-rv32.exe' if os.name=='nt' else 'xcal-rv32')
-    elf=ROOT/'build/library-rv32-software/xcal.elf';files=[elf];rows=[]
+    elf=library_directory(ROOT,args.isa,'software')/'xcal.elf';files=[elf];rows=[]
     for name,mode in (('thermal1','ic0'),('bcsstk18','jacobi')):
         data=ROOT/f'build/sparse/{name}.xcsr';solution=build/(name+'.mtx')
         stdout=build/(name+'.stdout');stderr=build/(name+'.stderr')
@@ -28,11 +31,11 @@ def main():
     archive=out/'full_software.zip'
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
         for p in files:z.write(p,p.relative_to(ROOT).as_posix())
-    sources=['CMakeLists.txt','cmake/rv32.cmake','examples/xcal_tool.c','src/xc_certified.c','src/xc_verify.c',
+    sources=['tools/ecosystem_isa.py','CMakeLists.txt','cmake/rv32.cmake','examples/xcal_tool.c','src/xc_verify.c',
              'src/xc_sparse.c','src/xc_acc.c','include/xc_verify.h','integrations/rv32emu/start.S',
              'integrations/rv32emu/syscalls.c','integrations/rv32emu/linker.ld','tools/test_full_software.py']
-    result={'passed':True,'runs':rows,'runner_sha256':sha(runner),'sources':{p:sha(ROOT/p) for p in sources},
+    result={'passed':True,'isa':args.isa,'runs':rows,'runner_sha256':sha(runner),'sources':{p:sha(ROOT/p) for p in sources},
             'archive_sha256':sha(archive),'artifacts':{p.relative_to(ROOT).as_posix():sha(p) for p in files},
-            'scope':'Full standard RV32IMFD execution in official rv32emu, software exact reductions, no device accesses'}
+            'scope':'Full '+args.isa.upper()+' execution in official rv32emu, software exact reductions, no device accesses'}
     (out/'full_software.json').write_text(json.dumps(result,indent=2)+'\n')
 if __name__=='__main__':main()

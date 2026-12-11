@@ -17,3 +17,4 @@ demo/rebuild/*.o
 /xcal/results/optimized/physical_*/*.log
 /xcal/results/optimized/physical_*/seed*.json
 /xcal/results/ecosystem/*_progress.json
+/xcal/results/replay/

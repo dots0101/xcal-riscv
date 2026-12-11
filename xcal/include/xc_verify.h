@@ -8,8 +8,8 @@
  * Inputs and outputs must not overlap. All arrays remain caller owned.
  * Each row may contain at most UINT32_MAX-1 entries (one extra term for b).
  */
-enum xc_status xc_residual_exact(const xc_csr_matrix *a, const double *b,
-                                const double *x, double *residual);
+enum xc_status xc_residual_exact(const xc_csr_matrix *a, const double *b, const double *x,
+                                 double *residual);
 
 typedef struct {
     /* Bounds include cancellation and the final binary64 rounding. */
@@ -28,8 +28,8 @@ typedef struct {
  * This certifies the supplied binary64 A,b,x; it cannot certify measurement
  * error in the original data or whether the chosen physical model is valid.
  */
-enum xc_status xc_verify_solution(const xc_csr_matrix *a, const double *b,
-                                 const double *x, xc_solution_certificate *out);
+enum xc_status xc_verify_solution(const xc_csr_matrix *a, const double *b, const double *x,
+                                  xc_solution_certificate *out);
 
 typedef struct {
     size_t iterations;
@@ -41,14 +41,17 @@ typedef struct {
 /* PCG for SPD matrices, followed by exact-residual iterative refinement.
  * Success means the componentwise backward-error bound <= tolerance.
  * Uses 8*n+nnz caller-owned doubles; no allocation. x is an initial guess.
+ * The original solve checks this certificate after every iterate, so it can
+ * accept a valid result even when a normwise residual target is unattainable.
  * max_iterations limits the total across the original and correction solves.
  * Up to max_refinements corrections solve A*delta=(exact b-A*x), with relative
  * tolerance 0.1, before x+=delta. This is standard iterative refinement, not
  * a new solver algorithm. A representational floor or exhausted limit returns
  * an explicit non-success status, never a falsely certified solution.
  */
-enum xc_status xc_sparse_solve_certified(const xc_csr_matrix *a,const double *b,
-    double *x,enum xc_preconditioner preconditioner,double tolerance,
-    size_t max_iterations,size_t max_refinements,double *work,size_t work_count,
-    xc_certified_result *result);
+enum xc_status xc_sparse_solve_certified(const xc_csr_matrix *a, const double *b, double *x,
+                                         enum xc_preconditioner preconditioner, double tolerance,
+                                         size_t max_iterations, size_t max_refinements,
+                                         double *work, size_t work_count,
+                                         xc_certified_result *result);
 #endif

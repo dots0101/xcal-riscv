@@ -1,0 +1,157 @@
+{
+  "passed": true,
+  "runs": [
+    {
+      "serial_multiplier": true,
+      "passed": true,
+      "commands": 206513,
+      "negative_control_rejected": true,
+      "cycles_by_op": {
+        "0": {
+          "min": 1,
+          "max": 1,
+          "sum": 4435,
+          "count": 4435
+        },
+        "1": {
+          "min": 1,
+          "max": 1,
+          "sum": 49016,
+          "count": 49016
+        },
+        "2": {
+          "min": 1,
+          "max": 63,
+          "sum": 488126,
+          "count": 49010
+        },
+        "3": {
+          "min": 1,
+          "max": 136,
+          "sum": 363229,
+          "count": 21297
+        },
+        "4": {
+          "min": 1,
+          "max": 136,
+          "sum": 22638,
+          "count": 21213
+        },
+        "5": {
+          "min": 1,
+          "max": 2,
+          "sum": 60590,
+          "count": 41160
+        },
+        "6": {
+          "min": 1,
+          "max": 1,
+          "sum": 20270,
+          "count": 20270
+        },
+        "7": {
+          "min": 1,
+          "max": 1,
+          "sum": 94,
+          "count": 94
+        }
+      },
+      "command": [
+        "iverilog",
+        "-g2012",
+        "-s",
+        "tb_acc",
+        "-P",
+        "tb_acc.SERIAL_MUL=1",
+        "-o",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v11\\unit\\unit1.vvp",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\rtl\\xc_acc_v11_unit.sv",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v11\\unit\\tb_acc.sv"
+      ]
+    },
+    {
+      "serial_multiplier": false,
+      "passed": true,
+      "commands": 206513,
+      "negative_control_rejected": true,
+      "cycles_by_op": {
+        "0": {
+          "min": 1,
+          "max": 1,
+          "sum": 4435,
+          "count": 4435
+        },
+        "1": {
+          "min": 1,
+          "max": 1,
+          "sum": 49016,
+          "count": 49016
+        },
+        "2": {
+          "min": 1,
+          "max": 59,
+          "sum": 292766,
+          "count": 49010
+        },
+        "3": {
+          "min": 1,
+          "max": 136,
+          "sum": 363229,
+          "count": 21297
+        },
+        "4": {
+          "min": 1,
+          "max": 136,
+          "sum": 22638,
+          "count": 21213
+        },
+        "5": {
+          "min": 1,
+          "max": 2,
+          "sum": 60590,
+          "count": 41160
+        },
+        "6": {
+          "min": 1,
+          "max": 1,
+          "sum": 20270,
+          "count": 20270
+        },
+        "7": {
+          "min": 1,
+          "max": 1,
+          "sum": 94,
+          "count": 94
+        }
+      },
+      "command": [
+        "iverilog",
+        "-g2012",
+        "-s",
+        "tb_acc",
+        "-P",
+        "tb_acc.SERIAL_MUL=0",
+        "-o",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v11\\unit\\unit0.vvp",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\rtl\\xc_acc_v11_unit.sv",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\v11\\unit\\tb_acc.sv"
+      ]
+    }
+  ],
+  "sources": {
+    "rtl/xc_acc_v11_unit.sv": "03750ddd28b841014eb0852a90a6882af5bef06590c5672fba4129f859d46927",
+    "tests/tb_acc.sv": "2f8786cbb0295b856ecbd64c5f4b687a11d727d17e91cf0c26ed08602ba36fde",
+    "tools/test_acc_v5.py": "2dc67c3fd665749f6b8633a28028da436155e0eb4540df3f89a976234bd0cdaf"
+  },
+  "archive_sha256": "538b5711d8b90c56774395e7e0942f1e1606b0fab0140039257f899bc3d469f5",
+  "artifacts": {
+    "rtl/xc_acc_v11_unit.sv": "03750ddd28b841014eb0852a90a6882af5bef06590c5672fba4129f859d46927",
+    "build/v11/unit/tb_acc.sv": "b67664bc501d5f1a46fb7df76cff933d223c20762654500e30b0e9b473acb8ab",
+    "build/v11/unit/vectors.txt": "fdbd945ed16bef717b004eb64aff8b9f41ca212b248ec4800d8cb7e57117fe72",
+    "build/v11/unit/bad.txt": "aea9b6d27e35d279505b8b9011fa79155693b9481ca7bd9167914279501f22f3",
+    "build/v11/unit/unit1.log": "e853e1df47485d3b7e17886c3d1ea59301fc0d60e3150e7ac5ba0095ce4b25e4",
+    "build/v11/unit/bad1.log": "024330a3cc2fe809bd2808fae8771ddce9a21052ba7c2634e9d9ff9f9e92bf5b",
+    "build/v11/unit/unit0.log": "94366c83455f87b29d42f8d09523499b5e77ca5963eaabb07c58369bdb52a214",
+    "build/v11/unit/bad0.log": "024330a3cc2fe809bd2808fae8771ddce9a21052ba7c2634e9d9ff9f9e92bf5b"
+  }
+}
