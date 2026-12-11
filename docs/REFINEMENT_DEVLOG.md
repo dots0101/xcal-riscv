@@ -225,3 +225,36 @@ calculus code inherit old performance claims. Legacy multiprecision experiment
 entry points explicitly replay their historical revision; current programs
 all build through CMake. The README, English report, Chinese guide and defense
 outline now follow the same calculus-to-RISC-V explanation.
+
+## Clean-checkout and cross-compiler follow-up
+
+Linux validation exposed two portability defects after the first native
+candidate. Copying a limb-free libbf value passed null pointers to a zero-byte
+`memcpy`, which is undefined in C. The generated vendor adapter now skips
+that call; zero, infinity and NaN copies have explicit regression checks.
+
+The Linux GCC build also selected libbf's AVX2 NTT, whose 50-bit moduli assume
+64-bit limbs. That contradicted Xcal's fixed 32-bit-limb ABI and caused an
+invalid shift and nontermination. The adapter now selects the NTT by both
+host capability and limb width. It retains host ISA options and the integer
+NTT. The identity `(2^4096-1)(2^4096+1)=2^8192-1` exercises this path without
+using another multiplication implementation as its expected answer.
+
+Both GCC and Clang subsequently passed the full numerical suite, explicit
+AVX2 builds, and address/undefined-behavior checks. The obsolete 300-line
+vendor integration guide was replaced by one short provenance/adapter note
+linking to the current build and report. Final evidence is replayed from a
+clean checkout, with a newly built V13 simulator and its own source-checked
+receipt. Changed code receives new numerical and performance records; old
+archived passes are not relabeled as current executions.
+
+A final fairness check reduced FLINT's unnecessary work precision. The
+maintained comparator now evaluates extra work bits 4–16, 32 and 64 for each
+integral/precision pair, retains every candidate, and selects the fastest
+candidate that meets the identical independently checked enclosure contract.
+The 180 tuning executions are not charged to FLINT. The chosen cold result is
+replayed before measuring repeated calls, and the evidence auditor verifies
+both validity and the minimum-count selection. Final headline ratios and
+memory tables use this stronger baseline, replacing the earlier fixed
+64-bit work margin. Low-precision candidates returning success but missing
+the required width remain visible as rejected numerical controls.

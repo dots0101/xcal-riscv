@@ -104,7 +104,9 @@ def run(args):
     report = dict(passed=False, runner_sha256=digest(runner), build_sha256=digest(out/'build.json'),
                   metric='rv32emu retired instructions', cold_definition='one call including process/context setup and teardown',
                   warm_definition='(three-call process instructions - one-call process instructions) / 2',
-                  records=[], comparisons=[])
+                  flint_guards=list(range(4, 17))+[32, 64],
+                  flint_selection='Fastest valid cold execution per integral/precision; tuning cost excluded in FLINT favor.',
+                  flint_tuning=[], records=[], comparisons=[])
 
     def save():
         (out/'results.json').write_text(json.dumps(report, indent=2)+'\n')
@@ -113,38 +115,64 @@ def run(args):
         for index, (expression, a, b) in enumerate(CASES):
             reference = integrate(expression, a, b, digits=bits//3+80).report
             rl, rh = Fraction(reference['exact_lower_bound']), Fraction(reference['exact_upper_bound'])
-            rows = []
-            for method in ('flint', 'xcal'):
+
+            def execute(method, repeats, guard=None):
                 program = out/(method+'.elf')
                 expected = next(r for r in built['builds'] if r['method'] == method)['elf_sha256']
                 if digest(program) != expected:
                     raise ValueError('executable changed after build: '+method)
-                for repeats in (1, 3):
-                    name = f'{bits}_{index}_{method}_{repeats}'
-                    started = time.monotonic()
-                    process = subprocess.run([str(runner), str(program), str(index), str(bits), str(repeats)],
-                                             capture_output=True, timeout=args.timeout)
-                    (out/(name+'.out')).write_bytes(process.stdout)
-                    (out/(name+'.log')).write_bytes(process.stderr)
-                    if process.returncode:
-                        raise RuntimeError((name, process.returncode, process.stdout, process.stderr))
-                    value = json.loads(process.stdout)
+                arguments = [str(index), str(bits), str(repeats)]
+                if guard is not None:
+                    arguments.append(str(guard))
+                name = f'{bits}_{index}_{method}_{repeats}' + (f'_g{guard}' if guard is not None else '')
+                started = time.monotonic()
+                process = subprocess.run([str(runner), str(program), *arguments],
+                                         capture_output=True, timeout=args.timeout)
+                (out/(name+'.out')).write_bytes(process.stdout)
+                (out/(name+'.log')).write_bytes(process.stderr)
+                value = json.loads(process.stdout) if process.returncode == 0 else None
+                valid = False
+                if value:
                     lo, hi = Fraction(value['lower']), Fraction(value['upper'])
-                    if not (lo <= rl <= rh <= hi and hi-lo <= min(Fraction(1), abs(rl), abs(rh))/2**bits):
-                        raise ValueError((name, 'reference containment or absolute/relative accuracy', value))
-                    counter = re.search(rb'XCAL_RV32 exit=0 instructions=(\d+)', process.stderr)
-                    if counter is None:
-                        raise ValueError((name, 'missing official runner counter'))
-                    row = dict(method=method, expression=expression, a=a, b=b, bits=bits, repeats=repeats,
-                               instructions=int(counter[1]), seconds=time.monotonic()-started, result=value,
-                               executable_sha256=expected, reference_lower=str(rl), reference_upper=str(rh),
-                               stdout=name+'.out', stderr=name+'.log')
+                    valid = lo <= rl <= rh <= hi and hi-lo <= min(Fraction(1), abs(lo), abs(hi))/2**bits
+                counter = re.search(rb'XCAL_RV32 exit=(-?\d+) instructions=(\d+)', process.stderr)
+                if counter is None:
+                    raise ValueError((name, 'missing official runner counter'))
+                valid = valid and int(counter[1]) == 0
+                return dict(method=method, expression=expression, a=a, b=b, bits=bits, repeats=repeats,
+                            instructions=int(counter[2]), seconds=time.monotonic()-started, result=value,
+                            returncode=process.returncode, target_exit=int(counter[1]), valid=valid,
+                            arguments=arguments, flint_work_guard=guard,
+                            executable_sha256=expected, reference_lower=str(rl), reference_upper=str(rh),
+                            stdout=name+'.out', stderr=name+'.log')
+
+            candidates = []
+            for guard in report['flint_guards']:
+                row = execute('flint', 1, guard)
+                candidates.append(row)
+                report['flint_tuning'].append(row)
+                save()
+            valid_candidates = [r for r in candidates if r['valid']]
+            if not valid_candidates:
+                raise ValueError((bits, expression, 'no FLINT precision candidate meets the contract'))
+            selected = min(valid_candidates, key=lambda r: r['instructions'])
+            guard = selected['flint_work_guard']
+            print('CALCULUS_FLINT_TUNED', bits, index, guard, selected['instructions'], flush=True)
+            rows = []
+            for method in ('flint', 'xcal'):
+                for repeats in (1, 3):
+                    row = execute(method, repeats, guard if method == 'flint' else None)
+                    if not row['valid'] or row['returncode'] or row['target_exit']:
+                        raise ValueError((bits, expression, method, 'failed matched execution', row))
+                    if method == 'flint' and repeats == 1 and row['instructions'] != selected['instructions']:
+                        raise ValueError('FLINT selected cold count changed on replay')
                     rows.append(row)
                     report['records'].append(row)
                     save()
                     print('CALCULUS_BENCH', bits, index, method, repeats, row['instructions'], flush=True)
             flint_cold, flint_three, xcal_cold, xcal_three = [r['instructions'] for r in rows]
             comparison = dict(expression=expression, bits=bits,
+                              flint_work_guard=guard,
                               cold_flint_over_xcal=flint_cold/xcal_cold,
                               warm_flint_over_xcal=(flint_three-flint_cold)/(xcal_three-xcal_cold))
             report['comparisons'].append(comparison)

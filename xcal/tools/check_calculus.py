@@ -96,6 +96,25 @@ def main():
         assert counter and int(counter[1]) == row['instructions'] > 0
         contains(row['result'], row, row['bits'])
         assert row['result']['heap_high_water_bytes'] > 0
+    guards = list(range(4, 17))+[32, 64]
+    assert comparison['flint_guards'] == guards
+    tuning = comparison['flint_tuning']
+    assert len(tuning) == 12*len(guards)
+    for row in tuning:
+        assert row['method'] == 'flint' and row['repeats'] == 1
+        assert digest(archive.read('comparison/flint.elf')) == row['executable_sha256']
+        counter = re.search(rb'XCAL_RV32 exit=(-?\d+) instructions=(\d+)',
+                            archive.read('comparison/'+row['stderr']))
+        assert counter and tuple(map(int, counter.groups())) == (row['target_exit'], row['instructions'])
+        valid = False
+        if row['returncode'] == 0:
+            assert json.loads(archive.read('comparison/'+row['stdout'])) == row['result']
+            try:
+                contains(row['result'], row, row['bits'])
+                valid = row['target_exit'] == 0
+            except AssertionError:
+                pass  # Retain candidates that fail the identical numerical contract.
+        assert valid == row['valid']
     for comparison_row in comparison['comparisons']:
         rows = [r for r in comparison['records'] if r['bits'] == comparison_row['bits'] and
                 r['expression'] == comparison_row['expression']]
@@ -104,7 +123,17 @@ def main():
         warm = (counts['flint', 3]-counts['flint', 1])/(counts['xcal', 3]-counts['xcal', 1])
         assert cold == comparison_row['cold_flint_over_xcal']
         assert warm == comparison_row['warm_flint_over_xcal']
-    print('CALCULUS_COMPETITORS_CHECKED 48 runs, cold and warm retained', flush=True)
+        candidates = [r for r in tuning if r['bits'] == comparison_row['bits'] and
+                      r['expression'] == comparison_row['expression']]
+        assert sorted(r['flint_work_guard'] for r in candidates) == guards
+        best = min((r for r in candidates if r['valid']), key=lambda r: r['instructions'])
+        assert best['flint_work_guard'] == comparison_row['flint_work_guard']
+        assert counts['flint', 1] == best['instructions']
+        for row in rows:
+            if row['method'] == 'flint':
+                assert row['flint_work_guard'] == best['flint_work_guard']
+                assert row['arguments'][-1] == str(best['flint_work_guard'])
+    print('CALCULUS_COMPETITORS_CHECKED 48 runs and 180 precision candidates, cold and warm retained', flush=True)
 
     hardware_build = read('hardware/build.json')
     for name, expected in hardware_build['sources'].items():

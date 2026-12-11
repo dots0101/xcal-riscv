@@ -7,9 +7,9 @@ checks execute on RV32IM. The same library uses the project's XACC hardware
 for sufficiently large integer products in multiprecision arithmetic.
 
 The main measured advance is a compact native implementation with low setup
-cost: across six 512-bit certified integrals, Xcal takes **1.35–15.81× fewer
-cold-process RV32IM instructions** than the tested FLINT 3.6.0 port. Linked
-code and static data total **342,864 bytes versus 6,892,584 bytes**. FLINT wins
+cost: across six 512-bit certified integrals, the tested FLINT 3.6.0 port needs
+**1.16–13.87× as many cold-process RV32IM instructions as Xcal**. Linked
+code and static data total **342,864 bytes versus 6,892,636 bytes**. FLINT wins
 the repeated-call tests. The tables below include every case and distinguish
 these operating conditions.
 
@@ -85,6 +85,11 @@ backend selections. Bundled libbf supplies arbitrary-precision primitives;
 bundled musl supplies binary64 functions. Both compile into the target.
 Newlib supplies target allocation and I/O. FLINT, SymPy and Python are used
 for testing and comparison, never to answer an emulated target's numerical call.
+
+The public multiprecision ABI uses 32-bit limbs on hosts and RV32. CMake keeps
+the pinned vendor source intact and generates explicit portability fixes:
+an integer-pointer adapter, defined copies of empty values, and an NTT choice
+consistent with the limb width even when a host compiler enables AVX2.
 
 | Component | Responsibility |
 |---|---|
@@ -202,40 +207,49 @@ instructions for one call)/2`, reusing each library's context and caches.
 Results are not memoized. Ratios below are **FLINT instructions / Xcal
 instructions**; greater than one favors Xcal.
 
-| Integral | Bits | Cold ratio | Repeated-call ratio |
-|---|---:|---:|---:|
-| exp(−x²), [0,1] | 128 | 1.387 | 0.151 |
-| log(x), [0.5,2] | 128 | 1.755 | 0.286 |
-| 1/(1+x²), [0,1] | 128 | 2.736 | 0.135 |
-| sin(x²), [0,3] | 128 | 1.633 | 0.174 |
-| 1/(1+25x²), [−1,1] | 128 | 0.639 | 0.156 |
-| exp(sin(x)) log(1+x²), [0,1] | 128 | 0.440 | 0.152 |
-| exp(−x²), [0,1] | 512 | 3.868 | 0.362 |
-| log(x), [0.5,2] | 512 | 3.708 | 0.211 |
-| 1/(1+x²), [0,1] | 512 | 15.807 | 0.256 |
-| sin(x²), [0,3] | 512 | 5.662 | 0.434 |
-| 1/(1+25x²), [−1,1] | 512 | 2.639 | 0.241 |
-| exp(sin(x)) log(1+x²), [0,1] | 512 | 1.348 | 0.316 |
+FLINT's work precision is tuned separately for every integral/precision pair:
+extra bits 4 through 16, plus 32 and 64, with a two-bit margin on its requested
+relative goal and absolute radius tolerance. Each candidate is independently
+checked against the same full-width contract. The fastest valid cold candidate
+is selected and replayed for both one and three calls. The 180 tuning runs,
+including failures to meet the requested width, are retained; their cost is
+excluded in FLINT's favor. This replaces the earlier fixed 64-bit work margin.
+
+| Integral | Bits | FLINT extra work bits | Cold ratio | Repeated-call ratio |
+|---|---:|---:|---:|---:|
+| exp(−x²), [0,1] | 128 | 6 | 1.055 | 0.105 |
+| log(x), [0.5,2] | 128 | 8 | 1.281 | 0.194 |
+| 1/(1+x²), [0,1] | 128 | 7 | 2.002 | 0.121 |
+| sin(x²), [0,3] | 128 | 8 | 1.179 | 0.116 |
+| 1/(1+25x²), [−1,1] | 128 | 7 | 0.489 | 0.141 |
+| exp(sin(x)) log(1+x²), [0,1] | 128 | 7 | 0.305 | 0.091 |
+| exp(−x²), [0,1] | 512 | 7 | 3.356 | 0.287 |
+| log(x), [0.5,2] | 512 | 9 | 3.241 | 0.167 |
+| 1/(1+x²), [0,1] | 512 | 8 | 13.873 | 0.235 |
+| sin(x²), [0,3] | 512 | 9 | 4.947 | 0.355 |
+| 1/(1+25x²), [−1,1] | 512 | 9 | 2.328 | 0.222 |
+| exp(sin(x)) log(1+x²), [0,1] | 512 | 9 | 1.159 | 0.250 |
 
 | Linked footprint | Xcal | FLINT port |
 |---|---:|---:|
-| Text, including read-only data | 340,812 B | 6,738,086 B |
+| Text, including read-only data | 340,812 B | 6,738,138 B |
 | Initialized writable data | 2,052 B | 154,498 B |
 | BSS | 396 B | 44,752 B |
-| Text + initialized data | 342,864 B | 6,892,584 B |
+| Text + initialized data | 342,864 B | 6,892,636 B |
 
 The two executables have identical heap instrumentation. Peak heap growth
 measures the maximum newlib program break above `_end`, including allocator
 overhead and retained free memory. It excludes stack use and is not a live
 object-size estimate.
+The table uses the selected cold processes.
 
 | 512-bit integral, same order as above | Xcal heap peak | FLINT heap peak |
 |---|---:|---:|
 | Gaussian | 124,528 B | 206,240 B |
-| Logarithm | 185,968 B | 226,720 B |
+| Logarithm | 185,968 B | 222,624 B |
 | Cauchy | 165,488 B | 214,432 B |
 | Fresnel | 206,448 B | 210,336 B |
-| Runge | 185,968 B | 218,528 B |
+| Runge | 185,968 B | 214,432 B |
 | Dense composition | 190,064 B | 214,432 B |
 
 This identifies the measured competitive advantage: compact deployment and
@@ -251,17 +265,18 @@ requirement. Large table-construction costs are separated from warm computation.
 
 ## 5. Complete clocked CPU results
 
-The V13 CPU simulator is pinned by its existing build receipt. It runs the
+The V13 CPU simulator was rebuilt from the pinned HDL sources for this replay
+and is identified by its own build receipt. It runs the
 same RV32IM application and library with either software or CUSTOM-1 products.
 These numbers count complete CPU cycles; AXI peripheral clocks and rv32emu
 instruction counts are not substituted for them.
 
 | Workload | Software cycles | CUSTOM-1 cycles | Speedup |
 |---|---:|---:|---:|
-| Enclose cube root of 2, 1024 bits | 20,341,717 | 16,037,753 | 1.268× |
-| Gaussian integral [0,1], 512 bits | 214,985,942 | 160,354,265 | 1.341× |
-| PV exp(x)/x, [−1,1], 256 bits | 104,824,309 | 105,083,930 | 0.998× |
-| Cauchy improper integral [0,∞), 256 bits | 186,584,674 | 187,253,090 | 0.996× |
+| Enclose cube root of 2, 1024 bits | 20,349,909 | 16,045,945 | 1.268× |
+| Gaussian integral [0,1], 512 bits | 215,026,812 | 160,395,135 | 1.341× |
+| PV exp(x)/x, [−1,1], 256 bits | 104,844,463 | 105,104,084 | 0.998× |
+| Cauchy improper integral [0,∞), 256 bits | 186,651,510 | 187,319,926 | 0.996× |
 
 All four software/hardware output pairs are byte-identical. The two 256-bit
 cases mostly use products below the hardware threshold; eligibility checks
@@ -294,6 +309,10 @@ Three C API contracts also run. The elementary contract contains **5,600**
 checks against the upstream directed elementary algorithms at higher precision.
 Installed-package consumers exercise scalar, vector and enclosed APIs.
 The exact-integer Gauss verifier checks all **408** nodes and weights.
+Linux CI builds with both GCC and Clang, tests explicit AVX2 host builds,
+and runs the API contracts and calculus cases with AddressSanitizer and
+UndefinedBehaviorSanitizer. A 4,096-bit exact product exercises the NTT path
+that exposed the host limb-width mismatch.
 
 ```sh
 cmake -S xcal -B xcal/build/library-host -DCMAKE_BUILD_TYPE=Release -DXCAL_BUILD_TESTS=ON
@@ -312,6 +331,8 @@ current sources, archives and executables, rechecks every rational enclosure,
 reconstructs all 15,876 integer products, verifies complete CPU output equality,
 and binds each performance count to its execution log. Historical artifacts
 are never relabeled as executions of current code.
+The audit also rechecks all 180 FLINT precision candidates and verifies that
+each selected baseline is the fastest valid measured candidate for that case.
 
 Native target build and functional replay:
 

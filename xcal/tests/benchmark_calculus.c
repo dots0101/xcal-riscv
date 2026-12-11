@@ -63,8 +63,16 @@ static int function(acb_ptr out, const acb_t x, void *argument, slong order, slo
 }
 #endif
 int main(int argc, char **argv) {
+#ifdef USE_FLINT
+    if (argc != 4 && argc != 5)
+        return 2;
+    unsigned work_guard = argc == 5 ? (unsigned)atoi(argv[4]) : 16;
+    if (work_guard > 512)
+        return 2;
+#else
     if (argc != 4)
         return 2;
+#endif
     int which = atoi(argv[1]), bits = atoi(argv[2]), repeats = atoi(argv[3]);
     if (which < 0 || which >= 6 || bits < 32 || bits > 4096 || repeats < 1 || repeats > 16)
         return 2;
@@ -75,19 +83,19 @@ int main(int argc, char **argv) {
     acb_init(a);
     acb_init(b);
     acb_init(result);
-    arb_set_str(acb_realref(a), left[which], bits + 64);
-    arb_set_str(acb_realref(b), right[which], bits + 64);
+    arb_set_str(acb_realref(a), left[which], bits + work_guard);
+    arb_set_str(acb_realref(b), right[which], bits + work_guard);
     mag_t tolerance;
     mag_init(tolerance);
-    mag_set_ui_2exp_si(tolerance, 1, -bits - 8);
+    mag_set_ui_2exp_si(tolerance, 1, -bits - 2);
     acb_calc_integrate_opt_t options;
     acb_calc_integrate_opt_init(options);
     options->use_heap = 1;
     integrand f = {which, 0};
     int status = 0;
     for (int i = 0; i < repeats && !status; ++i)
-        status =
-            acb_calc_integrate(result, function, &f, a, b, bits + 8, tolerance, options, bits + 64);
+        status = acb_calc_integrate(result, function, &f, a, b, bits + 2, tolerance, options,
+                                    bits + work_guard);
     if (status || !acb_is_finite(result) || !arb_contains_zero(acb_imagref(result))) {
         fprintf(stderr, "FLINT status=%d\n", status);
         return 4;
