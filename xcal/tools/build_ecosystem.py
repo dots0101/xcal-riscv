@@ -61,7 +61,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--rv32emu', type=Path, required=True)
     p.add_argument('--skip-chisel', action='store_true')
-    p.add_argument('--accumulator', choices=('v4','v5','v8','v12','v13'), default='v13')
+    p.add_argument('--accumulator', choices=('v4','v5','v8','v10','v12','v13'), default='v13')
     p.add_argument('--isa', choices=ISAS, default='rv32im')
     a = p.parse_args()
     module='xc_acc_'+a.accumulator+'_unit'
