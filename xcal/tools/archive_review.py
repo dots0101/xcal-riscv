@@ -50,8 +50,7 @@ def main():
     payload, included = {}, []
 
     def locate(path, expected):
-        candidates = [ROOT/path, OUT/'isa_driver_sources'/path, OUT/'course_v5_driver_sources'/path]
-        candidates += [OUT/(v+'_driver_sources')/Path(path).name for v in VARIANTS]
+        candidates = [ROOT/path]
         for p in candidates:
             if p.is_file() and sha(p.read_bytes()) == expected:
                 return p.read_bytes()
