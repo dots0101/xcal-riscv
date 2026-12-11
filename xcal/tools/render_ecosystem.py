@@ -128,7 +128,6 @@ def main():
     selection = read(review/'selection.json')
     hardware_label = selection['label']
     candidate = read(ROOT/selection['applications'])
-    assert read(review/'checked.json')['passed']
     for report in residuals:
         corrected = read(review/('residual_'+report['matrix']+'.json'))
         assert corrected['passed']
@@ -215,7 +214,7 @@ def main():
     ax.axhline(capacity/1000, color='#ae5a39', linestyle='--', linewidth=1)
     ax.text(332, capacity/1000+2, 'ECP5-85F LUT capacity', fontsize=9, color='#ae5a39')
     ax.set(xlim=(330, 395), ylim=(0, max(public_luts/1000+16, 100)),
-           xlabel='Complete 1,138-variable solve: million CPU cycles',
+           xlabel='Complete 1,138-variable solve\nMillion CPU cycles',
            ylabel='Full CPU + scalar FPU: thousand LUTs',
            title='Speed and physical cost together')
     fig.savefig(assets/'current_comparison.png', dpi=180)
@@ -227,6 +226,7 @@ def main():
     if args.plots_only:
         return
 
+    assert read(review/'checked.json')['passed'], 'Run the complete review audit before writing reports'
     checked = read(OUT / 'checked.json')
     assert checked['passed'], 'Run the independent checker before rendering final claims'
     candidate_check = read(current/'checked.json')

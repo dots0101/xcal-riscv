@@ -14,7 +14,8 @@
  * XC_OK means a bound was computed: callers MUST still compare the returned
  * componentwise_backward_error_upper with threshold. No forward-error claim.
  * Requires an IEEE binary64 FMA with gradual underflow, round-to-nearest,
- * and no fast-math. The target build executes fmadd.d; no host math callback.
+ * and no fast-math. RV32IMFD uses fmadd.d; RV32IM uses target software FMA.
+ * Neither target path calls host arithmetic.
  * Inputs, out and used_exact must not overlap. No allocation is performed.
  */
 enum xc_status xc_verify_solution_adaptive(const xc_csr_matrix *a, const double *b,

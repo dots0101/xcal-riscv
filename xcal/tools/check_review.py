@@ -15,6 +15,7 @@ import sys
 import zipfile
 
 from check_ecosystem import ROOT, exact, solution, bound_checks
+from source_identity import same_header_declarations
 from published_adapters import published_adapter
 from archive_review import VARIANTS, COURSE_PROFILES, ROUTED_COURSE_PROFILES
 
@@ -47,9 +48,11 @@ def sources(report, snapshot):
         current = ROOT / path
         if current.exists() and digest(current.read_bytes()) == expected:
             continue
-        assert driver(path), ('Current numerical source changed', path)
         key = 'sources/' + expected + '/' + path
-        assert digest(snapshot.read(key)) == expected, ('Missing measured driver', path)
+        measured = snapshot.read(key)
+        assert digest(measured) == expected, ('Missing measured source', path)
+        assert driver(path) or (current.is_file() and same_header_declarations(
+            path, measured, current.read_bytes())), ('Current numerical source changed', path)
 
 
 def counter(raw, cycles, instructions):

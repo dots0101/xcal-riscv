@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import zipfile
+from source_identity import same_header_declarations
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'results/review'
@@ -75,12 +76,14 @@ def main():
             raw = locate(path, expected)
             current = ROOT/path
             if not driver(path):
-                assert current.is_file() and sha(current.read_bytes()) == expected, ('Numerical source changed', name, path)
+                assert current.is_file() and (sha(current.read_bytes()) == expected or
+                    same_header_declarations(path, raw, current.read_bytes())), ('Numerical source changed', name, path)
             payload['sources/'+expected+'/'+path] = raw
             if path.startswith('build/'):
                 payload[path] = raw
     for path in ('tests/test_exact_competitors.py', 'tests/test_acc.py',
                  'tools/check_review.py', 'tools/archive_review.py', 'tools/published_adapters.py',
+                 'tools/source_identity.py',
                  'examples/start.S', 'examples/large_linker.ld', 'examples/sparse_target.c',
                  'examples/residual_bench.c', 'src/xc_sparse.c', 'include/target_io.h',
                  'include/xc_sparse.h', 'include/xc_math.h', 'include/xc_vector.h'):

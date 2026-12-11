@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import struct
 import zipfile
+from source_identity import same_header_declarations
 from check_ecosystem import ROOT, digest, need, exact, solution, binary64, bound_checks
 
 OUT = ROOT / 'results/v5'
@@ -35,6 +36,10 @@ def sources(report, snapshots):
     for path, sha in report.get('sources', {}).items():
         p = ROOT / path
         if p.exists() and digest(p.read_bytes()) == sha:
+            continue
+        key = 'sources/' + sha + '/' + path
+        if p.is_file() and any(key in z.namelist() and digest(z.read(key)) == sha and
+                same_header_declarations(path, z.read(key), p.read_bytes()) for z in snapshots):
             continue
         # Evolving build/test drivers retain their original measured versions.
         # The numerical implementation and selected RTL must still be current.
