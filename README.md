@@ -2,12 +2,12 @@
 
 Xcal is an installable C numerical library, a command for solving and checking
 external sparse systems, and a full-range exact binary64 reduction accelerator.
-It runs standard RV32IMFD software on the current official `sysprog21/rv32emu`,
+It runs standard RV32IM software without floating-point instructions on the current official `sysprog21/rv32emu`,
 with actual Chisel/AXI accelerator RTL using this semester's MyCPU interface.
 
 <!-- README_RESULTS_BEGIN -->
 
-The complete 1,138-variable power-system solve takes **351,750,053 CPU cycles**: **7.30× faster** than the fastest measured exact-software alternative, with every solution value bit-identical. It costs **1.66% more cycles** than optimized ordinary FMA. The public parallel exact RTL is faster, while V5 uses **72.47% fewer full-CPU LUTs** on the matched FPGA comparison.
+The complete 1,138-variable power-system solve takes **350,377,775 CPU cycles**: **7.29× faster** than the fastest measured exact-software alternative, with every solution value bit-identical. It costs **1.27% more cycles** than optimized ordinary FMA. The accelerator adds **4,523 LUTs** to the matched scalar-FPU CPU; all three physical seeds meet 25 MHz.
 
 Three existing engineering datasets cover power, thermal FEM and structural mechanics. The complete **82,654-variable thermal solve with its original RHS** runs through official rv32emu and actual AXI RTL, including refinement to pass a conservative `1e-8` componentwise error bound. All inputs, complete outputs, competitors and measurement conditions are preserved in the report.
 
@@ -17,7 +17,7 @@ Three existing engineering datasets cover power, thermal FEM and structural mech
 
 - **[從零開始的中文講解](docs/CURRENT_GUIDE_ZH_TW.md)** — 手算例子、名詞、操作、成果、程式導讀與展示路線。
 - **[Current English report](docs/REPORT.md)** — practical use, contributions, current-semester requirements, actual competitors, full results and reproduction.
-- **[Public HackMD](https://hackmd.io/@dots0101/SydAbk7lXg)** — reading copy of the English report.
+- **[Earlier HackMD snapshot](https://hackmd.io/@dots0101/SydAbk7lXg)** — the pre-review `1038f01` report; use the two documents above for corrected evidence.
 
 ## Use your own data
 
@@ -52,14 +52,13 @@ the report; exact accumulation does not make every numerical method exact.
 
 ```sh
 cd xcal
-python tools/check_ecosystem.py
-python tools/check_optimized.py
-python tools/check_v5.py
+python tools/check_review.py
 python tools/reproduce_ecosystem.py
 ```
 
-The first three commands independently audit archived complete outputs and source
-provenance without executing archived binaries. The fourth builds and tests the
+The first command audits the current review and its three historical controls,
+including complete outputs and source provenance, without executing archived
+binaries. The second builds and tests the
 host package. The report provides the full official-rv32emu, RTL, performance
 and physical-rebuild commands, with pinned inputs and tool requirements.
 
@@ -75,7 +74,7 @@ the report separates those foundations from the measured implementation and
 integration contributions. Main-project code is [MIT licensed](LICENSE).
 Third-party source, pins and licenses remain in [vendor](xcal/vendor).
 
-[Current V5 evidence](xcal/results/v5), [V4 controls](xcal/results/ecosystem) and
+[Current review evidence](xcal/results/review), [V5 controls](xcal/results/v5), [V4 controls](xcal/results/ecosystem) and
 [controlled performance/physical evidence](xcal/results/optimized) contain the
 complete outputs and receipts. Earlier documents retain historical experiments
 and link back to the current report. `xcal/MANIFEST.sha256` identifies the

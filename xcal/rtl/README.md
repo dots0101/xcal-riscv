@@ -1,4 +1,20 @@
-# Xcal execution unit
+# Xcal hardware entry points
+
+The current exact binary64 reduction device is `xc_acc_v13_unit.sv`.
+`xc_acc_axi.sv` and the Chisel wrapper adapt it to the course's AXI interface;
+`tools/build_ecosystem.py` selects V13 by default. The public C library selects
+one software, CUSTOM-1 or MMIO backend at build time. The faster four-bank
+V10 alternative also has completed course application and physical checks;
+select it with `--accumulator v10` in a separate build checkout.
+
+V1–V5 retain the measured historical controls. V6 changes readout; V7 and V9–V10 use four-bank updates; V11 tests two-bank updates; V12 and V13 isolate shared arithmetic from registered context reads. These are evaluated alternatives, not additional dependencies of the selected device. The [main report](../../docs/REPORT.md) explains the
+selection and the complete numerical/physical evidence.
+
+The remainder of this file documents the earlier CUSTOM-0 fixed-point unit,
+retained only as a historical/control component. It is not the binary64
+accumulator or the default file-based solver.
+
+# Historical Xcal execution unit
 
 `xcal_unit.sv` is synthesizable SystemVerilog. `xcal_unit_magnitude.sv` is an
 equivalent structural baseline kept to reproduce the measured optimization.

@@ -480,7 +480,7 @@
     }
   },
   "sources": {
-    "tools/check_optimized.py": "972c4e0fc41e1c69c4d93fc0bb144b7bc06fc3688a035b13dd4461133f0ce575",
+    "tools/check_optimized.py": "3ed03d18be29bde8857732dd8350b288eacda2b3ffb8a453ac501a861693c3dc",
     "tools/optimized_evidence.py": "3d02f806944f1dbcdc690af4d02de7665fd986f22964787fdf3cccd8205aa8ed"
   },
   "boundary": "Source/artifact/output consistency and exact-rational residual checks; clocked RTL plus place/route, not physical board or power measurements."

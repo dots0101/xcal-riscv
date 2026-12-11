@@ -1,4 +1,4 @@
-> The current V5 execution path uses this course interface with official rv32emu. See the [unified report](../../../docs/REPORT.md). This document preserves the original peripheral wiring and integration details.
+> The current RV32IM/V13 execution path uses this course interface with official rv32emu, with F/D disabled. See the [unified report](../../../docs/REPORT.md). This document preserves the original peripheral wiring and integration details.
 
 # XACC peripheral for the 2026 MyCPU AXI interface
 

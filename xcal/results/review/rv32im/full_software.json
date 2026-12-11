@@ -1,0 +1,89 @@
+{
+  "passed": true,
+  "isa": "rv32im",
+  "runs": [
+    {
+      "matrix": "thermal1",
+      "result": {
+        "n": 82654,
+        "nnz": 574458,
+        "iterations": 563,
+        "refinement_steps": 1,
+        "residual_inf_upper": 2.1090252042218784e-09,
+        "backward_error_upper": 3.407741374417026e-09,
+        "worst_row": 79254,
+        "threshold": 1e-08,
+        "certificate_passed": true
+      },
+      "instructions": 487384862434,
+      "host_seconds": 1074.056247600005,
+      "command": [
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\ecosystem\\xcal-rv32.exe",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\library-rv32im-software\\xcal.elf",
+        "solve",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\sparse\\thermal1.xcsr",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\ecosystem\\full_software\\thermal1.mtx",
+        "ic0",
+        "1e-8"
+      ],
+      "solution": "build/ecosystem/full_software/thermal1.mtx",
+      "all_values_bit_match": true
+    },
+    {
+      "matrix": "bcsstk18",
+      "result": {
+        "n": 11948,
+        "nnz": 149090,
+        "iterations": 1983,
+        "refinement_steps": 0,
+        "residual_inf_upper": 2.3304135867010622e-07,
+        "backward_error_upper": 1.2405650356669525e-09,
+        "worst_row": 8196,
+        "threshold": 1e-08,
+        "certificate_passed": true
+      },
+      "instructions": 174421653162,
+      "host_seconds": 356.5745050999976,
+      "command": [
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\ecosystem\\xcal-rv32.exe",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\library-rv32im-software\\xcal.elf",
+        "solve",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\sparse\\bcsstk18.xcsr",
+        "C:\\Users\\dots\\.codex\\worktrees\\xcal-review-20261211\\xcal-riscv\\xcal\\build\\ecosystem\\full_software\\bcsstk18.mtx",
+        "jacobi",
+        "1e-8"
+      ],
+      "solution": "build/ecosystem/full_software/bcsstk18.mtx",
+      "all_values_bit_match": true
+    }
+  ],
+  "runner_sha256": "56a92d3b3be293b9ef462e8d8458109f1bdd4d26170af194a6332630468dec6b",
+  "sources": {
+    "tools/ecosystem_isa.py": "992291e9cd305c8d80f1c5b4ee16fde18faabfb4090c79d3a0b83a68ea831dd1",
+    "CMakeLists.txt": "42645c33822441d5ce2f7dd3bfd822249c0b4b72df9e4422590e15f55438164f",
+    "cmake/rv32.cmake": "f680a26366b0efb17987f91229d4ae27a3c3f85fa925b6aff687b6077b8d62ba",
+    "examples/xcal_tool.c": "f4ab1151fb0d1d3915320ba5da92d59e084cd16445ed2cdee0707a7585818dc6",
+    "src/xc_certified.c": "48a1c7dfc87d5e4f8835c3791335d14b88c4f1952f15fd0eb7ac17d701f26592",
+    "src/xc_verify.c": "ab4a22a682efbcd3ee593ca8d9624decc76a3e1e8ee995f3fe6961d1972ce176",
+    "src/xc_sparse.c": "610fac80532353ecf4056ada14b60917c8ba301cb31471956c27b46d2ce3f8b6",
+    "src/xc_acc.c": "dbcee032b070a1d6fd60d75186ef174f9a87c0d991c9648cced7a6f7beec90c8",
+    "include/xc_verify.h": "4509a783a0344c51197beb16ce952e4b345ef32b7799e3d64590f62f89172027",
+    "integrations/rv32emu/start.S": "169eb4069e2505069fbb74d81c863dfc4053c4b551e10f3e6ae3bd583d4cea18",
+    "integrations/rv32emu/syscalls.c": "3bad7df235f0294036cbb7c13b4694c25c7eda4af9f62ddc5e379ba046b56803",
+    "integrations/rv32emu/linker.ld": "faa1046e41cd6bac3988aaa398ba2ece1d5247375e3212ea9597b4e311e75d9c",
+    "tools/test_full_software.py": "cac6eb07aae4a5f183a26ef41eba5ca4dae0ea8bddef6990e5214a2e1aaf803f"
+  },
+  "archive_sha256": "cd5cc46577892026c490d176bb58b682b6152a12f3c2524b00d11226b759b173",
+  "artifacts": {
+    "build/library-rv32im-software/xcal.elf": "9032641a63bbd7fc4dd6bdc0b89333422b7fef853f1a76b7b8f87dfe7f60374a",
+    "build/sparse/thermal1.xcsr": "a754016144cea6527861ecdd7b54fd880db9c16f3b77e91527f6d66ef0f5bb23",
+    "build/ecosystem/full_software/thermal1.mtx": "831d97eb6fa7a13d69703e86a679d52736f1e284d9383bf7e55e03252c0ab151",
+    "build/ecosystem/full_software/thermal1.stdout": "7d3042e7f535f6f1dfbdb5e90ae903f3719891362c5572688ec3a6c4e1ec8c60",
+    "build/ecosystem/full_software/thermal1.stderr": "bf8d8e9e2ed68bc5d1976996b5ddbc733231e3ab3d0894be5d8d4eeaf855da1a",
+    "build/sparse/bcsstk18.xcsr": "dd80ecffe8c60c2b41fd25718573d67a747577cc1ff358366353728eabc0b09f",
+    "build/ecosystem/full_software/bcsstk18.mtx": "c558a11e481a961f5432d258b32c6bdffc1e188174042c6cd4b7144f2f711807",
+    "build/ecosystem/full_software/bcsstk18.stdout": "0ecd6179f83d16c8f4b35c1ec6e876c5167419c5929c49df088723c90629b0e1",
+    "build/ecosystem/full_software/bcsstk18.stderr": "0ee637517746c9196f567d43025d24b80fd28292b9b4815b25347d3a8c946af3"
+  },
+  "scope": "Full RV32IM execution in official rv32emu, software exact reductions, no device accesses"
+}

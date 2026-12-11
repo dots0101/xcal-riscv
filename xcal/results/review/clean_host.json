@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "commit": "38e98e22eb3022d710ad80d1522fcf1fd6863789",
+  "tracked_changes": "",
+  "boundary": "Fresh local Git clone with no inherited build/library-host directory. Rebuilt host package and installed consumers from source; target execution is covered separately.",
+  "command": [
+    "python",
+    "tools/reproduce_ecosystem.py"
+  ],
+  "sources": {
+    "CMakeLists.txt": "42645c33822441d5ce2f7dd3bfd822249c0b4b72df9e4422590e15f55438164f",
+    "examples/client.c": "c909078b0bc0d8e0b70623614cd82e6340d0caee91681ceda2c5ee85080eafa1",
+    "examples/calculus_client.c": "5e9427a7b1c3c43469032190c6cb00c3420d4f19c2078fdb9755719a8732421c",
+    "tools/test_install.py": "157b5de7d90f3d427b2ec6a75d4b2641691e2d857dd002e150fa9e803a1a5c3f",
+    "src/xc_verify.c": "ab4a22a682efbcd3ee593ca8d9624decc76a3e1e8ee995f3fe6961d1972ce176",
+    "src/xc_acc.c": "dbcee032b070a1d6fd60d75186ef174f9a87c0d991c9648cced7a6f7beec90c8",
+    "include/xc_verify.h": "4509a783a0344c51197beb16ce952e4b345ef32b7799e3d64590f62f89172027",
+    "tests/test_verify.py": "516ba861b97a612d87a1171ad11123914c1ee0b2234cfb019d8683d072237cff",
+    "src/xc_verify_adaptive.c": "6536aeb6e0677e9775ec42c247e7ed36f7f18d4bd9eecb5b330d272b378ddec7",
+    "tests/test_adaptive_verify.py": "abc86b90108730f04d52be92bd870e4ee4994248ecf6bb83cf5ba1d073eda919",
+    "include/xc_verify_adaptive.h": "66290ed4e5b56d8114675b5b59a76ac7080fc27f59f4a295088c3b67e8d28825"
+  },
+  "archive_sha256": "42617d95a496b8c524c511b4933f5584152a900f42aab9c4d64f7722153e76f5",
+  "artifacts": {
+    "package.json": "4b78e2044a127e2b4f6635e00f212eec550d67ca5e323707447796e8a6fee939",
+    "residual_validation.json": "1bfed339fe3cf42cdd404d984447673f6282d4d8732e0a82cad24f5447ff7750",
+    "adaptive_validation.json": "ccbfdbf89441f3565baee70e82ffed4c5b1893f50048ea9c6a005427f2ffe3d5",
+    "rebuild.log": "096f9a8f57b7608adf7398a427e5b98529d437df20eeee5b256bd633ea64b1e9"
+  }
+}

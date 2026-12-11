@@ -1,0 +1,59 @@
+{
+  "passed": true,
+  "runs": [
+    {
+      "method": "fma_adapter0",
+      "cases": 640,
+      "failures": [],
+      "source_sha256": "e603eb5bd107c8cf42fd170cd1a67c59c782ea2f24c9d7d8adc94ae7a3a04dad"
+    },
+    {
+      "method": "fpe_adapter1",
+      "cases": 640,
+      "failures": [],
+      "source_sha256": "7313dd9aaa88caf15a5d81ca192ce6d822a0783c6ba65da076e589761bebdf24"
+    },
+    {
+      "method": "fpe_adapter2",
+      "cases": 640,
+      "failures": [],
+      "source_sha256": "7313dd9aaa88caf15a5d81ca192ce6d822a0783c6ba65da076e589761bebdf24"
+    },
+    {
+      "method": "fpe_adapter4",
+      "cases": 640,
+      "failures": [],
+      "source_sha256": "7313dd9aaa88caf15a5d81ca192ce6d822a0783c6ba65da076e589761bebdf24"
+    },
+    {
+      "method": "fpe_adapter8",
+      "cases": 640,
+      "failures": [],
+      "source_sha256": "7313dd9aaa88caf15a5d81ca192ce6d822a0783c6ba65da076e589761bebdf24"
+    },
+    {
+      "method": "fpe_lazy_adapter1",
+      "cases": 640,
+      "failures": [],
+      "source_sha256": "a8bf16e0aad73fd18e746e9ef8db304127cc781b11b85c1b0939254ea40eefdb"
+    },
+    {
+      "method": "fpe_lazy_adapter2",
+      "cases": 640,
+      "failures": [],
+      "source_sha256": "a8bf16e0aad73fd18e746e9ef8db304127cc781b11b85c1b0939254ea40eefdb"
+    },
+    {
+      "method": "fpe_lazy_adapter4",
+      "cases": 640,
+      "failures": [],
+      "source_sha256": "a8bf16e0aad73fd18e746e9ef8db304127cc781b11b85c1b0939254ea40eefdb"
+    },
+    {
+      "method": "fpe_lazy_adapter8",
+      "cases": 640,
+      "failures": [],
+      "source_sha256": "a8bf16e0aad73fd18e746e9ef8db304127cc781b11b85c1b0939254ea40eefdb"
+    }
+  ]
+}

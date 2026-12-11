@@ -1,0 +1,10 @@
+{
+  "archive_sha256": "9ebcc062d7fad79454db2b10bcfe2796a90ea187294cb87c94908e13dc56ba2c",
+  "artifacts": {
+    "tools/fma_adapter.c": "e603eb5bd107c8cf42fd170cd1a67c59c782ea2f24c9d7d8adc94ae7a3a04dad",
+    "tools/fpe_adapter.c": "7313dd9aaa88caf15a5d81ca192ce6d822a0783c6ba65da076e589761bebdf24",
+    "tools/fpe_lazy_adapter.c": "a8bf16e0aad73fd18e746e9ef8db304127cc781b11b85c1b0939254ea40eefdb",
+    "tools/review_competitors.py": "e25e631645aa3a221c97f44ca77f04e3281c750edab98226dbeeec020e99e49b",
+    "tests/test_exact_competitors.py": "0a8061e14431698a202ada6c76eab407ca35160a3851ac53a263cd17092449b7"
+  }
+}

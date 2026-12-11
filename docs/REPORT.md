@@ -40,9 +40,9 @@ performing the RISC-V solver's arithmetic.
 | [thermal1](https://sparse.tamu.edu/Schmid/thermal1) | 82,654 | 574,458 | 563 | 3.40774e-09 | Original dataset RHS |
 | [bcsstk18](https://sparse.tamu.edu/HB/bcsstk18) | 11,948 | 149,090 | 1983 | 1.24057e-09 | Explicit benchmark b=ones |
 
-All three full solutions execute on standard RV32IMFD and match every host binary64 value. The 1,138-variable and 82,654-variable complete solves also execute through actual Chisel/AXI accumulator RTL. The structural case is additionally checked through that RTL; its complete solve uses the standard-RV32 software backend. Every stated bound passes the same `1e-8` threshold and is checked independently using exact rational arithmetic.
+All three full solutions execute on standard RV32IM (no F/D instructions) and match every host binary64 value. The 1,138-variable and 82,654-variable complete solves also execute through actual Chisel/AXI accumulator RTL. The structural case is additionally checked through that RTL; its complete solve uses the standard-RV32 software backend. Every stated bound passes the same `1e-8` threshold and is checked independently using exact rational arithmetic.
 
-The full original-RHS thermal RTL run retired **29,493,225,535 RISC-V instructions**, with **19,280,421,896 device clocks**, **1,003,607,226 MMIO reads** and **3,287,315,262 writes**. Instruction and device-clock counts are separate measurements, not a summed CPU-cycle score. The completed V4 control used 21,459,189,852 device clocks for the same answer and instruction/read/write counts. V5 reduces peripheral clocks by **10.15%**; whole-CPU timing is measured separately below.
+The full original-RHS thermal RTL run retired **143,532,116,023 RISC-V instructions**, with **18,628,971,725 device clocks**, **1,001,383,808 MMIO reads** and **3,280,330,872 writes**. Instruction and device-clock counts are separate measurements, not a summed CPU-cycle score. The instruction stream is RV32IM; the matched scalar-FPU timing platform below is a separate experiment.
 
 <!-- CURRENT_RESULTS_END -->
 
@@ -97,14 +97,28 @@ refinement, with 51 additional iterations, reduced the bound to
 are different criteria; the report does not mislabel that distinction as a
 failure of the earlier normwise stopping rule.
 
-## 3. What is new, and what is inherited
+## 3. What was built, and what is inherited
 
 Exact/Kulisch accumulation, error-free transforms, IC(0), PCG, iterative
 refinement and reproducible Krylov solvers are established techniques.
 [Reproducible PCG](https://arxiv.org/abs/2005.07282) and
 [ExBLAS](https://github.com/riakymch/exblas) are explicit prior art.
 
-The contributions here are an implemented and measured combination:
+The closest architectural precedent is [Koenig et al., ARITH 2017,
+section III.G.2](https://davidbiancolin.github.io/papers/arith17.pdf).
+Its per-word all-zero/all-one registers already skip carry/borrow propagation
+and represent words without accessing the accumulator memory. Its
+[2018 thesis, sections 3.4.2 and 3.7](https://people.eecs.berkeley.edu/~krste/papers/koenig-ms.pdf)
+also discusses using these flags for readout. These ideas must be credited to
+prior work; sign extension is not a new insight discovered by Xcal.
+
+That implementation supports round toward zero; Xcal implements all five
+RISC-V rounding directions, subnormal products, flags and a restorable context.
+Directed rounding is used by the residual certificate, so this is a functional
+difference with a demonstrated consumer. It does not establish an area or
+throughput victory over Koenig's memory-fed, pipelined Rocket design.
+
+The implementation and integration contributions measured here are:
 
 1. **An economical full-range binary64 accumulator.** V2 caches rounded
    readout; V3 bounds scans using operand exponents and count; V4 represents
@@ -113,8 +127,11 @@ The contributions here are an implemented and measured combination:
    omits a provably zero product word; its default multiplier removes serial
    partial-product state. Broad exponent ranges, cancellation, all five rounding
    modes, flags, context operations and reset/backpressure remain tested.
+   The selected V13 performs V8's fused parallel multiplication/alignment at
+   request acceptance, removing a stage. It also registers context-word read
+   addresses to meet timing at both measured integration boundaries.
 2. **A complete RISC-V execution path.** The numerical library runs through
-   standard RV32IMFD code on the current official `rv32emu`, driving the
+   standard RV32IM code (no F/D extension) on the current official `rv32emu`, driving the
    Chisel-generated course-compatible AXI peripheral. A separate clocked
    RV32/CVFPU platform supplies controlled architectural timing experiments.
 3. **A reusable verification and repair path.** General CSR residuals and
@@ -137,11 +154,11 @@ claimed as inventions of Xcal.
 ```mermaid
 flowchart TD
   A[User matrix, RHS, solution or C callback] --> B[Xcal C numerical API]
-  B --> C[Standard RV32IMFD ELF]
+  B --> C[Standard RV32IM ELF]
   C --> D[Official sysprog21 rv32emu]
   D --> E[Ordinary RISC-V MMIO loads and stores]
   E --> F[Chisel wrapper using 2026 MyCPU Axi4LiteIO]
-  F --> G[Actual V5 accumulator RTL]
+  F --> G[Actual V13 accumulator RTL]
   G --> H[Full output and error certificate]
 ```
 
@@ -175,8 +192,9 @@ These are distinct measurement layers:
 | ECP5 synthesis/place/route | Resource and clock feasibility for the stated full-CPU boundary | LUTs, FFs, DSPs, RAMW and MHz |
 
 The timing platform uses an integer-register custom ABI for scalar CVFPU
-operations; it is not a full standard-D CPU. The official-emulator path does
-execute standard D instructions. Neither a simulated CPU nor a routed design
+operations; it is not a full standard-D CPU. The default official-emulator path disables F and D in the upstream build;
+ELF attributes and executable opcodes are also checked independently. An
+explicit `--isa rv32imfd` profile remains available for CPUs with floating point. Neither a simulated CPU nor a routed design
 is represented as an executed physical board. A student's completed graded
 MyCPU core is not supplied or impersonated by the public interface adapter.
 
@@ -196,24 +214,28 @@ not clipped to an application-specific exponent range.
 
 <!-- COMPARISON_BEGIN -->
 
-| Complete residual | V5 exact cycles | Fastest exact software | Software cycles | Speedup | Ordinary FMA cycles | FMA rows with different bits |
+| Complete residual | V13 exact cycles | Fastest exact software | Software cycles | Speedup | Ordinary FMA cycles | FMA rows with different bits |
 |---|---|---|---|---|---|---|
-| 1138_bus | 850,184 | fpe2 | 7,239,774 | 8.52× | 803,850 | 1,137 |
-| thermal1 | 103,518,589 | software | 1,471,938,111 | 14.22× | 99,742,701 | 82,406 |
-| bcsstk18 | 23,066,507 | xsum | 232,126,820 | 10.06× | 22,285,360 | 11,214 |
+| 1138_bus | 844,992 | fpe2 (original guard) | 6,931,533 | 8.20× | 803,850 | 1,137 |
+| thermal1 | 102,943,998 | xsum (zero-aware guard) | 886,661,047 | 8.61× | 99,742,701 | 82,406 |
+| bcsstk18 | 22,905,469 | xsum (original guard) | 177,826,066 | 7.76× | 22,285,360 | 11,214 |
 
-The exact software candidates are the full software accumulator, guarded TwoProduct/xsum and lazy expansion filters of lengths 1, 2, 4 and 8. All exact candidates and V5 also reproduce every rational-reference residual bit.
+The exact software candidates are the full software accumulator, guarded TwoProduct/xsum and lazy expansion filters of lengths 1, 2, 4 and 8. All exact candidates and the selected hardware also reproduce every rational-reference residual bit.
 
 | Complete power-system solve | CPU cycles | Numerical result |
 |---|---|---|
-| V5 exact hardware | 351,750,053 | All 1,138 values bit-identical to exact software |
-| Fastest exact software: lazy FPE2 | 2,567,457,939 | Same exact solution |
+| V13 exact hardware | 350,377,775 | All 1,138 values bit-identical to exact software |
+| Fastest repaired exact software: fpe2 (original guard) | 2,554,076,459 | Same exact solution |
 | Public parallel exact RTL + same scalar FPU | 341,156,438 | Same exact solution |
 | Optimized ordinary FMA | 345,989,554 | Different values; also passes the 1e-8 componentwise threshold |
 
-V5 is **7.30× faster** than the fastest measured exact software in the complete solve, with **1.66% more cycles** than ordinary FMA. The public parallel accumulator uses fewer cycles: V5 takes **3.11% more**; its area cost is compared below.
+V13 is **7.29× faster** than the fastest measured exact software in the complete solve, with **1.27% more cycles** than ordinary FMA. The Polkadot control uses fewer cycles: V13 takes **2.70% more**; its area cost is compared below.
 
 The ordinary-FMA solve's independently evaluated componentwise backward error is approximately 1.04588e-12. It is a valid and cheaper answer for this tolerance; exact output reproducibility is the additional contract being measured.
+
+Residual timing uses the same frozen supplied solution for every method: IC(0) solutions for power/thermal and a Jacobi solution for structural mechanics. These inputs predate the final certified/refined file-workflow answers. Complete-certificate timing uses those final answers; its results are shown separately below. Each comparison preserves its own complete input and output vectors.
+
+The independent review repaired cancellation fallbacks in the xsum/expansion adapters, allowed exact zero products through the range guard, and enabled compiler builtins for upstream xsum, matching its optimized complete-solve build. Every repaired candidate passed 640 independent stride/range/cancellation cases on both host and clocked RV32. Both correct guard variants remain eligible: the original guard is slightly cheaper on ordinary nonzero data, while the zero-aware guard avoids unnecessary whole-vector fallback. The table selects the fastest completed execution for each workload; it excludes buggy-adapter and unfinished executions.
 
 ![Complete residual and full-CPU comparison](assets/current_comparison.png)
 
@@ -242,15 +264,35 @@ file workflow is a later application enhancement, with its own results.
 | V4 parallel + same CPU/FPU | 28,321 | 4,475 | 26 | 73 | 24.59 / 26.43 / 25.44 |
 | V5 serial + same CPU/FPU | 28,637 | 4,583 | 21 | 73 | 26.09 / 27.22 / 26.51 |
 | V5 parallel + same CPU/FPU | 27,839 | 4,475 | 26 | 73 | 26.61 / 26.85 / 27.18 |
+| V13 selected + same CPU/FPU | 27,752 | 4,377 | 26 | 73 | 27.41 / 25.51 / 25.96 |
+| V6 experimental (3/3 pass) | 29,257 | 4,370 | 26 | 73 | 25.33 / 26.36 / 25.91 |
+| V7 experimental (2/3 pass) | 29,236 | 4,475 | 26 | 97 | 27.03 / 23.79 / 25.50 |
+| V8 experimental (3/3 pass) | 27,746 | 4,369 | 26 | 73 | 26.18 / 25.97 / 25.92 |
+| V9 experimental (1/3 pass) | 29,383 | 4,369 | 26 | 97 | 24.89 / 25.26 / 23.09 |
+| V10 experimental (3/3 pass) | 28,771 | 4,369 | 26 | 97 | 26.55 / 27.16 / 26.48 |
+| V11 experimental (3/3 pass) | 27,950 | 4,369 | 26 | 81 | 25.90 / 26.33 / 26.47 |
+| V12 experimental (2/3 pass) | 28,053 | 4,377 | 26 | 73 | 24.88 / 25.34 / 26.03 |
 | Public parallel exact + same CPU/FPU | 101,127 | 7,763 | 26 | 0 | Does not fit in any of 3 seeds |
 
-On the same LFE5U-85F / CABGA756 / speed-6 target, V5 uses **72.47% fewer full-CPU LUTs** than the reproduced public parallel design while taking 3.11% more solve cycles. All three V5 routes meet 25 MHz (minimum **26.61 MHz**). The boundary includes scalar CVFPU, legacy operations and the observable debug mux, with automatically assigned pins; external RAM is excluded. These are routed-design results, without a board or power measurement.
+The selected V13 adds **4,523 LUTs (19.47%)** and 9 DSPs to the same scalar-FPU CPU. All three routes meet 25 MHz (minimum **25.51 MHz**). The Polkadot control was designed for FP8/TinyTapeout and deliberately uses simple large registers. Its FP64 area is not an optimized hardware frontier. The 72.56% LUT reduction against that control must not be read as a general SOTA result. The boundary includes scalar CVFPU, legacy operations and the observable debug mux, with automatically assigned pins; external RAM is excluded. These are routed-design results, without a board or power measurement.
+
+At the separate course-integration boundary, the actual generated Chisel/AXI V13 peripheral uses **6,304 LUTs, 1,357 flip-flops, 9 DSPs and 73 RAMW cells**, and all three seeds meet 25 MHz (minimum 27.56 MHz). This includes bus control and exact accumulation; it excludes the CPU, scalar FPU and external RAM. These are the same generated RTL bytes used by the official-rv32emu execution, providing an integration cost rather than another full-CPU ranking.
+
+| Actual AXI peripheral | LUTs | FFs | DSPs | MHz, seeds 1/2/3 | 25 MHz seeds passed |
+|---|---|---|---|---|---|
+| V8 | 6,762 | 1,349 | 9 | 26.13 / 26.88 / 24.91 | 2/3 |
+| V10 | 7,345 | 1,349 | 9 | 28.01 / 27.65 / 26.67 | 3/3 |
+| V12 | 6,195 | 1,357 | 9 | 28.69 / 29.24 / 28.33 | 3/3 |
+| V13 | 6,304 | 1,357 | 9 | 28.95 / 29.33 / 27.56 | 3/3 |
+
+Every failed seed remains visible. The selected configuration must satisfy both boundaries; a passing standalone peripheral does not establish a passing full CPU, or conversely.
 
 <!-- PHYSICAL_END -->
 
-The measured comparative advance is the combination of exact results,
-competitive whole-application cost, lower hardware cost than the reproduced
-parallel accumulator, and reuse in general numerical software. The ranking
+The demonstrated result is an exact reduction device with measured
+whole-application cost and reusable software. A speedup over exact software
+and an area win over the Polkadot control do not establish a global hardware
+state-of-the-art ranking. The ranking
 is tied to these published numerical, CPU, memory and physical conditions.
 It does not turn incompatible process-node or low-precision paper numbers
 into invented binary64 speedups.
@@ -306,13 +348,13 @@ changes simplify the common path without weakening its numerical contract.
 
 <!-- COUNTERDESIGN_BEGIN -->
 
-| Full certificate | V5 exact hardware | Same exact API in software | Scalar intervals | Initial FMA prototype | Coarse-bound ablation | Adaptive FMA API | Fastest scalar / V5 cycles |
+| Full certificate | V13 exact hardware | Same exact API in software | Scalar intervals | Initial FMA prototype | Coarse-bound ablation | Adaptive FMA API | Fastest scalar / V13 cycles |
 |---|---|---|---|---|---|---|---|
-| 1138_bus | 2,154,503 | 37,516,600 | 6,491,696 | 2,325,278 | 1,936,653 | 1,951,455 | 0.899× |
-| thermal1 | 223,987,858 | 3,146,332,817 | 819,032,425 | 3,177,089,814 | 207,172,724 | 208,245,635 | 0.925× |
-| bcsstk18 | 48,540,685 | 577,453,295 | 200,378,314 | 50,180,254 | 45,676,269 | 45,831,601 | 0.941× |
+| 1138_bus | 2,144,119 | 37,516,600 | 6,491,696 | 2,325,278 | 1,936,653 | 1,951,455 | 0.903× |
+| thermal1 | 222,838,676 | 3,146,332,817 | 819,032,425 | 3,177,089,814 | 207,172,724 | 208,245,635 | 0.930× |
+| bcsstk18 | 48,218,609 | 577,453,295 | 200,378,314 | 50,180,254 | 45,676,269 | 45,831,601 | 0.947× |
 
-These are complete verifier CPU cycles, including validation, both sums and outward bounds. All methods pass `1e-8` against the same full answers and independent rational checks. The software-API column is not claimed as the strongest practical certificate competitor; the scalar methods supply that stronger challenge, and the final column selects the fastest for each dataset. The initial FMA prototype falls back on thermal boundary zeros; the improved API needs no exact fallback on these three datasets. The scalar competitors require the 23,229-LUT CPU/FPU; V5 requires 27,839 LUTs and 26 rather than 17 DSPs. A ratio below one means scalar verification is faster. Thus exact hardware is not necessary merely to certify these answers. The coarse-bound ablation disables only denominator tightening; the production API avoids an unnecessary exact fallback in the near-threshold regression test.
+These are complete verifier CPU cycles, including validation, both sums and outward bounds. All methods pass `1e-8` against the same full answers and independent rational checks. The software-API column is not claimed as the strongest practical certificate competitor; the scalar methods supply that stronger challenge, and the final column selects the fastest for each dataset. The initial FMA prototype falls back on thermal boundary zeros; the improved API needs no exact fallback on these three datasets. The scalar competitors require the 23,229-LUT CPU/FPU; V13 requires 27,752 LUTs and 26 rather than 17 DSPs. A ratio below one means scalar verification is faster. Thus exact hardware is not necessary merely to certify these answers. The coarse-bound ablation disables only denominator tightening; the production API avoids an unnecessary exact fallback in the near-threshold regression test.
 
 | Matched implementation control | Complete 1,138-variable solve | Complete thermal certificate |
 |---|---|---|
@@ -324,6 +366,21 @@ These are complete verifier CPU cycles, including validation, both sums and outw
 | V5, product-word omission disabled | 352,285,181 | 224,085,589 |
 
 All controls reproduce the same complete output bytes. Parallel multiplication explains most of the solve improvement; the two V5 shortcuts provide a smaller additional reduction. The physical controls below retain every seed, including missed timing.
+
+The independent-review hardware choices are compared in the physical table and review decision below.
+
+| Independent-review candidate | Complete solve cycles | Full-CPU LUTs | RAMW cells | Minimum MHz | 25 MHz seeds passed |
+|---|---|---|---|---|---|
+| V6 | 350,644,741 | 29,257 | 73 | 25.33 | 3/3 |
+| V7 | 347,253,650 | 29,236 | 97 | 23.79 | 2/3 |
+| V8 | 350,377,775 | 27,746 | 73 | 25.92 | 3/3 |
+| V9 | 345,881,372 | 29,383 | 97 | 23.09 | 1/3 |
+| V10 | 345,881,372 | 28,771 | 97 | 26.48 | 3/3 |
+| V11 | 347,260,105 | 27,950 | 81 | 25.90 | 3/3 |
+| V12 | 350,377,775 | 28,053 | 73 | 24.88 | 2/3 |
+| V13 | 350,377,775 | 27,752 | 73 | 25.51 | 3/3 |
+
+V13 is the default after requiring three passing 25 MHz seeds at both the full-CPU and actual course AXI-peripheral boundaries. V8 has six fewer full-CPU LUTs, but its course peripheral misses timing in seed 3. V12 shares one add/subtract datapath and registers the context-word read address; its peripheral passes, but its full CPU misses seed 1. V13 keeps only the registered read address. It preserves V8 application cycles while repairing course timing, with six more full-CPU LUTs and eight more flip-flops. V10 is the fastest full-CPU alternative: 1.28% fewer solve cycles than V13, at 3.67% more LUTs and 24 more RAMW cells. Its complete solve is effectively tied with ordinary FMA (0.03% fewer cycles in this deterministic workload). Its actual course AXI peripheral passes 3/3 physical seeds. The faster alternative also completes the course applications, full power solve, three-domain verification and API contracts in a fresh Git checkout. The 82,654-variable full AXI solve is measured for the selected default, not inferred for this alternative. V6 is dominated by V8; V7 and V9 fail at least one full-CPU seed. V9 combines the wider update with shared arithmetic and fused multiplication. Its failing path runs through the request-address mux, accumulator RAM and adder. V10 registers context-word read addresses, removing that path and 612 LUTs; all three full-CPU seeds then pass. V11 measures an intermediate two-bank, 64-bit update. Registered context-word reads gain one peripheral clock; arithmetic and metadata reads keep their timing. These are measured architecture choices, not a claim that wider updates always improve whole applications.
 
 <!-- COUNTERDESIGN_END -->
 
@@ -344,7 +401,9 @@ restricting exponents changes the numerical contract. Each must be compared on
 the resulting complete application and resource budget. The present experiments
 include an actually faster public parallel accumulator, a cheaper ordinary-FMA
 CPU, four software expansion lengths, and the cheaper certificate algorithms.
-They prevent a claim of superiority obtained merely by choosing a weak opponent.
+They expose different practical tradeoffs. The Polkadot control is not a strong
+FP64 area frontier; the prior-art comparison below is necessary when assessing
+what these measured wins do and do not establish.
 
 The hardware refinements were also tested against **the same V4 design with its
 parallel multiplier enabled**. This distinguishes the new normalization/product
@@ -377,18 +436,53 @@ same steps.
 | Work | Relationship to this project | Treatment |
 |---|---|---|
 | [Koenig et al., ARITH 2017](https://davidbiancolin.github.io/papers/arith17.pdf) and [2018 thesis](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2018/EECS-2018-51.html) | Exact binary64, Chisel/Rocket and several area/throughput configurations; wider operand delivery | Establishes prior art; its published 45 nm figures are not ranked as ECP5 measurements |
+| [Fiolhais and Neto, FPL 2018](https://doi.org/10.1109/FPL.2018.00062) | Exact fused products using segmented redundant state and autonomous carry propagation; the reported FPGA configuration is single precision | An additional architectural precedent; its 90 MHz / about 5K LUT unit is not a matched full-CPU binary64 result |
 | [Exact fused dot-product-add, ARITH 2023](https://arith2023.arithsymposium.org/papers/Exact%20Fused%20Dot%20Product%20Add%20Operators.pdf) | Fixed-length exact FP64 operators and parallel arithmetic | Numerical/architectural reference; no fabricated implementation result |
 | [CVFPU](https://github.com/openhwfoundation/cvfpu), [xsum](https://github.com/radfordneal/xsum), [ExBLAS](https://github.com/riakymch/exblas) | Current usable scalar floating point and exact/filtered software alternatives | Pinned source; guarded TwoProduct/xsum and four scalar expansion lengths actually executed |
-| [Polkadot](https://github.com/fommil/polkadot) | Public parameterized exact-dot RTL, instantiated at binary64 | Unmodified arithmetic, complete vectors/applications and full-CPU hardware cost measured |
+| [Polkadot](https://github.com/fommil/polkadot) | Public parameterized exact-dot RTL, instantiated at binary64; upstream targets FP8/TinyTapeout and deliberately uses large internal registers | An open parallel control, not an optimized FP64 area frontier; full-CPU implementation fails to fit the selected FPGA |
 | [ARITH 2025 dot-product-add](https://www.arith2025.org/proceedings/215900a073.pdf), [MXDOTP](https://arxiv.org/abs/2505.13159), [TransDot](https://arxiv.org/abs/2605.07245) | Contemporary fused/reduced-precision hardware and RISC-V operand delivery | Relevant design context; different input/output contracts are stated |
 | [RVBNA](https://github.com/riscv/riscv-isa-manual/blob/main/src/unpriv/rvbna.adoc) and [December 2026 QEMU patch series](https://lore-kernel.gnuweeb.org/qemu-devel/20261201160100.1911581-1-max.chou%40sifive.com/T/) | Current RISC-V dot-product normalization work | Reviewed numerical contract; not silently equated with an unbounded exact FP64 sum |
 | [2026 DPU project](https://nlnet.nl/project/DPU/) | Current open-hardware development | Public implementation state recorded in earlier comparison notes; not assigned an unmeasured performance score |
+| [OddDot, December 8, 2026](https://arxiv.org/abs/2612.14038) | Correctly rounded round-to-odd dot products; a p-bit RO result rounds to any supported mode at target precision at most p−2 | The binary64 prototype's multi-mode target is at most 51 bits; this is not a measured full-53-bit FP64 speed comparison on the current CPU |
+| [MTL5 exact accumulator](https://stillwater-sc.github.io/mtl5/architecture/exact-accumulator/) | Current C++ library integrates full-range exact products into many numerical operations | Confirms that broad exact-accumulator integration is existing practice; its published CPU cost is not relabeled as RV32 performance |
+| [Grading the BLAS, September 2026](https://arxiv.org/abs/2609.12307) | Public adversarial matrix families and accuracy contracts from the BLAS community | Unmodified upstream generators supply the additional public-API experiment below; complete outputs are independently recomputed |
+| [Fixed-point GEMM accuracy guarantees, November 2026](https://arxiv.org/abs/2611.19008) | Uses exponent-span-dependent precision to preserve classical floating-point error bounds, with experiments in a cuBLAS developer build | Current practical context for precision/cost decisions; matching an error bound is a different contract from a fully rounded exact dot, and GPU performance is not relabeled as RV32 performance |
+
+
+The original 72.47% LUT reduction measures a particular public register-based
+implementation after scaling it to FP64. Polkadot's own README explains that
+it prioritizes simplicity and has not optimized timing. This comparison
+therefore cannot, by itself, establish state of the art. The directly useful
+hardware cost is the incremental cost over the scalar-FPU CPU: the selected V13 adds 4,523
+LUTs (19.47%), 951 flip-flops and 9 DSP blocks at the stated boundary.
+
+[FloPoCo's current operator list](https://flopoco.org/operators_5.1.git.html)
+does not list the older long-accumulator/dot-product operators; the
+[4.1 list](https://flopoco.org/operators_4.1.html) marks FPLargeAcc as broken.
+This is a reproduction obstacle, not evidence that those architectures are
+inferior. A stronger public full-range implementation should be incorporated
+when a comparable configuration can be built and verified.
 
 The scalar expansion implementations adapt published techniques to this RV32
 interface. Their timing is not presented as the performance of upstream
 AVX-vectorized ExBLAS. Existing research predates this project; the evidence
 supports the concrete implementation and comparison, not a claim to have
 invented exact accumulation.
+
+### Independent 2026 matrix-accuracy cases
+
+<!-- BLAS_ACCURACY_BEGIN -->
+
+| Execution | Complete output entries | Entries different from correctly rounded exact reference |
+|---|---|---|
+| Host public xc_gemm | 430,080 | 0 |
+| RV32IM software public xc_gemm | 430,080 | 0 |
+| RV32IM + actual V13 AXI public xc_gemm | 430,080 | 0 |
+| Ordinary FMA host accuracy control | 430,080 | 127,758 |
+
+The experiment uses 168 matrix products from all four unmodified [upstream input families](https://github.com/Reference-LAPACK/grading-the-BLAS/tree/92cc7c553e4b67f695b013e074feb5b19749ae14): sparse tiny outputs, heavy cancellation, positive wide-range products, and inner permutations. Dimensions are 32 and 64, the two smallest sizes in the upstream default grid; all six original scaling parameters 0, 100, 200, 300, 400 and 500 are covered. The fourth family includes its unpermuted input and all ten prescribed inner permutations. Every exact-backend entry equals an independently rounded rational dot product, and all 120 permutation trials preserve every output bit. Ordinary FMA changes at least one output in 120 of those trials. The largest observed exact-result coefficient `abs(error)/(u*(abs(A)*abs(B)))` is 0.978332, at most one; the ordinary-FMA coefficient is 8.59616. A different rounded result does not by itself violate the classical floating-point error bound. This is a published-family accuracy experiment on the stated size subset, not the full upstream 32–1024 grid or a vendor-wide BLAS grade. It makes no GPU or host-runtime speed claim; target speed is measured by the separate matched CPU experiments.
+
+<!-- BLAS_ACCURACY_END -->
 
 ## 6. Current-semester requirements and other students' work
 
@@ -476,9 +570,7 @@ The quick audit executes **no archived executable**:
 
 ```sh
 cd xcal
-python tools/check_ecosystem.py
-python tools/check_optimized.py
-python tools/check_v5.py
+python tools/check_review.py
 ```
 
 It reads archived inputs, ELFs, logs and complete outputs; checks their
@@ -491,6 +583,8 @@ executes the implementation again:
 python tools/reproduce_ecosystem.py
 # With the documented target/RTL tools and pinned SuiteSparse inputs:
 python tools/reproduce_ecosystem.py --rv32emu ../../rv32emu-current --full-software --thermal
+# Optional: measure the generated course peripheral itself.
+python tools/physical_course.py
 ```
 
 Required target/RTL tools are RISC-V GCC, Java 21, sbt 1.13.1, Chisel 7.16.0,
@@ -505,9 +599,16 @@ available when launching their corresponding executables.
 compiler for upstream rv32emu (default `gcc` in its MSYS environment).
 The replay handles native clang-format's embedded Windows/MSYS path conversion.
 
-`reproduce_ecosystem.py` writes current records to `results/v5/ecosystem`,
-preserving the frozen V4 comparison records in `results/ecosystem`.
+`reproduce_ecosystem.py` defaults to RV32IM and V13, and writes new records
+to `results/replay/rv32im`. Published V4/V5 and independent-review records stay
+separate. `--isa rv32imfd --accumulator v5` reproduces the earlier profile.
 `XCAL_ECOSYSTEM_RESULTS` can select a different absolute output directory.
+The measured four-bank alternative is available with `--accumulator v10`.
+Use a separate checkout/build directory when keeping both simulator builds,
+and a separate `XCAL_ECOSYSTEM_RESULTS` directory for its receipts. Its course
+validation covers the public APIs, complete power solve, three-domain
+verification and all three physical seeds; the full thermal AXI solve below
+is specifically the selected V13 run.
 
 The replay automatically downloads and hash-checks the archives linked by [1138_bus](https://sparse.tamu.edu/HB/1138_bus),
 [thermal1](https://sparse.tamu.edu/Schmid/thermal1) and
@@ -515,36 +616,73 @@ The replay automatically downloads and hash-checks the archives linked by [1138_
 The dataset SHA-256 values and RHS provenance are preserved with the evidence.
 `python tools/fetch_datasets.py` performs just this download/verification step;
 an existing archive with different bytes is rejected rather than overwritten.
-For a fresh reconstruction of the clocked comparison platform, first install
-`requirements-refinement.txt`, run `python tools/reproduce_refinement.py`, then
-`python tools/fetch_datasets.py` and `python tools/reproduce_optimized.py --physical`.
-The [tool setup](REFINEMENT_REPRODUCE.md) lists the pinned compiler and CAD
-versions. These steps generate the libraries, complete application inputs and
-baseline CPU models needed by the following comparisons. Then run
-`tools/benchmark_residuals.py --matrix NAME` for each of the three names and
-`tools/compare_full_hardware.py` for the complete public-hardware comparator.
-`python tools/benchmark_certificates.py` measures the complete public verifier
-on the same clocked CPU, using both API backends. Once those frozen inputs exist,
-the current hardware controls and cheaper certificates are replayed with:
+To rerun the current matched CPU comparisons, install the pinned compiler and
+CAD tools in [tool setup](REFINEMENT_REPRODUCE.md). The public archives supply
+hash-checked input data and independent expected outputs. Preparation rebuilds
+the numerical libraries and programs from source; it does not execute an
+archived program. These commands do not require replaying every historical
+experiment first:
 
 ```sh
-python tools/test_acc_v5.py
-# Repeat build/run for parallel, serial, v4_parallel, no_normal_cache, no_trim:
-python tools/evaluate_v5.py --variant parallel build
-python tools/evaluate_v5.py --variant parallel run
-# Repeat physical for parallel, serial and v4_parallel:
-python tools/evaluate_v5.py --variant parallel physical
-python tests/test_adaptive_verify.py
-# Repeat for --method interval, gamma and adaptive_coarse:
-python tools/benchmark_counterdesign.py --method adaptive
-python tools/benchmark_counterdesign.py --method adaptive --platform isa
-python tools/archive_v5.py
-python tools/check_v5.py
+# Rebuild the scalar CPU/FPU, then test and time the repaired competitors.
+python tools/review_competitors.py prepare
+python tools/review_competitors.py test
+python tools/review_competitors.py solve
+python tools/review_competitors.py residual --matrix 1138_bus
+python tools/review_competitors.py residual --matrix thermal1
+python tools/review_competitors.py residual --matrix bcsstk18
+
+# Recompile all seven native workloads, including target math, and verify
+# every loaded byte against the controls before running new hardware.
+python tools/evaluate_v5.py --variant v13 prepare
+python tools/test_acc_v5.py --module v13
+python tools/evaluate_v5.py --variant v13 build
+python tools/evaluate_v5.py --variant v13 run
+python tools/evaluate_v5.py --variant v13 physical
 ```
+
+The hardware driver retains its original filename, `evaluate_v5.py`, while
+sharing one implementation across the later variants. Use `--variant v10`
+and `--module v10` to replay the four-bank alternative. Preparation is common
+to the variants. Recompiled ELFs may contain different temporary symbol names;
+their loaded bytes, entry points and segment properties must match the controls.
+The seven native workloads and 29 repaired-comparator executables are checked
+this way in the current evidence.
+
+New comparator records go to `results/replay/review`; new hardware records go
+to `results/replay/hardware`. `XCAL_REVIEW_RESULTS` and
+`XCAL_HARDWARE_RESULTS` override those destinations. The published records in
+`results/review` remain separate. The arithmetic-vector tests use Icarus Verilog;
+the full CPU uses Verilator, and physical implementation uses Yosys/read_slang
+and nextpnr-ecp5. The complete comparator solves and three physical seeds take
+longer than the short API tests.
+
+The external matrix-accuracy experiment uses the public [Grading the BLAS](https://github.com/Reference-LAPACK/grading-the-BLAS)
+generators at commit `92cc7c553e4b67f695b013e074feb5b19749ae14`:
+
+```sh
+git clone https://github.com/Reference-LAPACK/grading-the-BLAS ../../grading-the-BLAS
+git -C ../../grading-the-BLAS checkout --detach 92cc7c553e4b67f695b013e074feb5b19749ae14
+python tools/test_blas_accuracy.py --upstream ../../grading-the-BLAS --runner build/ecosystem/xcal-rv32 --course-records results/replay/rv32im
+```
+
+On Windows, the runner has an `.exe` suffix. This rebuilds isolated host and
+RV32IM libraries and calls `xc_gemm`; the earlier course replay supplies the
+actual RTL runner. Upstream input generators are used unchanged and are not
+redistributed. Standard-library random distributions can vary between host
+toolchains, so the archive preserves every actual input byte for the audit.
+The independent checker recomputes all output entries with exact dyadic
+integers and Python `Fraction`, including all tested permutations.
+
+The earlier baseline reconstruction remains documented in
+[REFINEMENT_REPRODUCE.md](REFINEMENT_REPRODUCE.md). It includes the ordinary-FMA,
+Polkadot and earlier architecture controls. Adaptive verifier tests are available
+through `tests/test_adaptive_verify.py`; `tools/benchmark_counterdesign.py`
+preserves the matched interval, initial/coarse-bound and public-API comparisons.
 
 Frozen HDL commands are relocated through their relative source manifests;
 reproduction does not require this author's Windows checkout path.
-After all three evidence checkers pass,
+After `check_review.py` and its three historical-control audits pass,
 `python tools/render_ecosystem.py` regenerates the current tables and figures
 (the figure renderer additionally requires Matplotlib).
 On Windows the large synthesis uses the same 64 MiB stack reservation as the
@@ -558,7 +696,7 @@ stack (`ulimit -s 65536`) handles the same deep synthesis recursion.
 The long thermal run simulates each actual device clock; its host duration
 is not a measurement of the target processor's real-time speed.
 
-[Raw current evidence](../xcal/results/v5) includes input/solution
+[Raw current evidence](../xcal/results/review) includes input/solution
 archives, source versions, generated Chisel/RTL, simulator artifacts and
 logs. [V4 controls](../xcal/results/ecosystem) and
 [earlier controlled performance evidence](../xcal/results/optimized)
@@ -567,6 +705,66 @@ are versioned rather than edited to appear identical to a later packaging
 change.
 
 ## 9. Development record for this refinement
+
+The independent review of `1038f01` found defects that the earlier summary
+had missed. Git had normalized CRLF files after the evidence was measured,
+so a clean checkout failed its hash checks. A byte-only commit restores the
+measured representation without changing program tokens. Three exact-software
+adapters also restarted signed-zero cancellation fallback from advanced
+pointers. They now restart from the caller's original vectors; independent
+full-range tests cover positive, negative, non-unit and zero strides on host
+and clocked RV32. New timing records replace those buggy-adapter comparisons. A further range-guard
+fix allows exact zero products without forcing the entire dot product through
+the fallback. The repaired software is therefore stronger on thermal boundary
+rows; its faster results reduce the claimed hardware speedup. Original and
+zero-aware guards are both retained when selecting the fastest valid result.
+Upstream xsum also receives compiler builtins, as in its optimized complete-solve
+build; the report does not attribute that improvement to the cancellation fix.
+
+The previous default guest required F/D instructions although the course core
+is RV32IM. The current default compiles every guest numerical object to
+RV32IM, disables F/D in official rv32emu, and checks executable instructions.
+The CLI also reuses the certificate already returned by a successful
+certified solve, eliminating a redundant complete verification pass.
+
+Hardware refinement tried eight concrete alternatives. V6 uses exact word
+maps to bound first readout; V7 adds four accumulator words per cycle; V8
+removes a redundant parallel-multiplier stage. V9 combines wider updates,
+fused multiplication and a shared add/subtract datapath. Its actual critical
+path revealed a request-address mux feeding arithmetic RAM reads. V10
+registers context-word read addresses, reducing LUTs and making all three
+full-CPU seeds pass without changing the measured arithmetic workload cycles.
+V11 measures a two-bank update between the one-word and four-bank designs.
+
+Routing the actual generated course peripheral exposed a separate V8 timing
+failure. V12 applies both the registered read address and shared arithmetic
+to the one-word design: its peripheral passes, but its full CPU misses one
+seed. V13 removes that extra arithmetic change. V13 passes all three 25 MHz
+seeds at both boundaries, while preserving V8 application cycles. The full CPU costs
+six more LUTs and eight more flip-flops than V8; the course peripheral saves
+458 LUTs. V13 is the selected integration; V10 remains the faster alternative.
+The subsequent V10 course replay also passes its three physical seeds, using
+7,345 peripheral LUTs versus V13's 6,304. Its lower full-CPU solve cycle count
+comes with higher area at both boundaries. Every failed seed remains visible. Users build one selected
+device and do not assemble these experimental versions.
+
+A fresh Git clone first rebuilt the host package and a newly cloned, pinned
+official rv32emu for the V8 course replay. After the timing repair, a second
+fresh project clone at `76bb17d` rebuilt V13 from committed source with no
+copied build files. That second replay reused the clean pinned upstream
+checkout and installed toolchain caches. Both passed 14 RV32IM applications,
+20 file workflows, adaptive contracts and installed calculus/matrix consumers,
+with no tracked changes in either source tree. Long complete solves have
+their own records and are not inferred from these short tests. A third clean
+Git checkout at `c035c55` completes the same short course checks for V10 and
+routes its actual generated peripheral. It reuses the pinned upstream and
+caches; the build-only adjustment accepts two static bank-generate lint
+warnings without changing measured numerical RTL. Nine repaired
+software comparators also passed 74,790 additional host cases covering
+special values, subnormals, range-guard boundaries and five stride combinations.
+
+The remainder of this section records the earlier refinement that created
+the reusable interface and the controls retained by this review.
 
 The review found a weak link to the current course runtime, inconsistent
 backend selection for vector sums, no ordinary file-oriented interface, and
@@ -607,7 +805,7 @@ one benchmark driver and one independent property-test harness, removed their
 duplicate C entry points, and retained their original measured source versions.
 The new public API adds no allocations and leaves both frozen exact CLI ELFs
 byte-identical. The installed consumers and standard-RV32 software/AXI fallback
-tests cover the resulting package. The selected V5 unit additionally passes
+tests cover the resulting package. The earlier V5 unit additionally passed
 206,513 interface commands in each multiplier configuration and 35 complete
 application/control executions. Retained controls include the initial FMA
 prototype's expensive thermal fallback and a V4-parallel timing failure.
