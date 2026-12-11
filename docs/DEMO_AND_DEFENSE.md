@@ -19,9 +19,8 @@ Every group member must appear and explain their actual contribution. Use the ti
 | 24–26 min | Run the source/evidence checker. Show one full integer-product output, one clocked-CPU log and the matching software/hardware output. |
 | 26–28 min | Attribute established algorithms and upstream software. Explain the actual implementation contribution, intended users, supported contracts and each member's contribution. |
 
-For long simulations, identify the command and its saved receipt. Distinguish
-showing a recorded result from executing a live run. Do not read every digit
-or test count to fill time; explain what the evidence establishes.
+For long simulations, show the command and its saved receipt. Identify live
+runs and recorded results, and explain what each measurement establishes.
 
 ## Defense questions
 

@@ -55,6 +55,8 @@ def main():
         ("package.json", ROOT / "results/replay/package.json"),
         ("files.json", ROOT / "results/replay/files.json"),
         ("files.zip", ROOT / "results/replay/files.zip"),
+        ("applications.json", ROOT / "results/replay/applications.json"),
+        ("applications.zip", ROOT / "results/replay/applications.zip"),
     ]:
         files["validation/" + name] = path
     for backend in ("software", "custom1", "software-lto"):
@@ -79,6 +81,7 @@ def main():
                     ".exe",
                     ".zip",
                     ".h",
+                    ".map",
                 )
             ):
                 files[label + "/" + path.relative_to(directory).as_posix()] = path

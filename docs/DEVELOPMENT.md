@@ -30,6 +30,14 @@ residual. For its discrete operator, the infinity-norm inverse bound is
 (n+1)^2/8. This makes the final temperature certificate traceable to the input
 integrals, conversion and solve.
 
+The vector API's former PCG loop accumulated rows in separately rounded
+32-product blocks. It now calls the same exact-row core as the sparse API,
+preserving its 6n Jacobi workspace and unsorted/duplicate-entry contract.
+IC(0) retains its sorted unique-column requirement. A shared private reduction
+interface replaces duplicated software/CUSTOM-1/MMIO dispatch. CSR validation
+occurs at public entry; certified iterations reuse immutable matrix data and
+check new solution values before computing their certificate.
+
 This application exposed a stopping-rule defect: a normwise PCG criterion could
 stop before the promised componentwise certificate was satisfied. Certified
 and ordinary PCG now share the iteration engine while applying their respective
@@ -48,7 +56,14 @@ when that method is used. Interval initialization already produces exact zero,
 so separate zero assignments and pre-zeroed array allocation were removed where
 all fields are initialized. Integer powers use repeated squaring; exact
 half-integer powers use a square root and integer powers. Neither optimization
-stores a previously computed integral answer.
+stores a previously computed integral answer. The interval-power routine also
+serves tail bounds, replacing a duplicate implementation.
+
+Failure injection checks a cached decimal literal across a failed precision
+upgrade and successful retry. It exposed an unchecked initial allocation in
+upstream libbf's parser. The generated portability patch routes that failure
+through the existing cleanup; the pinned upstream source remains unchanged.
+Cache precision is committed only after successful value construction.
 
 Bare-metal RV32 builds now use direct static addressing. The original shared
 host-library setting also enabled PIC on RV32, introducing GOT loads although
@@ -104,8 +119,16 @@ The first reduction test revealed that libbf's integer-rounding operation can
 report underflow when a fraction rounds to integer zero. That status is
 irrelevant for this particular integer reduction and is handled locally; the
 ordinary arithmetic underflow checks remain. The elementary contract now checks
-6,257 cases, including large exponents and log(2) boundaries, against independent
+6,331 cases, including large exponents and log(2) boundaries, against independent
 upstream directed evaluations.
+
+Interval negation now swaps endpoint ownership in place; interval addition
+reuses its endpoint buffers and libbf's existing alias handling. Both preserve
+the result checks. An isolated RV32 comparison reduced the tested instruction
+counts by 0.04–0.31% and the integration executable by 432 bytes, with unchanged
+heap peaks. Sixty-four directed-reference cases cover overlapping operands,
+zero, large and tiny values, and changing limb sizes. The final replay includes
+these storage changes.
 
 ## Exact products and the course hardware
 
@@ -137,10 +160,10 @@ the competitor more opportunity to satisfy the contract; no case was removed.
 The initial 300-second invocation budget was extended uniformly to 1,800 seconds
 when the 512-bit oscillatory case exhausted it. All numerical cases and goals
 stay fixed. This includes the slow results in the comparison; it changes no
-instruction count for a completed execution. Identical completed FLINT runs
-retain their exact executable and original source snapshot. The audit verifies
-its compiled inputs, generated headers, library hashes and numerical corpus
-against the final build before accepting that reuse.
+instruction count for a completed execution. The final replay also gives
+FLINT reusable Genz constants at the requested callback precision. Both
+competitors retain constants across nodes and calls. This changes FLINT's
+executable, so all final candidates and measurements are executed anew.
 
 Both libraries also run with LTO, including GMP and MPFR. FLINT's default
 archive packaging merges objects with ld -r, which corrupts LTO sections when
@@ -148,10 +171,29 @@ LTO is supplied only through CFLAGS. Its --enable-lto option selects individual
 objects; a response file handles the long archive argument list on Windows.
 The numerical algorithms are unchanged.
 
+## Whole-program effect of the second review
+
+Relative to the [first reviewed implementation, 913d301](https://github.com/dots0101/xcal-riscv/tree/913d30148129cdb956c0aa84c218d4e12f0a9ef7),
+the same five programs on the same V13 clocked CPU use fewer cycles:
+
+| Program | Software cycle reduction | CUSTOM-1 cycle reduction |
+|---|---|---|
+| Root x^3−2, 1,024 bits | 7.59% | 8.64% |
+| Gaussian integral, 512 bits | 29.45% | 18.22% |
+| Finite PV, 256 bits | 18.34% | 18.49% |
+| Cauchy improper integral, 256 bits | 44.74% | 44.70% |
+| Coupled heat solve, 7 unknowns | 13.85% | 13.72% |
+
+The old and current evidence archives retain the complete cycle logs and
+accuracy checks. These percentages compare successive implementations; the
+report separately compares software and CUSTOM-1 within the current revision.
+Improving software can reduce the relative hardware speedup while making both
+versions faster, as the Gaussian case demonstrates.
+
 ## One current documentation path
 
-The README, Chinese guide, English report and reproduction guide describe the
-same API and measured revision. Superseded refinement reports and their renderers
-were removed from the active tree. Historical experimental evidence remains
-pinned for comparison. AI assisted implementation, tests, review and writing;
-established mathematics and upstream software retain their attribution.
+Superseded refinement reports and their renderers were removed from the active
+tree. Dependency-closure checks removed 44 unreferenced experiment scripts;
+unique tests and current reproducibility entry points remain. Project C sources
+and headers use the checked-in formatting convention. The README leads to the Chinese guide, English report and reproduction
+guide. Historical experiments remain pinned to their measured revisions.

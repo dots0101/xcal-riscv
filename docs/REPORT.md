@@ -1,27 +1,32 @@
-# Xcal: native certified calculus and exact arithmetic on RISC-V
+# Xcal: certified numerical calculus on RV32IM
 
-Xcal is an installed C library and command-line tool for real expression
-evaluation, derivatives, finite and improper integrals, Cauchy principal values,
-and bracketed roots. Numerical evaluation, error control and convergence
-checks execute on RV32IM. The same library uses the project's XACC hardware
-for sufficiently large integer products in multiprecision arithmetic.
+Xcal computes real function values, derivatives, definite and improper
+integrals, Cauchy principal values and bracketed roots. Its C API returns an
+interval containing the answer and checks the requested error tolerance.
+The same library runs on a host, standard RV32IM, or RV32 with the XACC exact
+accumulator connected through CUSTOM-1 instructions or AXI.
 
-The main measured advance is a compact native implementation with low setup
-cost: across six 512-bit certified integrals, the tested FLINT 3.6.0 port needs
-**1.24–16.10× as many cold-process RV32IM instructions as Xcal**. Linked
-code and initialized data total **343,736 bytes versus 6,892,636 bytes**. FLINT wins
-the repeated-call tests. The tables below include every case and distinguish
-these operating conditions.
+Across 63 fixed public Genz/FLINT problems at 128 and 512 relative bits,
+Xcal and FLINT 3.6.0 satisfy every output contract in both matched RV32IM
+builds. Xcal's integration client uses **374,052 bytes of linked text and data,
+94.58% less than FLINT**; matched LTO preserves a 95.00%
+reduction. At 512 bits, FLINT's cold instruction count is **3.18 times
+Xcal's by geometric mean** (3.16 with LTO). The 128-bit cold ratio
+is 0.934; FLINT leads repeated-call throughput. On the complete clocked
+CPU, reusing XACC for integer products
+reduces root-solving cycles by **17.66%** and Gaussian-integration cycles
+by **8.91%**, with identical output bounds.
 
-The original exact-reduction engineering applications remain available in the
-same library. Their power-system and thermal results belong to the
-[pinned matrix-era report](https://github.com/dots0101/xcal-riscv/blob/b4032e7d2b696028fc30cc491c06be194886ed3d/docs/REPORT.md).
-Current calculus measurements are new executions of the revised source.
+The intended use is a small native numerical component whose caller needs an
+error bound: a threshold decision near a root, an integral affected by
+cancellation, or an uncertain source term in a simulation. The
+[heat example](../xcal/examples/heat_pipeline.c) carries enclosed source
+integrals through a sparse linear solve to a final temperature error bound.
 
-## 1. Reusable behavior and numerical contract
+## Numerical interface
 
 ```sh
-xcal eval 'exp(x)-1' 1e-100 128 --relative
+xcal eval 'x-0.1+1e-100' 0.1 128 --both
 xcal differentiate 'sin(x)*log(1+x)' 0.25 128 3 --both
 xcal integrate 'exp(-x*x)' 0 1 128 --both
 xcal integrate '1/sqrt(x)' 0 1 128 --both
@@ -31,489 +36,494 @@ xcal pv-infinity 'x/(1+x*x)' 128 --both
 xcal root 'x^3-2' 1 2 128 --both
 ```
 
-`pv NUMERATOR A B POLE` means the principal value of
-`NUMERATOR(x)/(x-POLE)`. The numerator's removable divided difference is
-handled automatically. `pv-infinity` means the symmetric limit over [-R,R].
-Ordinary improper integration separately establishes convergence on each side.
-Thus the ordinary whole-line integral of `x/(1+x*x)` is rejected, while its
-symmetric principal value is zero. An interior pole is not silently converted
-to an infinity principal value.
+Expressions use one variable `x`, decimal/scientific notation, parentheses,
+`+ - * /`, and right-associative powers `^` or `**`. Powers bind more tightly
+than a leading sign: `-x^2` means `-(x^2)`. Constants are `pi`, `e` and
+`gamma` (the Euler–Mascheroni constant).
 
-Successful certified operations return an interval [L,U] containing the
-mathematical answer. For requested precision b and width W=U-L:
-
-| Policy | Required width |
+| Function group | Names |
 |---|---|
-| Absolute | W ≤ 2⁻ᵇ |
-| Relative | W ≤ 2⁻ᵇ min(|L|,|U|), with zero excluded, or exact [0,0] |
-| Both | Both inequalities above |
-| Mixed, the default | Both if zero is excluded; absolute otherwise |
+| Arithmetic | `add`, `sub`, `mul`, `div`, `pow`, `abs`, `sqrt`, `cbrt`, `root(value,n)` |
+| Exponentials/logarithms | `exp`, `exp2`, `expm1`, `log`/`ln`, `log2`, `log10`, `log1p`, `li` |
+| Trigonometric | `sin`, `cos`, `tan`, `sec`, `csc`, `cot`; inverses `asin`, `acos`, `atan`, `asec`, `acsc`, `acot`; `atan2` |
+| Hyperbolic | `sinh`, `cosh`, `tanh`, `sech`, `csch`, `coth`; inverses `asinh`, `acosh`, `atanh`, `asech`, `acsch`, `acoth` |
+| Removable singularities | `sinc(x)=sin(x)/x`, `exprel(x)=(exp(x)-1)/x`, both equal to 1 at zero |
 
-The CLI exposes `--absolute`, `--relative`, and `--both`, and prints its
-`accuracy_goal`. Width, rather than just midpoint error, is constrained.
-Working precision increases when necessary. Decimal arguments are parsed
-directly as directed intervals; cancellation can trigger higher-precision
-reparsing. Output decimals round outward and are parsed back to verify the
-printed accuracy contract.
+`li` denotes the real logarithmic integral. Each operation checks its real
+domain. Custom C functions supply interval Taylor coefficients through the
+[`xc_taylor_function` contract](../xcal/include/xc_enclosure.h).
 
-The C interface preserves caller-supplied input uncertainty. It exposes
-`xc_mp_context`, `xc_mp_interval`, `xc_expression`, and the enclosed operations
-in [xc_enclosure.h](../xcal/include/xc_enclosure.h) and
-[xc_expression.h](../xcal/include/xc_expression.h).
-`context.accuracy = XC_MP_BOTH` selects both tolerances.
-The installed [C example](../xcal/examples/enclosed_client.c) uses public
-headers only. A context owns its expression and arithmetic caches; callers
-destroy expressions before ending their context and use distinct contexts
-across threads. This makes software contexts independent; a hardware backend
-additionally needs exclusive ownership of the shared XACC state. The platform
-serializes access or saves/restores that state around other users, as specified
-by the [AXI driver](../xcal/include/xc_acc_mmio.h). Separate numerical contexts
-alone are not a hardware synchronization mechanism.
+`pv numerator a b c` integrates `numerator(x)/(x-c)` in the Cauchy principal
+value sense. `pv-infinity` takes the symmetric limit over [-R,R]. Ordinary
+improper integration checks the two tails separately. For example,
+`x/(1+x*x)` has symmetric principal value zero and divergent one-sided tails.
 
-`--estimate` selects the earlier approximate API and labels its result
-accordingly. Binary64 vector/matrix APIs remain useful estimates and exact
-reductions; the new scalar enclosure contract does not silently extend to
-every legacy vector algorithm.
+For output [L,U], W=U-L and requested precision b:
 
-Root finding accepts a bracket and returns an enclosure of a root. A
-`unique_root` flag records whether uniqueness was proved. This API does not
-enumerate all zeros of an arbitrary expression. Domain failure, an unavailable
-tail proof, or exhaustion of the panel/iteration budget returns a nonzero
-status instead of a success-shaped approximate answer. The CLI has a 4,096
-panel budget; library callers choose their own budget.
-
-## 2. Architecture and mathematical basis
-
-There is one CMake-built `libxcal.a`, with software, CUSTOM-1 and AXI-MMIO
-backend selections. Bundled libbf supplies arbitrary-precision primitives;
-bundled musl supplies binary64 functions. Both compile into the target.
-Newlib supplies target allocation and I/O. FLINT, SymPy and Python are used
-for testing and comparison, never to answer an emulated target's numerical call.
-
-The public multiprecision ABI uses 32-bit limbs on hosts and RV32. CMake keeps
-the pinned vendor source intact and generates explicit portability fixes:
-an integer-pointer adapter, defined copies of empty values, and an NTT choice
-consistent with the limb width even when a host compiler enables AVX2.
-
-| Component | Responsibility |
+| Policy | Acceptance condition |
 |---|---|
-| `xc_expression.c` | Whitelisted expression parser and reusable expression graph |
-| `xc_interval.c`, `xc_elementary.c` | Directed interval arithmetic and elementary enclosures |
-| `xc_taylor.c`, `xc_special_interval.c` | Interval derivative coefficients and special functions |
-| `xc_enclosure.c` | Global integration error control, evaluation, derivatives, roots and finite PV |
+| `--absolute` | W <= 2^-b |
+| `--relative` | W <= 2^-b min(abs(L),abs(U)), with zero excluded or [L,U]=[0,0] |
+| `--both` | Both conditions above |
+| Default `mixed` | Both when zero is excluded; absolute width when zero is included |
+
+The CLI accepts requested precisions from 32 to 1,000,000 bits and derivative
+orders from 0 to 256.
+
+Decimal inputs denote exact decimal numbers. The CLI reparses them when
+working precision increases. C callers supply intervals with their own input
+uncertainty. Printed decimal endpoints are rounded outward and checked again.
+Successful results have `guarantee: enclosure`; the explicit `--estimate`
+mode uses the library's approximate algorithms. Invalid domains, unproved
+tails and exhausted work budgets return a nonzero status.
+
+Root queries take a bracket and return a root enclosure. `unique_root` records
+whether the derivative test establishes uniqueness in that bracket. The
+library provides numerical answers rather than symbolic antiderivatives or
+enumeration of every root of an arbitrary expression.
+
+## One implementation stack
+
+```text
+CLI / installed C application
+  expression graph → interval elementary functions and Taylor coefficients
+  integration / differentiation / PV / root enclosure
+  32-bit-limb multiprecision arithmetic
+    RV32IM integer arithmetic OR XACC complete integer products
+
+heat source integrals → bounded binary64 loads → shared CSR PCG
+  exact residual + load uncertainty → temperature error bound
+```
+
+`libxcal.a` contains both scalar calculus and binary64 vector/sparse APIs.
+Static linking extracts the operations used by an application. The target
+dependencies are the pinned libbf arithmetic implementation, selected musl
+math routines and newlib allocation/I/O. Python, SymPy and host FLINT supply
+independent reference answers. The competing FLINT integration library is
+separately cross-compiled and executes on RV32IM under the same runner.
+
+| Source | Responsibility |
+|---|---|
+| `xc_expression.c` | Expression parser, node ownership and reusable values |
+| `xc_interval.c`, `xc_elementary.c` | Directed arithmetic and bounded elementary series |
+| `xc_taylor.c`, `xc_special_interval.c` | Interval derivative coefficients |
+| `xc_enclosure.c` | Adaptive error control, derivatives, roots and finite PV |
 | `xc_analytic.c`, `xc_gauss.c` | Analytic-domain bounds and certified Gauss rules |
-| `xc_tail.c` | Improper endpoint/tail bounds and infinity PV |
-| `xc_mp_acc.c` | Exact multiprecision products through existing XACC hardware |
-| `examples/calculus_command.c` | Shared command interface and checked decimal output |
+| `xc_tail.c` | Endpoint/tail majorants and infinite PV |
+| `xc_mp_acc.c` | Complete integer products using XACC |
+| `xc_sparse.c`, `xc_verify_adaptive.c` | Shared PCG and residual certificates |
+
+An expression owns its point-evaluation workspace. Constants are retained at
+the working precision and recomputed when it changes. High-order coefficient
+arrays are allocated only for the Taylor path. `bf_init` already constructs
+exact zero, so the implementation does not allocate a second zero value for
+every freshly initialized coefficient. Context destruction releases the
+expression, Gauss and elementary caches. A context and its expressions belong
+to one caller at a time; sharing the hardware accumulator requires serialized
+ownership or saving its state.
+
+Negation swaps endpoint ownership in place. Addition updates independent
+endpoint buffers, using libbf's alias handling within each sum. Operations
+with cross-endpoint dependencies retain temporary outputs until both bounds
+have been formed. This reuses storage without changing the error contract. Integer powers share
+one alias-safe interval implementation across ordinary expressions and tail
+bounds. A failed literal or constant construction invalidates its cache;
+retrying at an earlier precision cannot reuse the failed value.
+
+The binary64 PCG entry points share one whole-row exact reduction and one
+iteration engine. The Jacobi path retains its 6n-word workspace and accepts
+unsorted or duplicate CSR entries; IC(0) requires sorted, unique columns.
+Immutable matrix data is checked at entry. Certified iterations check the
+new solution before residual evaluation and reuse the resulting certificate.
+Application arrays use uninitialized storage only where every element is
+assigned before its first read.
+
+## Error bounds and arithmetic cost
 
 ### Finite integration
 
-Every accepted panel has a proved remainder, in addition to arithmetic error.
-For analytic expressions, a complex disk encloses the function and establishes
-that the relevant branch is valid. A contained Bernstein ellipse gives the
-Gauss remainder bound
+Each panel combines a quadrature value, directed arithmetic error and a proved
+remainder. For analytic expressions, complex disks establish a valid analytic
+domain. An inscribed Bernstein ellipse gives the Gauss remainder bound
 
-`64 h M / [15 (rho²−1) rho^(2n−2)]`,
+`64 h M / [15 (rho^2-1) rho^(2n-2)]`,
 
 where h is panel half-width, M bounds the function on the ellipse and n is
-the number of nodes. The implementation adapts the radius and chooses among
-16, 24, 32, 48, 64, 96 and 128 nodes. This is an established Gauss bound,
-documented with its assumptions in the
-[FLINT integration algorithm notes](https://github.com/flintlib/flint/blob/main/doc/src/algorithms/ball-arithmetic/integration.md).
-Interval Taylor integration supplies the alternative for supported expressions
-that do not use this analytic path.
+the node count. The implementation selects 16, 24, 32, 48, 64, 96 or 128 nodes
+and adapts the disk radius. The bound is
+[Trefethen's Theorem 19.3](https://people.math.ethz.ch/~hiptmair/Seminars/RAP_22/TRE13.pdf#page=153),
+written for n nodes; the theorem uses n+1 nodes.
 
-The adaptive controller checks the summed enclosure, including rounding.
-Panel budgets share the global error allowance; they are refreshed as needed
-when the number of panels grows. Assigning allowance only in proportion to
-interval length proved unnecessarily expensive near algebraic endpoint
-singularities. Equal shares restored the 512-bit `1/sqrt(x)` endpoint case
-within the existing panel budget. Relative goals are tightened for small
-answers, and unresolved zero-containing intervals cannot satisfy strict
-relative accuracy.
+To see the constant and exponent, expand the normalized integrand in Chebyshev
+polynomials: its coefficients satisfy `abs(a_k)<=2M rho^-k`. Gauss integrates
+degrees below 2n exactly, and symmetry cancels odd terms. For even k>=2n>=4,
+`abs(integral T_k)=2/(k^2-1)<=2/15`, while positive weights summing to two give
+`abs(Q_n(T_k))<=2`. Summing `(64/15)M rho^-(2n+2j)` over j>=0 and multiplying
+by h gives the stated remainder. Interval Taylor integration handles the
+other supported expression paths.
 
-The Gauss tables contain 2,304-bit node brackets and 2,048-bit weight brackets
-as binary limb arrays. `tools/gauss_tables.py` verifies them using integer
-Legendre-polynomial sign tests, derivative variation bounds and weight bounds.
-The 408 disjoint root brackets establish completeness for the included rules;
-the generated C bytes are checked against the certificate. mpmath is used only
-when regenerating candidates, not by the certificate verifier or the target.
+The controller sums all panel enclosures and checks the requested full-width
+condition. A relative request first needs an absolute work budget in the
+answer's scale. A range bound supplies an initial scale; the quadrature centers
+then refine it even when a loose remainder makes the full enclosure cross
+zero. These estimates schedule work. The final enclosure alone decides
+acceptance. Arithmetic precision increases when rounding dominates; subdivision
+and tighter panel remainders address truncation error.
 
-### Elementary functions and improper integration
+This distinction matters for `integral_0^10000 x^1000 exp(-x) dx`, whose answer
+is about 4.02387e2567. Requiring an absolute 2^-128 remainder would spend
+thousands of unnecessary mantissa bits on a 128-bit relative request.
 
-The elementary layer reduces logarithms around cached `log(j/32)` values and
-uses a bounded atanh series. Its arithmetic error, input interval width and
-remaining series tail are included. For exponential and trigonometric point
-evaluations, a correctly rounded lower result and one-ulp upper bound avoid a
-second transcendental evaluation; interval extension uses explicit derivative
-bounds. A bounded allocation cache reduces repeated small-limb allocations.
-All caches are released by `xc_mp_end`.
+For localized hyperbolic peaks, inversion uses the geometry of `cosh` directly.
+For real center c and disk radius R, if abs(c)>R then
 
-Improper integration proves a majorant over the entire omitted tail or
-endpoint interval. Supported structural families include polynomial/rational,
-exponential decay, logarithmic/algebraic endpoints and specified oscillatory
-forms. Oscillatory monomial-phase tails use substitution and repeated
-integration by parts with an explicit remainder. Rational reciprocal
-transformations can convert an infinite tail to a finite interval. Original
-divisor-domain checks survive algebraic cancellation.
+`abs(cosh(z)) >= sinh(abs(c)-R)`.
 
-Finite PV integrates the regularized divided difference plus the exact
-logarithmic correction, enclosing the pole value and derivatives. Infinite
-PV pairs `f(x)+f(-x)` and proves convergence of that paired tail. Ordinary
-one-sided behavior at the origin is still checked.
+For R<=1, `abs(cosh(u+iv))^2 = sinh(u)^2+cos(v)^2 >= cos(R)^2`.
+Either positive bound proves analyticity of `sech` and bounds its magnitude.
+The same rule handles `g/cosh(f)^n` for positive integer n. Taking a loose disk
+around `cosh` and then inverting that disk loses this information and forces
+needless subdivision far from a peak. The public three-spike case exercises
+the direct bound.
 
-These are proofs for supported expression structures, not a decision procedure
-for convergence of every possible elementary expression. More samples alone
-never count as a tail proof.
+The Gauss table stores 2,304-bit node brackets and 2,048-bit weight brackets
+as binary limbs. `tools/gauss_tables.py` checks all 408 nodes with exact integer
+Legendre sign tests, derivative variation bounds and weight bounds, then checks
+the generated C bytes. The 408 disjoint brackets establish completeness for
+the selected rules.
 
-## 3. Why the RISC-V hardware matters
+### Elementary functions
 
-The XACC circuit already represents an exact binary64 sum of products. A large
-integer can be split into exactly representable 53-bit pieces. Scaling each
-piece by 2⁻¹⁰²² keeps nonzero operands normal; the cross products then accumulate
-without intermediate rounding. Reading the accumulator's integer words yields
-the complete integer product. This reuses the same RTL for general
-multiprecision arithmetic.
+A point enclosure needs an error bound, rather than the unique correctly
+rounded last bit in a prescribed direction. The upstream faithful-rounding
+contract returns one of the two adjacent p+4-bit values. An allowance of one
+ulp on each side encloses the exact result, including binade boundaries; the
+endpoints then round outward to p bits. This removes Ziv retries from the point
+path. Exact zero arguments retain their exact values. Zero or exceptional
+rounded outputs use the directed fallback.
 
-The current adapter accepts 1–63 32-bit words per operand, up to 2,016 input
-bits, and returns every output word. Production dispatch uses a conservative
-24-word minimum; smaller or larger products use the library's ordinary
-multiplication paths. Full-CPU calibration measured the crossover near 16
-words and increasing benefit at 20, 24, 32, 48 and 63 words. The production
-threshold avoids relying on a marginal crossover measurement.
+Logarithms reduce around cached `log(j/32)` and evaluate a bounded atanh series.
+Exponentials at medium precision use `x=m log(2)+16q`, with `0<=q<=1/16`.
+After enclosing `exp(q)`, four directed squares and an exact power-of-two scale
+recover `exp(x)`. The reduction itself uses an interval for log(2).
 
-All 3,969 rectangular operand sizes were checked with random, all-ones, zero
-and sparse patterns: **15,876 complete products**, each matching an independent
-Python integer multiplication. These executions use official rv32emu with the
-actual V13 Chisel/AXI peripheral. Complete calculus programs are additionally
-executed on the clocked V13 CPU; CUSTOM-1 and software outputs must match byte
-for byte.
+The Taylor polynomial is evaluated in blocks of four or six terms. Within a
+block, factorial ratios are small exact integers. Horner evaluation between
+blocks uses q^m, so full multiprecision products grow approximately with the
+block count plus block size, rather than the number of Taylor terms. With N
+terms, the omitted tail is below `2/(16^N N!)`. All terms are positive; each
+term's arithmetic path has at most 4N roundings. For unit roundoff bounded by
+u=2^-p, `gamma_(4N)<8Nu`; the implementation uses the wider absolute allowance
+64Nu, adds `2 width(q)` for input uncertainty and includes the tail. The
+remaining cases use the upstream directed elementary implementation.
 
-## 4. Strong external comparison
+Exact integer powers use repeated squaring. An exponent n/2 with integral n
+uses a square root followed by integer powers, preserving the positive-real
+domain condition and avoiding a logarithm/exponential pair. Polynomial degree
+and constant-subtree status are determined when parsing the expression.
 
-The comparator is FLINT 3.6.0's certified `acb_calc_integrate`, linked with
-GMP 6.3.0 and MPFR 4.2.2. Both programs are native RV32IM, built with GCC 15.2,
-`-O3`, function/data sections and linker garbage collection, and run through
-the same official rv32emu executable. FLINT's integrands are direct C callbacks;
-Xcal includes its reusable expression evaluator. Both methods must contain a
-much tighter independent reference enclosure and meet absolute and relative
-width ≤ 2⁻ᵇ.
+Integer squares compute each off-diagonal limb product once, double their
+sum and add the diagonal: n(n+1)/2 distinct products replace n^2 products.
+Sign-known interval multiplication and division compute their two extremal
+endpoints directly. Division therefore avoids a rounded reciprocal followed
+by additional products. These reductions preserve complete products and
+outward bounds.
 
-The RV32IM FLINT port excludes unused LLL routines requiring a floating-point
-environment unavailable on this target. Generic-dispatch references to these
-routines terminate with exit 77 if reached. No such guard was reached.
-Integration algorithms are unchanged. This is an explicitly recorded
-integration port, rather than a claim that every FLINT module was ported.
+### Improper integrals and principal values
 
-Cold cost includes process initialization, context/table setup, computation,
-printing and teardown. Repeated-call cost is `(instructions for three calls −
-instructions for one call)/2`, reusing each library's context and caches.
-Results are not memoized. Ratios below are **FLINT instructions / Xcal
-instructions**; greater than one favors Xcal.
+An omitted endpoint or infinite tail needs a majorant over its entire domain.
+Supported structures include polynomial/rational functions, exponential decay,
+logarithmic and algebraic endpoints, and specified oscillatory forms.
+Oscillatory monomial-phase tails use substitution and repeated integration by
+parts with an explicit remainder. Rational reciprocal transformations can
+turn an infinite tail into a finite interval. Original divisor-domain checks
+remain attached to expressions after algebraic cancellation.
 
-FLINT's work precision is tuned separately for every integral/precision pair:
-extra bits 4 through 16, plus 32 and 64, with a two-bit margin on its requested
-relative goal and absolute radius tolerance. Each candidate is independently
-checked against the same full-width contract. The fastest valid cold candidate
-is selected and replayed for both one and three calls. The 180 tuning runs,
-including failures to meet the requested width, are retained; their cost is
-excluded in FLINT's favor. This replaces the earlier fixed 64-bit work margin.
+Finite PV uses a regularized divided difference and a logarithmic correction,
+with enclosures for the pole value and derivatives. Infinite PV pairs
+`f(x)+f(-x)` and proves the paired tail converges. The API reports an unproved
+tail when these structural rules do not apply.
 
-| Integral | Bits | FLINT extra work bits | Cold ratio | Repeated-call ratio |
-|---|---:|---:|---:|---:|
-| exp(−x²), [0,1] | 128 | 6 | 1.119 | 0.112 |
-| log(x), [0.5,2] | 128 | 8 | 1.322 | 0.207 |
-| 1/(1+x²), [0,1] | 128 | 7 | 2.393 | 0.147 |
-| sin(x²), [0,3] | 128 | 8 | 1.242 | 0.124 |
-| 1/(1+25x²), [−1,1] | 128 | 7 | 0.583 | 0.168 |
-| exp(sin(x)) log(1+x²), [0,1] | 128 | 7 | 0.315 | 0.095 |
-| exp(−x²), [0,1] | 512 | 7 | 3.631 | 0.311 |
-| log(x), [0.5,2] | 512 | 9 | 3.381 | 0.176 |
-| 1/(1+x²), [0,1] | 512 | 8 | 16.096 | 0.274 |
-| sin(x²), [0,3] | 512 | 9 | 5.462 | 0.394 |
-| 1/(1+25x²), [−1,1] | 512 | 9 | 2.703 | 0.258 |
-| exp(sin(x)) log(1+x²), [0,1] | 512 | 9 | 1.239 | 0.269 |
+## RISC-V arithmetic and the hardware crossover
 
-| Linked footprint | Xcal | FLINT port |
-|---|---:|---:|
-| Text, including read-only data | 341,684 B | 6,738,138 B |
-| Initialized writable data | 2,052 B | 154,498 B |
-| BSS | 396 B | 44,752 B |
-| Text + initialized data | 343,736 B | 6,892,636 B |
+For an integer A split into 53-bit pieces,
 
-The two executables have identical heap instrumentation. Peak heap growth
-measures the maximum newlib program break above `_end`, including allocator
-overhead and retained free memory. It excludes stack use and is not a live
-object-size estimate.
-The table uses the selected cold processes.
+`A=sum a_i 2^(53i)`,
+`A B=sum a_i b_j 2^(53(i+j))`.
 
-| 512-bit integral, same order as above | Xcal heap peak | FLINT heap peak |
-|---|---:|---:|
-| Gaussian | 124,528 B | 206,240 B |
-| Logarithm | 181,872 B | 222,624 B |
-| Cauchy | 165,488 B | 214,432 B |
-| Fresnel | 206,448 B | 210,336 B |
-| Runge | 185,968 B | 214,432 B |
-| Dense composition | 190,064 B | 214,432 B |
+Scale each operand by 2^-1074, the least positive binary64 value. The low
+53-bit chunk is its own binary64 encoding: its first 52 bits are subnormal,
+and bit 52 enters the first normal binade. Higher chunks use normal encodings.
+The product scale is 2^-2148, exactly XACC's accumulator unit, so integer
+readback starts at bit zero and needs no shifting or word stitching.
 
-This identifies the measured competitive advantage: compact deployment and
-first-call certified computation at 512 bits, while retaining a general
-expression interface. FLINT's repeated-call advantage remains a relevant
-choice for long-running numerical services. These are workload-specific
-comparative results, not a claim of universal superiority in numerical analysis.
+A 65-word input has at most 2,080 bits; its largest scaled bit has exponent
+2079-1074=1005, within binary64's finite range. A 66-word input could require
+exponent 1037 and overflow. The adapter therefore accepts at most 65 words
+per operand and retains every output bit. Larger products use the ordinary
+or NTT multiplication path.
 
-The workload is ordinary reusable numerical integration, not a newly invented
-application with no competitors. The six functions cover a Gaussian, a
-logarithm, a rational integrand, oscillation, nearby complex poles, and a
-composition of elementary functions. Cold execution matters for command-line
-tools and independent numerical jobs; repeated execution matters for services
-and simulation loops. Neither metric substitutes for the other.
+For input lengths a and b, the dense hardware path issues
+`ceil(32a/53)*ceil(32b/53)` product operations, plus chunk conversion and a+b
+word reads. Software uses integer limb products with no device transfer.
+Consequently hardware benefit depends on operand size and access cost.
+The selected crossover and its measurements are recorded with the CPU results.
+This operation-count argument explains the size dependence; measurements set
+the crossover for the implemented CPU and bus.
 
-The repeated-call gap has a concrete implementation explanation. PC sampling
-on the real RV32 executable identifies multiprecision multiplication as the
-largest cost in Gaussian and composed-function evaluation. Disassembly shows
-ordinary RV32 `mul`/`mulhu`, not a host call or accidental software emulation of
-integer multiplication. FLINT combines efficient midpoint-radius arithmetic,
-specialized elementary algorithms, and cached quadrature data. Xcal's simpler
-directed-endpoint arithmetic has a smaller deployment footprint but does more
-arithmetic per evaluation. The square and interval-operation optimizations
-below remove redundant work without weakening that contract. A different
-arithmetic representation would require a new error-propagation implementation
-and a new measured tradeoff; the present results do not claim to exclude it.
+All 4,225 rectangular sizes, each with random, all-ones, zero and sparse data,
+produce 16,900 complete products matching independent integer multiplication.
+The executions use official rv32emu attached to the actual V13 Chisel/AXI
+peripheral. Complete programs also run on the clocked V13 CPU.
 
-The preceding development also tested Boost multiprecision Gauss–Kronrod and
-tanh–sinh. Their estimates provide useful controls, but the rigorous FLINT
-comparison is the primary evidence because it enforces the same enclosure
-requirement. Large table-construction costs are separated from warm computation.
+| Whole program | Software cycles | CUSTOM-1 cycles | Cycle change |
+|---|---|---|---|
+| Root x^3−2, 1,024 bits | 16,443,065 | 13,538,752 | -17.66% |
+| Gaussian integral, 512 bits | 140,275,023 | 127,769,914 | -8.91% |
+| Finite PV, 256 bits | 80,189,033 | 80,195,407 | +0.01% |
+| Cauchy improper integral, 256 bits | 92,070,631 | 92,396,682 | +0.35% |
+| Coupled heat solve, 7 unknowns | 110,632,707 | 110,416,146 | -0.20% |
 
-## 5. Complete clocked CPU results
+The hybrid backend must inspect actual limb lengths because constants,
+cancellation and working-precision changes produce different operand sizes
+within one expression. Small products retain the software algorithm but pay
+this dispatch check. The complete-program counts include that cost, including
+the small regressions above. The software-only build removes the dispatch when
+an application consistently uses short operands. Both builds expose the same API.
 
-The V13 CPU simulator was rebuilt from the pinned HDL sources for this replay
-and is identified by its own build receipt. It runs the
-same RV32IM application and library with either software or CUSTOM-1 products.
-These numbers count complete CPU cycles; AXI peripheral clocks and rv32emu
-instruction counts are not substituted for them.
+The software and hardware output bytes match for every CPU pair. Both
+executions use the same physical CPU, with XACC present. The cycle difference
+measures the benefit of using that existing exact-reduction unit for complete
+integer products. The adapter adds software packing/readback and reuses the
+unit's datapath; it adds no new hardware block. The hardware is unchanged from
+the pinned physical experiment: the complete CPU uses
+27,752 LUTs and meets its 25 MHz placement/routing conditions over three seeds.
+CPU cycles, peripheral clocks and emulator retired instructions have separate
+columns and meanings.
 
-| Workload | Software cycles | CUSTOM-1 cycles | Speedup |
-|---|---:|---:|---:|
-| Enclose cube root of 2, 1024 bits | 17,793,931 | 14,818,326 | 1.201× |
-| Gaussian integral [0,1], 512 bits | 198,827,143 | 156,240,979 | 1.273× |
-| PV exp(x)/x, [−1,1], 256 bits | 98,200,105 | 98,384,677 | 0.998× |
-| Cauchy improper integral [0,∞), 256 bits | 166,598,636 | 167,091,499 | 0.997× |
-| Coupled Gaussian heat pipeline, 7 unknowns | 128,419,764 | 127,972,322 | 1.003× |
+## Public comparison
 
-All five software/hardware output pairs are byte-identical. The two 256-bit
-cases mostly use products below the hardware threshold; eligibility checks
-cost about 0.19% and 0.30% extra cycles. Their losses remain in the result.
-Moving the small-product eligibility check inline reduced that overhead;
-the 24-word hardware threshold remains conservative.
+The [protocol](PUBLIC_BENCHMARK.md) and
+[machine-readable corpus](../xcal/data/public_calculus.json) were committed as
+`a71ef65` before these measurements. All six Genz families use the complete
+fixed c/w grid (54 rows), followed by all nine finite, smooth, real elementary
+cases from FLINT 3.6.0's public integration example. Both 128- and 512-bit
+relative-width goals are tested. The manifest also classifies all 39 upstream
+FLINT cases. Genz family 3 is independent of w; its three repeated parameter
+rows remain visible, and results are also broken down by family.
 
-The hardware source is unchanged from the pinned V13 physical experiment.
-Its complete CPU used 27,752 LUTs and passed the historical 25 MHz placement
-and routing conditions. That resource result describes this particular CPU
-and FPGA flow, not a board energy measurement or a new synthesis run.
-The former 72.47% area headline against a parameterized Polkadot circuit is
-not used as evidence of an architecture-wide SOTA claim.
+The competitor is native RV32IM FLINT 3.6.0 with GMP 6.3.0 and MPFR 4.2.2.
+Both programs use the same compiler, optimization options, newlib, runner and
+heap instrumentation. FLINT receives its original upstream callbacks for the
+nine example cases and direct C callbacks for Genz. Both receive the known
+breakpoint for piecewise Genz functions. An identically zero piece is eliminated
+for both. Genz constants are cached by both implementations; the FLINT cache
+is rebuilt only when a callback requests more precision. The final comparison
+retunes the cached-constant competitor. Xcal retains its general expression parser.
 
-## 6. Verification and reproduction
+The FLINT port omits the unused LLL module because newlib lacks its floating
+environment support. A dispatch into an omitted routine exits with status 77.
+The integration algorithms are unchanged. Each case and precision is tuned
+over 15 FLINT work margins, with tighter relative goals and precision
+recovery up to 1,024 extra local-goal bits plus 32 arithmetic bits when needed.
+The valid candidate with the lowest cold instruction count is selected; repeated
+calls use the same precision. All tuning cost is excluded. Ordinary -O3 and matched whole-library
+LTO builds both run the complete corpus. References use analytic antiderivatives where available and
+an independent higher-precision Arb computation for the two oscillatory cases.
 
-The [manifest](../xcal/results/calculus/manifest.json) and
-[complete evidence archive](../xcal/results/calculus/evidence.zip) contain the
-current source snapshot, executable bytes, outputs, references and receipts.
+| Build | Bits | Both pass | Cold F/X GM | Xcal cold wins | Repeated F/X GM | Xcal repeated wins |
+|---|---|---|---|---|---|---|
+| O3 | 128 | 63/63 | 0.934 | 27/63 | 0.196 | 4/63 |
+| O3 | 512 | 63/63 | 3.182 | 58/63 | 0.425 | 8/63 |
+| O3 + LTO | 128 | 63/63 | 0.914 | 27/63 | 0.192 | 4/63 |
+| O3 + LTO | 512 | 63/63 | 3.159 | 58/63 | 0.423 | 8/63 |
 
-The host suite checks **299** results/rejections at 128, 256 and 512 bits
-against independent FLINT/SymPy references. The full 128-bit suite also runs
-as real RV32IM ELFs with both software and AXI backends: **113** results/rejections
-per backend. It includes severe cancellation,
-tiny nonzero relative answers, large absolute-accuracy answers, high-order
-derivatives, improper and oscillatory tails, PVs, root uniqueness, malformed
-input, invalid domains and divergent ordinary integrals.
+F/X is FLINT instructions divided by Xcal instructions; values above one
+favor Xcal. GM is the geometric mean. The full [252-row results CSV](PUBLIC_RESULTS.csv)
+includes evaluations, heap and the selected FLINT precision for each case.
 
-Four C API contracts also run. The elementary contract contains **5,600**
-checks against the upstream directed elementary algorithms at higher precision.
-The arithmetic contracts also check 1,024 squares and endpoint sign/alias combinations.
-Installed-package consumers exercise scalar, vector, enclosed and coupled heat APIs.
-The current matrix workflow also solves the power, thermal and structural
-fixtures on the host, checks their certificates on RV32/AXI, and repeats the
-complete power solve on both RV32 backends. All CSR rows are independently
-checked with rational arithmetic; changed answers and finite-precision false
-zeros must be rejected. These are current correctness checks, separate from
-the preserved historical matrix performance comparisons.
-The exact-integer Gauss verifier checks all **408** nodes and weights.
-Linux CI builds with both GCC and Clang, tests explicit AVX2 host builds,
-and runs the API contracts and calculus cases with AddressSanitizer and
-UndefinedBehaviorSanitizer. The exact product
-`(2^4096−1)(2^4096+1)=2^8192−1` exercises the NTT path that exposed the host
-limb-width mismatch.
+With duplicate corner-peak functions counted once (57 unique cases):
 
-```sh
-cmake -S xcal -B xcal/build/library-host -DCMAKE_BUILD_TYPE=Release -DXCAL_BUILD_TESTS=ON
-cmake --build xcal/build/library-host --parallel 4
-ctest --test-dir xcal/build/library-host --output-on-failure
-python -m pip install -r xcal/requirements-highprec.txt
-python xcal/tools/test_calculus.py
-python xcal/tools/gauss_tables.py
-python xcal/tools/check_review.py
-```
+| Build | Bits | Both pass | Cold F/X GM | Repeated F/X GM |
+|---|---|---|---|---|
+| O3 | 128 | 57 | 0.876 | 0.192 |
+| O3 | 512 | 57 | 2.937 | 0.440 |
+| O3 + LTO | 128 | 57 | 0.857 | 0.188 |
+| O3 + LTO | 512 | 57 | 2.915 | 0.437 |
 
-`check_review.py` first exports exact revision `b4032e7` and runs that
-revision's original historical checkers without changing their source-identity
-requirements. It then runs the current calculus checker. The latter hashes
-current sources, archives and executables, rechecks every rational enclosure,
-reconstructs all 15,876 integer products, verifies complete CPU output equality,
-and binds each performance count to its execution log. Historical artifacts
-are never relabeled as executions of current code.
-The audit also rechecks all 180 FLINT precision candidates and verifies that
-each selected baseline is the fastest valid measured candidate for that case.
+By public problem family:
 
-Native target build and functional replay:
+| Build | Bits | Family | Both pass | Cold F/X GM | Repeated F/X GM |
+|---|---|---|---|---|---|
+| O3 | 128 | Genz oscillatory | 9 | 1.197 | 0.486 |
+| O3 | 128 | Genz product peak | 9 | 1.227 | 0.214 |
+| O3 | 128 | Genz corner peak | 9 | 1.709 | 0.238 |
+| O3 | 128 | Genz Gaussian | 9 | 1.037 | 0.121 |
+| O3 | 128 | Genz C0 | 9 | 0.636 | 0.140 |
+| O3 | 128 | Genz discontinuous | 9 | 0.784 | 0.137 |
+| O3 | 128 | FLINT examples | 9 | 0.478 | 0.191 |
+| O3 | 512 | Genz oscillatory | 9 | 3.418 | 1.238 |
+| O3 | 512 | Genz product peak | 9 | 5.355 | 0.297 |
+| O3 | 512 | Genz corner peak | 9 | 6.808 | 0.305 |
+| O3 | 512 | Genz Gaussian | 9 | 5.275 | 0.435 |
+| O3 | 512 | Genz C0 | 9 | 1.894 | 0.358 |
+| O3 | 512 | Genz discontinuous | 9 | 2.110 | 0.339 |
+| O3 | 512 | FLINT examples | 9 | 1.256 | 0.425 |
+| O3 + LTO | 128 | Genz oscillatory | 9 | 1.147 | 0.464 |
+| O3 + LTO | 128 | Genz product peak | 9 | 1.222 | 0.217 |
+| O3 + LTO | 128 | Genz corner peak | 9 | 1.695 | 0.241 |
+| O3 + LTO | 128 | Genz Gaussian | 9 | 1.022 | 0.119 |
+| O3 + LTO | 128 | Genz C0 | 9 | 0.618 | 0.135 |
+| O3 + LTO | 128 | Genz discontinuous | 9 | 0.755 | 0.131 |
+| O3 + LTO | 128 | FLINT examples | 9 | 0.471 | 0.190 |
+| O3 + LTO | 512 | Genz oscillatory | 9 | 3.364 | 1.217 |
+| O3 + LTO | 512 | Genz product peak | 9 | 5.351 | 0.297 |
+| O3 + LTO | 512 | Genz corner peak | 9 | 6.785 | 0.304 |
+| O3 + LTO | 512 | Genz Gaussian | 9 | 5.252 | 0.433 |
+| O3 + LTO | 512 | Genz C0 | 9 | 1.881 | 0.355 |
+| O3 + LTO | 512 | Genz discontinuous | 9 | 2.092 | 0.336 |
+| O3 + LTO | 512 | FLINT examples | 9 | 1.245 | 0.422 |
 
-```sh
-cmake -S xcal -B xcal/build/library-rv32im-software \
-  -DCMAKE_TOOLCHAIN_FILE=cmake/rv32.cmake -DCMAKE_BUILD_TYPE=Release -DXCAL_BACKEND=software
-cmake --build xcal/build/library-rv32im-software --parallel 4
-python xcal/tools/test_calculus.py --exe xcal/build/library-rv32im-software/xcal.elf \
-  --runner /path/to/xcal-rv32 --bits 128
-```
+Cold cost includes a full one-call process. Repeated cost is
+`(three-call instructions - one-call instructions)/2`. Linked size includes
+text and initialized data; peak heap is newlib program-break growth, including
+allocator overhead and retained free blocks. Stack use is separate.
 
-Set `RISCV_CC` to the RV32 compiler. Build `library-rv32im-custom1` and
-`library-rv32im-mmio` with the corresponding `XCAL_BACKEND` values. From `xcal/`,
-`python tools/reproduce_ecosystem.py --rv32emu /path/to/dedicated-upstream`
-prepares the pinned official checkout and builds the selected V13 Chisel/AXI
-runner. It also runs the existing small numerical and file-interface checks.
-That flow needs Java 21, sbt 1.13.1, Chisel 7.16.0, firtool 1.160.0, Verilator,
-clang-format 20 and the native C/C++ toolchain. `JAVA`, `SBT_LAUNCH`, `FIRTOOL`,
-`VERILATOR_ROOT` and `CLANG_FORMAT` can identify local installations.
+| Build | Method | Text + data bytes | BSS bytes | Median peak heap | Maximum peak heap |
+|---|---|---|---|---|---|
+| O3 | xcal | 374,052 | 396 | 161,696 | 1,791,904 |
+| O3 | flint | 6,900,892 | 44,752 | 202,144 | 353,696 |
+| O3 + LTO | xcal | 400,868 | 396 | 161,696 | 1,791,904 |
+| O3 + LTO | flint | 8,015,692 | 44,704 | 200,272 | 355,920 |
 
-`python tools/test_calculus_hardware.py build-core` rebuilds only the V13 CPU,
-recovering its hash-pinned generated HDL without rebuilding old matrix
-applications. A fresh simulator is identified by its own build receipt;
-the source check permits only platform line-ending differences in generated HDL.
+These are the integration benchmark executables. The complete software CLI,
+including derivatives, roots, PV and sparse-file commands, occupies 499,168
+bytes of text and initialized data. A C application links the functions it uses.
 
-```sh
-python xcal/tools/test_calculus_hardware.py all \
-  --runner /path/to/xcal-rv32 --core /path/to/v13/core \
-  --core-receipt xcal/results/replay/hardware/v13/v13_build.json
-```
+For the 512-bit oscillatory example, Xcal uses 1,791,904 heap bytes
+and 139,342 function evaluations; FLINT uses
+300,448 bytes and 72,467 evaluations.
+Xcal retains panel endpoints and error estimates so a changed global
+relative budget can refine earlier panels. This storage grows with panel
+count and working precision. Cached rules and allocator retention also
+contribute to the measured heap. Code space and working memory therefore
+have separate deployment budgets.
 
-To rebuild the competitor, run the pinned dependency recipe from `xcal/` in
-Linux or MSYS2. The compiler toolchain must include newlib and be on `PATH`.
 
-```sh
-bash tools/build_calculus_competitor.sh
-python tools/benchmark_calculus.py all --cc riscv-none-elf-gcc \
-  --flint-prefix build/calculus-competitors/rv32-installed --flint-without-lll \
-  --runner /path/to/xcal-rv32
-```
+The six earlier development integrals remain a regression comparison under
+their original absolute-and-relative contract. The public corpus is the
+primary comparison. The evidence archive retains every tuning candidate,
+failed run, complete output, executable, source hash and resource measurement.
 
-The comparison tool saves complete stdout/stderr, ELF files, compiler commands,
-library hashes, source snapshots, references, all cold/warm records and heap
-measurements. Development dependency versions are pinned in
-`requirements-highprec.txt`. They are not runtime package dependencies.
+The comparative advance is a compact native implementation of certified real
+calculus, with measured reuse of the same exact accumulator for multiprecision
+products and sparse residuals. The public corpus establishes its code-space
+advantage against the tested FLINT integration port. Speed has a precision and
+workload dependence, shown in the family table.
 
-## 7. Current course and contribution scope
+The linker maps trace part of the space difference to dependency reachability:
+FLINT's complex-polynomial routines reference generic-ring contexts, whose
+method tables retain polynomial, matrix and special-function implementations.
+Both builds use function/data sections and section garbage collection; matched
+whole-library LTO also retains this dependency cost. Xcal's real-calculus core
+has a narrower dependency graph. The result measures the deployable libraries
+under the common integration contract, including each library's reachable
+support code. The archive includes the linker maps and full ELFs.
 
-The [2026 project page](https://hackmd.io/@sysprog/arch2026-projects) requires a
-demonstrable comparative advance, public English report/development log and
-reproducible source, with materials and demonstration before January 19, 2027.
-It also requires a personally voiced illustrated video of at least 25 minutes
-and an AI-agent defense recording of at least 20 minutes.
+The work costs explain that dependence. Xcal stores certified Gauss nodes and
+weights as fixed binary limbs; FLINT constructs and caches rules dynamically,
+so its first call pays setup that repeated calls reuse. FLINT's compiled
+callbacks and midpoint/radius arithmetic reduce repeated evaluation work.
+Xcal instead evaluates a runtime expression graph and tracks two directed
+endpoints. Oscillatory functions additionally force many narrow panels before
+the complex-domain remainder becomes small. The CSV's evaluation counts make
+that distinction visible. The tables store 204 positive nodes and weights in
+110,976 bytes of limb arrays; symmetry supplies all 408 nodes in seven rules.
+Their certified precision is finite, with the Taylor path available
+outside the table range.
 
-The [current architecture assignment](https://hackmd.io/@sysprog/2026-arch-homework3)
-centers Chisel 7, RV32, MyCPU, AXI and verification with rv32emu/Verilator.
-Xcal connects to that stack through its existing generated Chisel AXI
-peripheral and genuine RV32IM execution. The separate clocked V13 CPU is
-explicitly identified when reporting complete CPU performance.
+The implementation removes redundant constants, allocations, symmetric
+products, correct-rounding retries and misaligned accumulator readback. These
+changes reduce work while preserving the same enclosure contract. Keeping
+directed endpoints lets function values, Taylor coefficients, quadrature,
+tails and public C callbacks share one representation and one arithmetic core.
+The fixed tables trade 110,976 bytes of read-only data for runtime rule
+construction. The measured consequence is small linked code and competitive
+first-call costs, while FLINT is preferable for repeated integration throughput.
 
-Instructor-edited [FIR](https://hackmd.io/@sysprog/BkjGdD4xme),
-[GQA](https://hackmd.io/@sysprog/BkOA-0Ug7g) and
-[INT8 accelerator](https://hackmd.io/@sysprog/HJtzg8VlXe) project pages provide
-useful standards: frozen numerical contracts, strong actual competitors,
-matched conditions, complete outputs, resource costs and end-to-end execution.
-Those specifications are not evidence that every listed student has already
-completed the advertised result.
 
-The contribution is the implemented combination: a reusable native enclosure
-engine, compact independently checked quadrature tables, controlled precision
-and tail handling, a multiprecision adapter reusing the existing RISC-V exact
-accumulator, and complete comparisons exposing both wins and losses. The
-mathematical methods and upstream arithmetic libraries are attributed above.
-AI assisted implementation, testing and documentation; the user must understand
-and explain the design in their own recorded presentation and defense.
+[Arb](https://arxiv.org/abs/1802.07942) establishes general rigorous integration;
+its [ball arithmetic](https://arxiv.org/abs/1611.02831) is a mature performance
+baseline. [CEA VXP/VRP](https://riscv-europe.org/summit/2025/media/proceedings/2025-05-13-RISC-V-Summit-Europe-10h00-DOMBEK-slides.pdf)
+and [EPAC](https://arxiv.org/abs/2604.12715) establish RISC-V extended-precision
+hardware for scientific workloads. Xcal's contribution is the measured native
+implementation and reuse of one exact accumulator across integer products and
+scientific reductions. Cross-chip FPGA/ASIC area and frequency numbers are
+not interchangeable with this matched RV32 experiment.
 
-## 8. One numerical pipeline and the adversarial review
+## From calculus to a certified heat solve
 
-The [heat-source example](../xcal/examples/heat_pipeline.c) uses only installed
-public headers. It solves a finite-volume discretization of
-`-u''(x)=q(x)`, with zero boundary temperatures. Users supply an expression
-for `q` and a grid size from 7 to 4,095 unknowns:
+The [heat client](../xcal/examples/heat_pipeline.c) solves the
+finite-volume discretization of `-u''=q(x)` with zero boundary temperatures.
+For h=2^-k and n=2^k-1, it encloses each source-cell integral and forms
+`b_i=h*integral(q)`. It retains quadrature and binary64 conversion error,
+solves the CSR tridiagonal system with the shared PCG implementation, then
+certifies the exact residual.
 
-```sh
-build/library-host/heat-pipeline 12 'exp(-x*x)'
-python tools/test_heat_pipeline.py --exe build/library-host/heat-pipeline \
-  --output build/heat-pipeline/host.json
-```
-
-For grid spacing `h=2^-k`, the program encloses each cell integral, forms
-`b_i=h*integral(q)`, rounds the load to binary64, solves the tridiagonal CSR
-system, and certifies its exact residual. It retains the load interval across
-the precision conversion. Thus it does not silently discard the information
-provided by the calculus engine.
-
-For `A=tridiag(-1,2,-1)`, the exact inverse is nonnegative and its row sums are
-`i*(n+1-i)/2`. The maximum is `(n+1)^2/8` for these grids. Consequently
+For `A=tridiag(-1,2,-1)`, A^-1 is nonnegative and its row sums are
+`i(n+1-i)/2`. Their maximum on these grids is `(n+1)^2/8`. Hence
 
 `||x_computed-x_exact_discrete||_inf <= ((n+1)^2/8)*(residual_upper+load_error_upper)`.
 
-The code rounds the final sum and product upward. This combines quadrature,
-binary64 conversion and solver error in one forward-error certificate. It is
-an error bound for the stated discrete equations; mesh discretization and
-uncertainty in the physical model are distinct quantities. The independent
-test constructs the center temperature using analytic antiderivatives and
-the exact inverse formula in FLINT, without running Xcal's quadrature or PCG.
-Constant, polynomial, positive Gaussian and negative Gaussian loads cover
-7, 31, 127 and 4,095 unknowns. Host, RV32 software and actual AXI-RTL executions
-must agree byte for byte. A smaller Gaussian pipeline also runs on the full
-clocked CPU with both software and CUSTOM-1 arithmetic.
+The final arithmetic is rounded upward. This bound includes quadrature,
+conversion and solution error for the discrete equations; a continuous PDE
+error estimate additionally requires a mesh/model analysis.
 
-This experiment exposed a genuine integration defect: the certified solver
-waited for a normwise residual test before checking its promised componentwise
-backward error. On the 127-unknown polynomial load, an adequate answer could
-exhaust 508 iterations. The shared PCG core now checks the actual certificate
-at each original-solve iterate. The regression must finish within three
-iterations and accept its already certified result in zero further iterations.
-The ordinary PCG API keeps its normwise contract. Both entry points share one
-implementation in `xc_sparse.c`; the former `xc_certified.c` wrapper is removed.
-Exact verification costs work per iterate, but it is the requested stopping
-criterion and prevents both premature acceptance and unnecessary iteration.
+Constant, polynomial, positive and negative Gaussian loads test grids from
+7 to 4,095 unknowns. An independent FLINT oracle constructs the center
+temperature from analytic antiderivatives and the exact inverse. Host, RV32
+software and actual AXI executions agree byte for byte. A smaller case runs
+on the complete clocked CPU.
 
-The same review removed two arithmetic costs. A software square computes each
-off-diagonal product once, then doubles the sum and adds the diagonal, with
-no temporary allocation. Interval products with known signs directly round
-their extremal products. Division directly rounds the extremal quotients,
-removing the intermediate reciprocal and its extra products and rounding.
-Carry patterns, all endpoint sign combinations, aliasing, and independently
-computed complete integrals test these changes. Four-way loop unrolling was
-also measured: some 128-bit cases slowed down, so it was not retained.
+The certified solver tests its requested componentwise backward-error bound
+at each iterate. The ordinary PCG API uses its normwise residual criterion;
+both call the same iteration implementation. The adaptive residual verifier
+first tries an ordinary-FMA error bound and uses exact accumulation when that
+bound is insufficient. This preserves the cheaper path when it can establish
+the requested certificate.
 
-| Challenger's route | Evidence or design response |
-|---|---|
-| Give FLINT less unnecessary precision | Tune 15 work margins per case and select the fastest valid result; do not charge tuning time. |
-| Keep FLINT warm | Publish the three-call measurements. FLINT wins this dimension; the compact first-call claim does not include a throughput claim. |
-| Replace the parser with hard-coded benchmark callbacks | FLINT already receives direct C callbacks; Xcal retains its general parser. |
-| Use ordinary FMA for residual verification | The public adaptive verifier implements that route and falls back when its bound is insufficient. Exact arithmetic is not imposed on every problem. |
-| Remove duplicate arithmetic or stop an adequate solve earlier | Implemented and regression-tested in this revision, rather than left as suggested future work. |
-| Call the heat solver an unrelated demonstration | Its loads and final certificate now consume the calculus output through the installed API, on the same RV32/AXI backend. |
+## Validation, reproduction and course connection
 
-Related work prevents broader novelty claims. [Arb's integration
-paper](https://arxiv.org/abs/1802.07942) already provides general rigorous
-integration, and its [midpoint-radius arithmetic](https://arxiv.org/abs/1611.02831)
-is explicitly designed for efficient error propagation. [CEA's VXP/VRP
-work](https://riscv-europe.org/summit/2025/media/proceedings/2025-05-13-RISC-V-Summit-Europe-10h00-DOMBEK-slides.pdf)
-and the [EPAC chip](https://arxiv.org/abs/2604.12715) already establish practical
-RISC-V extended-precision hardware for scientific solvers. They are not
-matched RV32IM certified-integration executables, and no cross-process FPGA/
-ASIC area or clock-frequency ranking is inferred from their papers. Xcal's
-measured contribution is its compact native implementation and its reuse of
-one exact accumulator across reductions and multiprecision calculus, with
-complete application evidence and explicit numerical contracts.
+The [evidence manifest](../xcal/results/calculus/manifest.json) binds current
+sources, executable bytes, complete outputs and receipts. Functional coverage
+includes 299 host cases at 128/256/512 bits, 113 RV32 software cases and 113 AXI
+cases; four C API contracts; 6,331 elementary checks against independent
+upstream algorithms; 1,024 square patterns and sign/alias arithmetic checks;
+18 heat-pipeline runs; eight application workloads over 14 AXI runs; and 20
+external matrix-file workflows. Matrix residuals
+are checked row by row with exact rational arithmetic, including corrupted
+solutions and false-zero controls. Linux GCC and Clang CI also run AVX2,
+AddressSanitizer and UndefinedBehaviorSanitizer configurations.
+
+The [reproduction guide](REPRODUCE.md) contains the complete build, benchmark
+and hardware commands. `check_review.py` audits historical experiments at their measured revision,
+then checks the current archive.
+Earlier matrix performance results and hardware ablations are accessible in
+[Git history](https://github.com/dots0101/xcal-riscv/tree/1038f018ad8cc86af903e36cc9435561bbd180d0).
+
+The [2026 course specification](https://hackmd.io/@sysprog/arch2026-projects)
+requires a demonstrable comparative advance, public English report/development
+log and reproducible source, plus a personally voiced 25-minute presentation
+and 20-minute AI defense before January 19, 2027. The
+[current assignment](https://hackmd.io/@sysprog/2026-arch-homework3) uses
+Chisel 7, RV32, MyCPU, AXI and rv32emu/Verilator. This project implements the
+course AXI peripheral interface and executes real RV32IM applications with
+the official emulator. Complete CPU measurements identify the project's V13
+CPU explicitly. The [FIR](https://hackmd.io/@sysprog/BkjGdD4xme) and
+[GQA](https://hackmd.io/@sysprog/BkOA-0Ug7g) specifications provide comparable
+examples of workload, correctness, competitor and whole-system requirements.
+
+The [development log](DEVELOPMENT.md) records implementation decisions and
+the measurements that tested them. AI assisted implementation, testing and
+documentation. Mathematical algorithms, third-party software and hardware
+sources retain their attribution and licenses.

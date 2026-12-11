@@ -418,6 +418,25 @@ def main():
     assert package["passed"]
     for name, expected in package["sources"].items():
         assert digest(archive.read("sources/" + name)) == expected
+    applications = read("validation/applications.json")
+    raw = archive.read("validation/applications.zip")
+    assert applications["passed"] and digest(raw) == applications["archive_sha256"]
+    assert applications["runner_sha256"] == rv32["runner_sha256"]
+    for name, expected in applications["sources"].items():
+        assert digest(archive.read("sources/" + name)) == expected
+    reference = json.loads((ROOT / "results/refine/applications_core_verilator.json").read_text())
+    expected = {r["case"]: r["output_sha256"] for r in reference["runs"] if r["mode"] == "software"}
+    assert len(applications["runs"]) == 14
+    assert {r["case"] for r in applications["runs"]} == set(range(8))
+    with zipfile.ZipFile(io.BytesIO(raw)) as records:
+        assert digest(records.read("inputs/math.a")) == applications["math_archive_sha256"]
+        for row in applications["runs"]:
+            assert digest(records.read(row["elf"])) == row["elf_sha256"]
+            assert (
+                digest(records.read(row["output"])) == row["output_sha256"] == expected[row["case"]]
+            )
+            assert row["reads"] > 0 and row["writes"] > 0
+    print("CURRENT_APPLICATIONS_CHECKED 8 workloads, 14 AXI runs", flush=True)
     files = read("validation/files.json")
     raw = archive.read("validation/files.zip")
     assert files["passed"] and digest(raw) == files["archive_sha256"]

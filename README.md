@@ -1,34 +1,36 @@
 # Xcal: certified calculus on RISC-V
 
-Xcal evaluates real expressions, differentiates them, integrates finite and
-improper integrals, computes Cauchy principal values, and encloses bracketed
-roots. One installed C library and one command run on a host or RV32IM.
-The target computes its own answers; Python and FLINT are development oracles
-and competitors.
+Xcal evaluates real expressions, computes derivatives, finite and improper
+integrals, Cauchy principal values and bracketed roots. One installed C library
+and one command return checked lower and upper bounds on a host or RV32IM.
 
-On six tested 512-bit certified integrals, the native RV32IM FLINT 3.6.0
-integration port needs **1.24–16.10× as many cold-process instructions as Xcal**.
-Its linked code and initialized data occupy **343,736 bytes versus 6,892,636 bytes**.
-FLINT wins the repeated-call comparison. Both results, complete outputs,
-memory measurements and exact comparison conditions are in the
-[English report](docs/REPORT.md).
+Across 63 fixed public Genz/FLINT problems at 128 and 512 relative bits,
+Xcal and FLINT 3.6.0 satisfy every output contract in both matched RV32IM
+builds. Xcal's integration client uses **374,052 bytes of linked text and data,
+94.58% less than FLINT**; matched LTO preserves a 95.00%
+reduction. At 512 bits, FLINT's cold instruction count is **3.18 times
+Xcal's by geometric mean** (3.16 with LTO). The 128-bit cold ratio
+is 0.934; FLINT leads repeated-call throughput. On the complete clocked
+CPU, reusing XACC for integer products
+reduces root-solving cycles by **17.66%** and Gaussian-integration cycles
+by **8.91%**, with identical output bounds.
 
-The existing XACC accelerator also computes full integer products for
-multiprecision arithmetic. This connects the calculus library to the project's
-RISC-V extension and Chisel/AXI hardware. Complete clocked-CPU experiments
-measure the effect on numerical programs, separately from rv32emu instruction
-counts.
+The [public comparison](docs/REPORT.md#public-comparison) includes every case,
+cold and repeated calls, memory measurements and matched LTO builds. FLINT
+leads repeated-call throughput. The project combines a compact target library
+with the existing CUSTOM-1 and Chisel/AXI exact accumulator.
 
-The [heat-source example](xcal/examples/heat_pipeline.c) connects these pieces:
-certified cell integrals become sparse-system loads, then the solver combines
-load uncertainty and exact residuals into a forward-error bound. The same
-public C API runs up to 4,095 unknowns on native and RV32/AXI targets.
+The [heat-source client](xcal/examples/heat_pipeline.c) connects enclosed
+source integrals to sparse-system loads. Its final temperature certificate
+combines integration, binary64 conversion and linear-solve error. The same
+public C API runs up to 4,095 unknowns on host, RV32 software and actual AXI RTL.
 
 ## Start here
 
-- **[從零開始的中文導讀](docs/CURRENT_GUIDE_ZH_TW.md)**: purpose, examples, accuracy, architecture and results.
-- **[English report](docs/REPORT.md)**: algorithms, comparisons, course alignment and reproduction.
-- **[Installed C example](xcal/examples/enclosed_client.c)** and [public API](xcal/include/xc_expression.h).
+- [從零開始的中文導讀](docs/CURRENT_GUIDE_ZH_TW.md): examples, accuracy and architecture.
+- [English report](docs/REPORT.md): mathematical bounds, implementation and results.
+- [Reproduce the experiments](docs/REPRODUCE.md) and [development log](docs/DEVELOPMENT.md).
+- [Installed C example](xcal/examples/enclosed_client.c) and [public API](xcal/include/xc_enclosure.h).
 
 ```sh
 cmake -S xcal -B xcal/build/library-host -DCMAKE_BUILD_TYPE=Release -DXCAL_BUILD_TESTS=ON
@@ -40,41 +42,35 @@ xcal/build/library-host/xcal pv 'exp(x)' -1 1 0 128 --both
 xcal/build/library-host/xcal root 'x^3-2' 1 2 128 --both
 ```
 
-Use `xcal.exe` on Windows. A successful certified command prints lower and
-upper decimal bounds and the satisfied accuracy policy. `--absolute`,
-`--relative` and `--both` specify the error requirement. The full interval width
-is bounded by the requested tolerance; the printed endpoints are checked too.
-`--estimate` explicitly selects the earlier approximate algorithms.
+Use `xcal.exe` on Windows. `--absolute`, `--relative` and `--both` specify the
+full enclosure-width requirement. Decimal endpoints round outward and are
+checked again after printing. `--estimate` selects approximate computation.
 
 ## Verify and reuse
 
 ```sh
-cd xcal
-python tools/gauss_tables.py
-python tools/check_review.py
-python -m pip install -r requirements-highprec.txt
-python tools/test_calculus.py
-cmake --install build/library-host --prefix build/install
+python xcal/tools/gauss_tables.py
+python xcal/tools/check_review.py
+python -m pip install -r xcal/requirements-highprec.txt
+python xcal/tools/test_calculus.py
+cmake --install xcal/build/library-host --prefix xcal/build/install
 ```
 
-The receipt audit requires repository history (`git clone`, not a source ZIP).
-It checks current calculus evidence and exports the pinned matrix-era revision
-to verify its own historical receipts. Neither audit executes archived binaries.
-The functional test executes the newly built program and checks it against
-independent FLINT enclosures.
+The evidence audit requires Git history and checks archived sources, outputs
+and receipts. The functional test executes the newly built program against
+independent FLINT enclosures. Python, SymPy and FLINT are development tools;
+the target library uses pinned libbf, musl routines and newlib.
 
-The same archive retains binary64 vector/matrix operations and the external
-sparse-system `solve`/`verify` commands. Their earlier power-system and thermal
-results are preserved at [the measured matrix revision](https://github.com/dots0101/xcal-riscv/blob/b4032e7d2b696028fc30cc491c06be194886ed3d/docs/REPORT.md).
+The library also exposes binary64 vector/matrix operations and the sparse-file
+`solve`/`verify` commands. Earlier power-system, thermal and hardware-ablation
+experiments remain available at their [measured revision](https://github.com/dots0101/xcal-riscv/blob/b4032e7d2b696028fc30cc491c06be194886ed3d/docs/REPORT.md).
 
 ## Attribution
 
-Directed rounding, interval/Taylor arithmetic, Gauss quadrature, tail estimates,
-libbf, musl, FLINT, GMP, MPFR and exact accumulators are established work.
-The report identifies Xcal's implementation, compact certified tables,
-RISC-V integration and measured improvements. AI assisted implementation,
-testing, review and documentation. Project code is [MIT licensed](LICENSE);
-upstream licenses and source pins remain in [vendor](xcal/vendor).
+Directed rounding, interval/Taylor arithmetic, Gauss quadrature, tail estimates
+and exact accumulators build on established work. The report describes Xcal's
+implementation, certified tables, RISC-V integration and measured improvements.
+AI assisted implementation, testing and documentation. Project code is
+[MIT licensed](LICENSE); upstream licenses and pins are in [vendor](xcal/vendor).
 
-The [HackMD page](https://hackmd.io/@dots0101/SydAbk7lXg) is an earlier snapshot.
-The [instructor email](docs/INSTRUCTOR_EMAIL_DRAFT.md) remains an unsent draft.
+[Instructor email draft](docs/INSTRUCTOR_EMAIL_DRAFT.md).

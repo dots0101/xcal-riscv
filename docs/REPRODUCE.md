@@ -14,7 +14,7 @@ cmake -S xcal -B xcal/build/library-host -DCMAKE_BUILD_TYPE=Release -DXCAL_BUILD
 cmake --build xcal/build/library-host --parallel 4
 ctest --test-dir xcal/build/library-host --output-on-failure
 python -m pip install -r xcal/requirements-highprec.txt
-python xcal/tools/test_calculus.py
+python xcal/tools/test_calculus.py --output xcal/build/host.json
 python xcal/tools/test_heat_pipeline.py --exe xcal/build/library-host/heat-pipeline \
   --output xcal/build/heat-pipeline/host.json
 python xcal/tools/gauss_tables.py
@@ -47,11 +47,14 @@ From `xcal/`, prepare a dedicated upstream rv32emu checkout and build the actual
 V13 Chisel/AXI peripheral:
 
 ```sh
+export XCAL_ECOSYSTEM_RESULTS="$PWD/results/replay"
 python tools/reproduce_ecosystem.py --rv32emu /path/to/dedicated-rv32emu
 python tools/test_calculus.py --exe build/library-rv32im-software/xcal.elf \
   --runner build/ecosystem/xcal-rv32 --bits 128 --output build/rv32.json
 python tools/test_calculus.py --exe build/library-rv32im-mmio/xcal.elf \
   --runner build/ecosystem/xcal-rv32 --bits 128 --output build/mmio.json
+python tools/test_heat_pipeline.py --exe build/library-rv32im-software/heat-pipeline.elf \
+  --runner build/ecosystem/xcal-rv32 --output build/heat-pipeline/software.json
 python tools/test_heat_pipeline.py --exe build/library-rv32im-mmio/heat-pipeline.elf \
   --runner build/ecosystem/xcal-rv32 --output build/heat-pipeline/mmio.json
 python tools/test_file_workflow.py --isa rv32im
@@ -62,6 +65,8 @@ Chisel 7.16.0, firtool 1.160.0, Verilator, clang-format 20 and native C/C++ tool
 `JAVA`, `SBT_LAUNCH`, `FIRTOOL`, `VERILATOR_ROOT` and `CLANG_FORMAT` can identify
 installed tools. On MSYS2, `ECOSYSTEM_CC` and `ECOSYSTEM_CXX` select the POSIX
 compiler independently of the native host-library compiler.
+In PowerShell, set `$env:XCAL_ECOSYSTEM_RESULTS` to the absolute `xcal/results/replay`
+directory instead of using `export`. Remaining commands run from `xcal/`.
 
 The file workflow uses the pinned SuiteSparse `1138_bus`, `thermal1` and
 `bcsstk18` datasets. `fetch_datasets.py` verifies the downloaded archives;
@@ -146,7 +151,7 @@ Use `--host-exe`, `--rv32-exe` and `--mmio-exe` if their paths differ from the
 defaults. The archive includes numerical sources, generated benchmark headers,
 executables, outputs, independent references and receipts. The audit recomputes
 exact rational width/containment checks, integer products, best valid competitor
-selection, cold/repeated ratios, matrix certificates and CPU output equality.
+selection, cold/repeated ratios, ELF section sizes, matrix certificates and CPU output equality.
 It also checks that current sources match the measured source snapshots.
 
 GCC and Clang CI build normal, AVX2 and sanitizer configurations. Historical
