@@ -13,7 +13,7 @@ VARIANTS = tuple('v'+str(n) for n in range(6, 14))
 COURSE_PROFILES = {'rv32im': 'v8', 'clean_course': 'v8',
                    'rv32im_v12': 'v12', 'rv32im_v13': 'v13'}
 ROUTED_COURSE_PROFILES = ('rv32im', 'rv32im_v12', 'rv32im_v13')
-REPORTS = ['clean_host', 'native_inputs', 'relinked', 'fpu_build', 'test', 'solve',
+REPORTS = ['blas_accuracy', 'clean_host', 'native_inputs', 'relinked', 'fpu_build', 'test', 'solve',
            'residual_1138_bus', 'residual_thermal1', 'residual_bcsstk18']
 for variant in VARIANTS:
     REPORTS += [f'{variant}_unit/unit']

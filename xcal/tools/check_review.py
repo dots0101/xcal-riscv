@@ -476,6 +476,33 @@ def clean_course_replay(profile):
     z.close()
 
 
+def published_blas_accuracy(snapshot):
+    from check_blas_accuracy import audit_archive, PREFIX, BACKENDS
+    report, z = archive('blas_accuracy')
+    sources(report, snapshot)
+    built = read(read('selection')['course_profile']+'/build')
+    assert report['passed'] and report['isa'] == 'rv32im'
+    assert report['runner_sha256'] == built['executable_sha256']
+    assert report['accumulator'] == built['accumulator']
+    assert report['upstream']['commit'] == '92cc7c553e4b67f695b013e074feb5b19749ae14'
+    assert [row['backend'] for row in report['executions']] == list(BACKENDS)
+    for row in report['executions']:
+        backend = row['backend']
+        assert digest(z.read(PREFIX+backend+'.bin')) == row['output_sha256']
+        if backend in ('software','mmio'):
+            elf = z.read(PREFIX+backend+'.elf')
+            assert digest(elf) == row['elf_or_executable_sha256']
+            rv32im_elf(elf)
+            log = z.read(PREFIX+backend+'.log')
+            assert int(re.search(rb'XCAL_RV32 exit=0 instructions=(\d+)',log)[1]) == row['instructions']
+            bus = re.search(rb'XCAL_AXI clocks=(\d+) reads=(\d+) writes=(\d+)',log)
+            assert tuple(map(int,bus.groups())) == tuple(row[k] for k in ('device_clocks','reads','writes'))
+            assert (row['reads']>0 and row['writes']>0) if backend=='mmio' else row['reads']==row['writes']==0
+    result = audit_archive(report,z)
+    z.close()
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--review-only', action='store_true', help='Skip the three historical control audits')
@@ -506,7 +533,8 @@ def main():
         clean_course_replay(profile)
     for profile in ROUTED_COURSE_PROFILES:
         large_course_solves(snapshot, profile)
-    summary = {'passed': True, 'competitors': results, 'hardware_candidate': hardware,
+    blas = published_blas_accuracy(snapshot)
+    summary = {'passed': True, 'published_blas_accuracy': blas, 'competitors': results, 'hardware_candidate': hardware,
                'course_peripherals': peripherals, 'public_solve': workflow, 'rv32im_solve': course,
                'fresh_checkout_profiles': ['clean_course', 'rv32im_v13'], 'isa_negative_controls': 2,
                'checker_sha256': digest(Path(__file__).read_bytes())}

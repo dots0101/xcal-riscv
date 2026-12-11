@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Render canonical report tables and figures only from completed receipts."""
 import argparse
+from fractions import Fraction
 import json
 import re
 from pathlib import Path
@@ -112,6 +113,27 @@ def counterdesigns(folder, by_label, hardware_label):
     text += '比值小於 1 表示普通 FMA 更快。硬體需要更多 LUT 與 DSP，不能隱藏這項成本。只需要通過誤差門檻時，可以直接使用這個 CPU 版 API。'
     text += f'\n\n預設 {hardware_label} 的完整 CPU 與實際 AXI 周邊都通過三次 25 MHz 布局。V8 的周邊、V12 的完整 CPU 各有一次失敗，不能拿另一套配置的通過結果代替。{hardware_label} 只暫存讀取位址，維持 V8 的應用週期；完整 CPU 多用 6 LUT 與 8 個正反器，周邊則少用 458 LUT。另測的 {fast_label} 四路更新版少用 {cycle_gain:.2f}% 求解週期、多用 {lut_growth:.2f}% 完整 CPU LUT；它的課程周邊尚未布局，因此保留為速度對照。其求解與普通 FMA 幾乎同速，不能把 {fma_gain:.2f}% 的差距說成大幅領先。'
     replace(DOCS/'CURRENT_GUIDE_ZH_TW.md','GUIDE_COUNTERDESIGN',text)
+
+
+def published_accuracy(review, hardware_label):
+    report = read(review/'blas_accuracy.json')
+    assert report['passed']
+    result = report['accuracy']
+    count = result['values_per_backend']
+    rows = [['Host public xc_gemm', f'{count:,}', '0'],
+            ['RV32IM software public xc_gemm', f'{count:,}', '0'],
+            [f'RV32IM + actual {hardware_label} AXI public xc_gemm', f'{count:,}', '0'],
+            ['Ordinary FMA host accuracy control', f'{count:,}', f"{result['plain_different_values']:,}"]]
+    text = table(['Execution', 'Complete output entries', 'Entries different from correctly rounded exact reference'], rows)
+    text += f"\n\nThe experiment uses {result['cases']} matrix products from all four unmodified [upstream input families](https://github.com/Reference-LAPACK/grading-the-BLAS/tree/92cc7c553e4b67f695b013e074feb5b19749ae14): sparse tiny outputs, heavy cancellation, positive wide-range products, and inner permutations. "
+    text += 'Dimensions are 32 and 64, the two smallest sizes in the upstream default grid; all six original scaling parameters 0, 100, 200, 300, 400 and 500 are covered. The fourth family includes its unpermuted input and all ten prescribed inner permutations. '
+    text += f"Every exact-backend entry equals an independently rounded rational dot product, and all 120 permutation trials preserve every output bit. Ordinary FMA changes at least one output in {result['plain_changed_permutations']} of those trials. "
+    text += f"The largest observed exact-result coefficient `abs(error)/(u*(abs(A)*abs(B)))` is {float(Fraction(result['exact_max_error_over_u_absab'])):.6g}, at most one; the ordinary-FMA coefficient is {float(Fraction(result['plain_max_error_over_u_absab'])):.6g}. "
+    text += 'A different rounded result does not by itself violate the classical floating-point error bound. This is a published-family accuracy experiment on the stated size subset, not the full upstream 32–1024 grid or a vendor-wide BLAS grade. It makes no GPU or host-runtime speed claim; target speed is measured by the separate matched CPU experiments.'
+    replace(DOCS/'REPORT.md', 'BLAS_ACCURACY', text)
+    text = f"另用今年 [Grading the BLAS](https://arxiv.org/abs/2609.12307) 的公開資料產生器測試矩陣乘法：32、64 階矩陣，六種數值縮放，四類輸入，共 {result['cases']} 組。主機、純 RV32IM、RV32IM 加 {hardware_label} AXI 三條路徑各輸出 **{count:,} 個值**，全部符合獨立計算的精確捨入答案。120 次加總順序變動也全部逐位一致。"
+    text += f"普通 FMA 對照有 {result['plain_different_values']:,} 個值與精確答案不同，但這不等於它違反一般浮點誤差要求。這項測試檢查的是完整精度與可重現性；採用上游最小兩種尺寸，沒有宣稱跑完其最大 1,024 階規模。大型工程使用價值則由前面的完整求解實驗衡量。"
+    replace(DOCS/'CURRENT_GUIDE_ZH_TW.md', 'GUIDE_BLAS_ACCURACY', text)
 
 
 def main():
@@ -232,6 +254,7 @@ def main():
     candidate_check = read(current/'checked.json')
     assert candidate_check['passed'] and candidate_check['complete']
     counterdesigns(current, by_label, hardware_label)
+    published_accuracy(review, hardware_label)
     course_profile = selection['course_profile']
     thermal = read(review/course_profile/'thermal_complete.json')
     files = read(review/course_profile/'files.json')
