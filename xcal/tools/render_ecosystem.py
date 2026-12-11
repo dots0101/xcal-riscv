@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 from pathlib import Path
+from archive_review import VARIANTS, ROUTED_COURSE_PROFILES
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT.parent / 'docs'
@@ -72,7 +73,7 @@ def counterdesigns(folder, by_label, hardware_label):
     text += '\n\nThe independent-review hardware choices are compared in the physical table and review decision below.'
     review = ROOT/'results/review'
     rows, hardware = [], {}
-    for variant in ('v6','v7','v8','v9','v10','v11'):
+    for variant in VARIANTS:
         apps = read(review/variant/(variant+'_applications.json'))
         physical = read(review/variant/(variant+'_physical.json'))
         u = physical['runs'][0]['utilization']
@@ -84,20 +85,24 @@ def counterdesigns(folder, by_label, hardware_label):
                      f"{sum(row['passed'] for row in physical['runs'])}/3"])
     text += '\n\n'+table(['Independent-review candidate','Complete solve cycles','Full-CPU LUTs',
                             'RAMW cells','Minimum MHz','25 MHz seeds passed'],rows)
-    small, fast = hardware['v8'], hardware['v10']
+    selection = read(review/'selection.json')
+    small = hardware[selection['variant']]
+    fast = hardware[selection['fastest_eligible']['variant']]
+    fast_label = selection['fastest_eligible']['label']
     cycle_gain = 100*(1-fast['cycles']/small['cycles'])
     lut_growth = 100*(fast['resources']['TRELLIS_COMB']['used']/small['resources']['TRELLIS_COMB']['used']-1)
     ram_growth = fast['resources']['TRELLIS_RAMW']['used']-small['resources']['TRELLIS_RAMW']['used']
     fma_cycles = read(ROOT/'results/optimized/1138_bus_plain_stream.json')['cycles']
     fma_gain = 100*(1-fast['cycles']/fma_cycles)
     saved_luts = hardware['v9']['resources']['TRELLIS_COMB']['used']-fast['resources']['TRELLIS_COMB']['used']
-    text += '\n\nV8 remains the default: it has the lowest LUT count among the eligible new candidates and improves both cycles and area over V5. '
-    text += f'V10 is the fastest eligible alternative: {cycle_gain:.2f}% fewer solve cycles than V8, at {lut_growth:.2f}% more LUTs and {ram_growth} more RAMW cells, with the same flip-flop and DSP counts. '
-    text += f'Its complete solve is effectively tied with ordinary FMA ({fma_gain:.2f}% fewer cycles in this deterministic workload). V6 is dominated by V8; V7 and V9 fail at least one physical seed. '
-    text += 'V9 combines the wider update with one shared add/subtract datapath and fused multiplication. Its failing timing path runs through the request-address mux, accumulator RAM and adder. '
-    text += f'V10 registers context-word read addresses, removing that path and {saved_luts} LUTs; all three seeds then pass. Context-word reads gain one peripheral clock; arithmetic and metadata reads keep their timing. '
-    text += 'V11 tests an intermediate two-bank, 64-bit update; its measured cycles and costs are retained in the same table. '
-    text += 'These are explicit architecture choices, not a claim that a wider accumulator always makes the whole application proportionally faster.'
+    text += f'\n\n{hardware_label} is the default after requiring three passing 25 MHz seeds at both the full-CPU and actual course AXI-peripheral boundaries. '
+    text += 'V8 has six fewer full-CPU LUTs, but its course peripheral misses timing in seed 3. V12 shares one add/subtract datapath and registers the context-word read address; its peripheral passes, but its full CPU misses seed 1. '
+    text += 'V13 keeps only the registered read address. It preserves V8 application cycles while repairing course timing, with six more full-CPU LUTs and eight more flip-flops. '
+    text += f'{fast_label} is the fastest full-CPU alternative: {cycle_gain:.2f}% fewer solve cycles than {hardware_label}, at {lut_growth:.2f}% more LUTs and {ram_growth} more RAMW cells. '
+    text += f'Its complete solve is effectively tied with ordinary FMA ({fma_gain:.2f}% fewer cycles in this deterministic workload). Its course peripheral has not been physically evaluated; it is not the default integration. '
+    text += 'V6 is dominated by V8; V7 and V9 fail at least one full-CPU seed. V9 combines the wider update with shared arithmetic and fused multiplication. Its failing path runs through the request-address mux, accumulator RAM and adder. '
+    text += f'V10 registers context-word read addresses, removing that path and {saved_luts} LUTs; all three full-CPU seeds then pass. V11 measures an intermediate two-bank, 64-bit update. '
+    text += 'Registered context-word reads gain one peripheral clock; arithmetic and metadata reads keep their timing. These are measured architecture choices, not a claim that wider updates always improve whole applications.'
     replace(DOCS/'REPORT.md','COUNTERDESIGN',text)
     rows = [[name,f"{by_label['certificate_'+name]['cycles']:,}",
              f"{candidates['adaptive'][name]['cycles']:,}",
@@ -105,7 +110,7 @@ def counterdesigns(folder, by_label, hardware_label):
     text = table(['完整答案驗證', hardware_label+' 精確硬體週期', '改良的普通 FMA 週期', '普通 FMA／'+hardware_label], rows)
     text += '\n\n兩者都能證明這三個答案通過 `1e-8`，普通 FMA 的證明界較寬。這張表的差距很小；'
     text += '比值小於 1 表示普通 FMA 更快。硬體需要更多 LUT 與 DSP，不能隱藏這項成本。只需要通過誤差門檻時，可以直接使用這個 CPU 版 API。'
-    text += f'\n\n另外測過的 V10 四路更新硬體，完整電力求解少用 {cycle_gain:.2f}% 週期，但比預設 V8 多用 {lut_growth:.2f}% LUT，三次布局都通過 25 MHz。這是可用的速度／面積選擇；目前預設保留較省面積的 V8。V10 的完整求解與普通 FMA 幾乎同速，不能把 {fma_gain:.2f}% 的差距說成大幅領先。'
+    text += f'\n\n預設 {hardware_label} 的完整 CPU 與實際 AXI 周邊都通過三次 25 MHz 布局。V8 的周邊、V12 的完整 CPU 各有一次失敗，不能拿另一套配置的通過結果代替。{hardware_label} 只暫存讀取位址，維持 V8 的應用週期；完整 CPU 多用 6 LUT 與 8 個正反器，周邊則少用 458 LUT。另測的 {fast_label} 四路更新版少用 {cycle_gain:.2f}% 求解週期、多用 {lut_growth:.2f}% 完整 CPU LUT；它的課程周邊尚未布局，因此保留為速度對照。其求解與普通 FMA 幾乎同速，不能把 {fma_gain:.2f}% 的差距說成大幅領先。'
     replace(DOCS/'CURRENT_GUIDE_ZH_TW.md','GUIDE_COUNTERDESIGN',text)
 
 
@@ -227,9 +232,10 @@ def main():
     candidate_check = read(current/'checked.json')
     assert candidate_check['passed'] and candidate_check['complete']
     counterdesigns(current, by_label, hardware_label)
-    thermal = read(review/'rv32im/thermal_complete.json')
-    files = read(review/'rv32im/files.json')
-    software = read(review/'rv32im/full_software.json')
+    course_profile = selection['course_profile']
+    thermal = read(review/course_profile/'thermal_complete.json')
+    files = read(review/course_profile/'files.json')
+    software = read(review/course_profile/'full_software.json')
     assert thermal['passed'] and software['passed']
     results = [next(r['result'] for r in files['runs'] if r['label'] == name+'_host_solve') for name in NAMES]
     rows = [[f'[{name}](https://sparse.tamu.edu/'+('Schmid/' if name=='thermal1' else 'HB/')+name+')',
@@ -285,7 +291,9 @@ def main():
         f = [min(v['achieved'] for v in r['fmax'].values()) for r in report['runs']]
         rows.append([label, f"{u['TRELLIS_COMB']['used']:,}", f"{u['TRELLIS_FF']['used']:,}",
                      u['MULT18X18D']['used'], u['TRELLIS_RAMW']['used'], ' / '.join(f'{v:.2f}' for v in f)])
-    for variant in ('v6','v7','v9','v10','v11'):
+    for variant in VARIANTS:
+        if variant == selection['variant']:
+            continue
         trial=read(review/variant/(variant+'_physical.json'));u=trial['runs'][0]['utilization']
         freqs=[min(v['achieved'] for v in row['fmax'].values()) for row in trial['runs']]
         rows.append([variant.upper()+f" experimental ({sum(row['passed'] for row in trial['runs'])}/3 pass)",f"{u['TRELLIS_COMB']['used']:,}",f"{u['TRELLIS_FF']['used']:,}",u['MULT18X18D']['used'],u['TRELLIS_RAMW']['used'],' / '.join(f'{f:.2f}' for f in freqs)])
@@ -300,12 +308,23 @@ def main():
     physical_text += 'The Polkadot control was designed for FP8/TinyTapeout and deliberately uses simple large registers. Its FP64 area is not an optimized hardware frontier. '
     physical_text += f'The {area_reduction:.2f}% LUT reduction against that control must not be read as a general SOTA result. '
     physical_text += 'The boundary includes scalar CVFPU, legacy operations and the observable debug mux, with automatically assigned pins; external RAM is excluded. These are routed-design results, without a board or power measurement.'
-    course = read(review/'rv32im/physical.json')
+    course = read(review/course_profile/'physical.json')
     assert course['passed']
     resource = course['runs'][0]['utilization']
     mhz = min(value['achieved'] for row in course['runs'] for value in row['fmax'].values())
     course_cost = f"{resource['TRELLIS_COMB']['used']:,} LUTs, {resource['TRELLIS_FF']['used']:,} flip-flops, {resource['MULT18X18D']['used']} DSPs and {resource['TRELLIS_RAMW']['used']} RAMW cells"
-    physical_text += f"\n\nAt the separate course-integration boundary, the actual generated Chisel/AXI V8 peripheral uses **{course_cost}**, and all three seeds meet 25 MHz (minimum {mhz:.2f} MHz). This includes bus control and exact accumulation; it excludes the CPU, scalar FPU and external RAM. These are the same generated RTL bytes used by the official-rv32emu execution, providing an integration cost rather than another full-CPU ranking."
+    physical_text += f"\n\nAt the separate course-integration boundary, the actual generated Chisel/AXI {hardware_label} peripheral uses **{course_cost}**, and all three seeds meet 25 MHz (minimum {mhz:.2f} MHz). This includes bus control and exact accumulation; it excludes the CPU, scalar FPU and external RAM. These are the same generated RTL bytes used by the official-rv32emu execution, providing an integration cost rather than another full-CPU ranking."
+    course_rows = []
+    for profile in ROUTED_COURSE_PROFILES:
+        record = read(review/profile/'physical.json')
+        u = record['runs'][0]['utilization']
+        freqs = [min(value['achieved'] for value in row['fmax'].values()) for row in record['runs']]
+        course_rows.append([record['accumulator'].upper(), f"{u['TRELLIS_COMB']['used']:,}",
+                            f"{u['TRELLIS_FF']['used']:,}", u['MULT18X18D']['used'],
+                            ' / '.join(f'{value:.2f}' for value in freqs),
+                            f"{sum(row['passed'] for row in record['runs'])}/3"])
+    physical_text += '\n\n'+table(['Actual AXI peripheral', 'LUTs', 'FFs', 'DSPs', 'MHz, seeds 1/2/3', '25 MHz seeds passed'], course_rows)
+    physical_text += '\n\nEvery failed seed remains visible. The selected configuration must satisfy both boundaries; a passing standalone peripheral does not establish a passing full CPU, or conversely.'
     replace(DOCS/'REPORT.md', 'PHYSICAL', physical_text)
 
     zhrows = [[name, f"{r['n']:,}", str(r['iterations']), f"{r['backward_error_upper']:.3g}"] for name,r in zip(NAMES,results)]

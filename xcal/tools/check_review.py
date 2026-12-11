@@ -16,6 +16,7 @@ import zipfile
 
 from check_ecosystem import ROOT, exact, solution, bound_checks
 from published_adapters import published_adapter
+from archive_review import VARIANTS, COURSE_PROFILES, ROUTED_COURSE_PROFILES
 
 OUT = ROOT / 'results/review'
 NAMES = ('1138_bus', 'thermal1', 'bcsstk18')
@@ -192,10 +193,10 @@ def candidate(snapshot, variant):
 
 
 def public_files(snapshot, profile):
-    course_profile = profile in ('rv32im', 'clean_course')
+    course_profile = profile in COURSE_PROFILES
     built = read(profile + '/build')
     sources(built, snapshot)
-    assert built['accumulator'] == ('v8' if course_profile else 'v5') and not built['upstream_modified']
+    assert built['accumulator'] == COURSE_PROFILES.get(profile, 'v5') and not built['upstream_modified']
     report, z = archive(profile + '/files')
     sources(report, snapshot)
     assert report['runner_sha256'] == built['executable_sha256']
@@ -280,7 +281,7 @@ def isa_negative_controls(raw):
 
 def course_contracts(snapshot, profile='rv32im'):
     built = read(profile+'/build')
-    assert built['isa'] == 'rv32im' and built['accumulator'] == 'v8'
+    assert built['isa'] == 'rv32im' and built['accumulator'] == COURSE_PROFILES[profile]
     assert all('CONFIG_EXT_'+extension+'=n\n' in built['upstream_effective_config'] for extension in ('F','D'))
     negative_checked = False
     for label in ('applications', 'adaptive_target'):
@@ -321,10 +322,10 @@ def course_contracts(snapshot, profile='rv32im'):
     assert package['passed'] and package['client_stdout'] and package['calculus_client_stdout']
 
 
-def large_course_solves(snapshot):
-    built = read('rv32im/build')
-    _, files = archive('rv32im/files')
-    software, z = archive('rv32im/full_software')
+def large_course_solves(snapshot, profile):
+    built = read(profile+'/build')
+    _, files = archive(profile+'/files')
+    software, z = archive(profile+'/full_software')
     sources(software, snapshot)
     assert software['passed'] and software['isa'] == 'rv32im'
     assert software['runner_sha256'] == built['executable_sha256']
@@ -340,7 +341,7 @@ def large_course_solves(snapshot):
         assert b'reads=0 writes=0' in log
         assert int(re.search(rb'instructions=(\d+)', log)[1]) == row['instructions']
     z.close()
-    thermal, z = archive('rv32im/thermal_complete')
+    thermal, z = archive(profile+'/thermal_complete')
     sources(thermal, snapshot)
     assert thermal['passed'] and thermal['isa'] == 'rv32im'
     assert thermal['runner_sha256'] == built['executable_sha256']
@@ -422,36 +423,54 @@ def native_inputs(snapshot):
 
 
 
-def course_physical(snapshot):
-    report, z = archive('rv32im/physical')
+def course_physical(snapshot, profile):
+    report, z = archive(profile+'/physical')
     sources(report, snapshot)
-    built = read('rv32im/build')
-    assert report['completed'] and report['passed'] and report['accumulator'] == built['accumulator']
+    built = read(profile+'/build')
+    assert report['completed'] and report['accumulator'] == built['accumulator']
     for path, value in report['sources'].items():
         if path in built['sources']:
             assert value == built['sources'][path]
-    assert [row['seed'] for row in report['runs']] == [1,2,3]
+    assert [row['seed'] for row in report['runs']] == [1, 2, 3]
+    passed = []
     for row in report['runs']:
         raw = json.loads(z.read(f"build/ecosystem/physical/seed{row['seed']}.json"))
         assert raw['fmax'] == row['fmax'] and raw['utilization'] == row['utilization']
-        assert row['passed'] and row['exit_code'] == 0
-        assert row['fmax'] and all(value['achieved'] >= 25 for value in row['fmax'].values())
+        success = row['exit_code'] == 0 and bool(row['fmax']) and all(
+            value['achieved'] >= 25 for value in row['fmax'].values())
+        assert success == row['passed']
+        passed.append(success)
+    assert report['passed'] == all(passed)
     z.close()
-    return {'accumulator':report['accumulator'], 'resources':report['runs'][0]['utilization'],
-            'minimum_mhz':min(value['achieved'] for row in report['runs'] for value in row['fmax'].values())}
+    return {'profile': profile, 'accumulator': report['accumulator'],
+            'resources': report['runs'][0]['utilization'], 'physical_seeds_passed': passed,
+            'eligible_at_25mhz': all(passed),
+            'minimum_mhz': min(value['achieved'] for row in report['runs'] for value in row['fmax'].values())}
 
 
-def hardware_selection(checked):
+def hardware_selection(checked, course):
     selection = read('selection')
-    eligible = [row for row in checked if row['eligible_at_25mhz']]
-    areas = {row['variant']:read(row['variant']+'/'+row['variant']+'_physical')['runs'][0]['utilization'] for row in eligible}
-    selected = min(eligible,key=lambda row:areas[row['variant']]['TRELLIS_COMB']['used'])['variant']
-    assert selection['variant'] == selected == 'v8'
+    native_eligible = [row for row in checked if row['eligible_at_25mhz']]
+    areas = {row['variant']: read(row['variant']+'/'+row['variant']+'_physical')['runs'][0]['utilization']
+             for row in native_eligible}
+    course_eligible = {row['accumulator']: row for row in course if row['eligible_at_25mhz']}
+    eligible = [row for row in native_eligible if row['variant'] in course_eligible]
+    selected = min(eligible, key=lambda row: areas[row['variant']]['TRELLIS_COMB']['used'])['variant']
+    assert selection['variant'] == selected
+    assert selection['course_profile'] == course_eligible[selected]['profile']
     assert selection['resources'] == areas[selected]
     assert selection['applications'] == f'results/review/{selected}/{selected}_applications.json'
     assert selection['physical'] == f'results/review/{selected}/{selected}_physical.json'
-    fastest = min(eligible,key=lambda row:row['cycles']['complete_1138'])['variant']
-    assert selection['fastest_eligible']['variant'] == fastest == 'v10'
+    fastest = min(native_eligible, key=lambda row: row['cycles']['complete_1138'])['variant']
+    assert selection['fastest_eligible']['variant'] == fastest
+
+
+def clean_course_replay(profile):
+    replay, z = archive(profile+'/replay')
+    assert replay['passed'] and not replay['project']['tracked_changes'] and not replay['upstream']['tracked_changes']
+    assert replay['upstream']['commit'] == read(profile+'/build')['commit']
+    assert b'ECOSYSTEM_BUILD_ARCHIVED' in z.read('rebuild.log')
+    z.close()
 
 
 def main():
@@ -472,22 +491,22 @@ def main():
     relinked_inputs(snapshot)
     native_inputs(snapshot)
     clean_host(snapshot)
-    hardware = [candidate(snapshot, variant) for variant in ('v6', 'v7', 'v8', 'v9', 'v10', 'v11')]
-    hardware_selection(hardware)
-    peripheral = course_physical(snapshot)
+    hardware = [candidate(snapshot, variant) for variant in VARIANTS]
+    peripherals = [course_physical(snapshot, profile) for profile in ROUTED_COURSE_PROFILES]
+    hardware_selection(hardware, peripherals)
     workflow = public_files(snapshot, 'ecosystem')
-    course = public_files(snapshot, 'rv32im')
-    course_contracts(snapshot)
-    replay, replay_zip = archive('clean_course/replay')
-    assert replay['passed'] and not replay['project']['tracked_changes'] and not replay['upstream']['tracked_changes']
-    assert replay['upstream']['commit'] == read('clean_course/build')['commit']
-    assert b'ECOSYSTEM_BUILD_ARCHIVED' in replay_zip.read('rebuild.log')
-    replay_zip.close()
-    fresh = public_files(snapshot, 'clean_course')
-    course_contracts(snapshot, 'clean_course')
-    large_course_solves(snapshot)
+    course = {}
+    for profile in COURSE_PROFILES:
+        course[profile] = public_files(snapshot, profile)
+        course_contracts(snapshot, profile)
+    for profile in ('clean_course', 'rv32im_v13'):
+        clean_course_replay(profile)
+    for profile in ROUTED_COURSE_PROFILES:
+        large_course_solves(snapshot, profile)
     summary = {'passed': True, 'competitors': results, 'hardware_candidate': hardware,
-               'course_peripheral':peripheral, 'public_solve': workflow, 'rv32im_solve': course, 'fresh_checkout_workflow':fresh, 'isa_negative_controls':2, 'checker_sha256': digest(Path(__file__).read_bytes())}
+               'course_peripherals': peripherals, 'public_solve': workflow, 'rv32im_solve': course,
+               'fresh_checkout_profiles': ['clean_course', 'rv32im_v13'], 'isa_negative_controls': 2,
+               'checker_sha256': digest(Path(__file__).read_bytes())}
     (OUT / 'checked.json').write_text(json.dumps(summary, indent=2) + '\n')
     print('INDEPENDENT_REVIEW_EVIDENCE_CHECKED', flush=True)
 

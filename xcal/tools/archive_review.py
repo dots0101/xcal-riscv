@@ -8,18 +8,23 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'results/review'
-VARIANTS = ('v6', 'v7', 'v8', 'v9', 'v10', 'v11')
-REPORTS = ['clean_host', 'native_inputs', 'relinked', 'fpu_build', 'test', 'solve', 'residual_1138_bus',
-           'residual_thermal1', 'residual_bcsstk18']
+VARIANTS = tuple('v'+str(n) for n in range(6, 14))
+COURSE_PROFILES = {'rv32im': 'v8', 'clean_course': 'v8',
+                   'rv32im_v12': 'v12', 'rv32im_v13': 'v13'}
+ROUTED_COURSE_PROFILES = ('rv32im', 'rv32im_v12', 'rv32im_v13')
+REPORTS = ['clean_host', 'native_inputs', 'relinked', 'fpu_build', 'test', 'solve',
+           'residual_1138_bus', 'residual_thermal1', 'residual_bcsstk18']
 for variant in VARIANTS:
     REPORTS += [f'{variant}_unit/unit']
     REPORTS += [f'{variant}/{variant}_{part}' for part in ('build', 'applications', 'physical')]
-for profile in ('ecosystem', 'rv32im', 'clean_course'):
-    REPORTS += [profile + '/' + part for part in
+for profile in ('ecosystem', *COURSE_PROFILES):
+    REPORTS += [profile+'/'+part for part in
                 ('build', 'files', 'applications', 'package', 'residual_validation')]
-REPORTS += ['clean_course/replay','clean_course/adaptive_target','clean_course/adaptive_validation',
-            'rv32im/adaptive_target', 'rv32im/adaptive_validation',
-            'rv32im/full_software', 'rv32im/thermal_complete', 'rv32im/physical']
+for profile in COURSE_PROFILES:
+    REPORTS += [profile+'/'+part for part in ('adaptive_target', 'adaptive_validation')]
+for profile in ROUTED_COURSE_PROFILES:
+    REPORTS += [profile+'/'+part for part in ('full_software', 'thermal_complete', 'physical')]
+REPORTS += ['clean_course/replay', 'rv32im_v13/replay']
 
 
 def sha(raw):
@@ -37,8 +42,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--partial', action='store_true', help='Prepare snapshots while long experiments run; not a completed audit')
     args = parser.parse_args()
-    archives = [p for p in (OUT/'ecosystem/build_sources.zip', OUT/'rv32im/build_sources.zip', OUT/'rv32im_v5/build_sources.zip',
-                            OUT/'sources.zip', OUT/'relinked.zip', OUT/'native_inputs.zip', OUT/'clean_course/build_sources.zip') if p.exists()]
+    archives = sorted(set(OUT.glob('*/build_sources.zip')) |
+                      {OUT/(name+'.zip') for name in REPORTS if (OUT/(name+'.zip')).exists()} |
+                      {p for p in (OUT/'sources.zip', OUT/'relinked.zip', OUT/'native_inputs.zip') if p.exists()})
     snapshots = [zipfile.ZipFile(p) for p in archives]
     payload, included = {}, []
 
@@ -60,7 +66,7 @@ def main():
         if args.partial and not p.exists():
             continue
         report = json.loads(p.read_text())
-        if report.get('passed') is False:
+        if report.get('passed') is False and not report.get('completed'):
             if args.partial:
                 continue
             raise ValueError('Incomplete experiment: '+name)
