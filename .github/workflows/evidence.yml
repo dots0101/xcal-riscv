@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: evidence-${{ github.ref }}
+  group: evidence-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -46,6 +46,9 @@ jobs:
         run: |
           cmake -S xcal -B xcal/build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON
           cmake --build xcal/build/ci --parallel 4
+          if [ '${{ matrix.compiler }}' = gcc ]; then
+            timeout --signal=INT --kill-after=5s 15s gdb --batch -ex run -ex 'thread apply all bt' --args xcal/build/ci/test-elementary-contract || true
+          fi
           ctest --test-dir xcal/build/ci --verbose
       - name: Verify Gauss certificates with exact integer arithmetic
         working-directory: xcal
@@ -54,11 +57,13 @@ jobs:
         working-directory: xcal
         run: /tmp/xcal-oracles/bin/python tools/test_calculus.py --exe build/ci/xcal --output build/ci/calculus-results.json
       - name: Build with memory and undefined-behavior checks
+        if: ${{ !cancelled() }}
         run: |
           cmake -S xcal -B xcal/build/sanitized -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
           cmake --build xcal/build/sanitized --parallel 4
           ctest --test-dir xcal/build/sanitized --verbose
       - name: Exercise calculus with sanitizers
+        if: ${{ !cancelled() }}
         working-directory: xcal
         env:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
