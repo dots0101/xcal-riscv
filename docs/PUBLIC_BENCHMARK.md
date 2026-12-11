@@ -52,3 +52,17 @@ and the corpus hash with the results.
 Sources: [Genz TESTPACK](https://people.math.sc.edu/Burkardt/c_src/testpack/testpack.html),
 [Genz definitions](https://www.sfu.ca/~ssurjano/integration.html),
 [FLINT 3.6.0 examples](https://github.com/flintlib/flint/blob/v3.6.0/examples/integrals.c).
+
+## Comparator refinement before the final replay
+
+The preliminary run found that FLINT case 32 could return convergence with
+full relative width about 1.57 times the required bound. The final wrapper
+therefore tries a relative goal margin of 2 bits first, then 4 and 8 if none
+of the 15 working-precision candidates meets the output contract. Every tried
+candidate remains recorded. Selected cold and repeated executions run directly
+with the chosen goal and precision; failed tuning is excluded from their cost.
+The corpus, acceptance condition and resource limits remain unchanged.
+
+Both ordinary `-O3` and matched link-time-optimized builds are evaluated.
+LTO applies to Xcal and to FLINT/GMP/MPFR. This tests whether linker reachability
+and compiler specialization can remove the apparent code-size advantage.
