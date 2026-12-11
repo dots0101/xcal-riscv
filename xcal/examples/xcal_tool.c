@@ -77,7 +77,7 @@ int main(int argc,char **argv) {
        (strcmp(argv[1],"solve")&&strcmp(argv[1],"verify"))) {
         fprintf(stderr,"Usage:\n  xcal solve problem.xcsr solution.mtx [ic0|jacobi [relative_tolerance]]\n"
                        "  xcal verify problem.xcsr solution.mtx [maximum_backward_error]\n"
-                       "Prepare Matrix Market input with tools/prepare_sparse.py. Default tolerance: 1e-8.\n");return 2;
+                       "Prepare Matrix Market input with tools/import_matrix.py. Default tolerance: 1e-8.\n");return 2;
     }
     int solve=!strcmp(argv[1],"solve"),code=2;double tolerance=1e-8;
     enum xc_preconditioner mode=XC_IC0;
@@ -92,10 +92,13 @@ int main(int argc,char **argv) {
         xc_certified_result solved;
         enum xc_status status=xc_sparse_solve_certified(&p.matrix,p.rhs,p.solution,mode,tolerance,20000,8,work,count,&solved);
         result.iterations=solved.iterations;result.status=solved.status;refinements=solved.refinement_steps;
+        cert=solved.certificate;
         free(work);
         if(status!=XC_OK){fprintf(stderr,"Solver stopped with status=%d after %zu iterations\n",status,result.iterations);code=4;goto done;}
-    } else if(!load_solution(argv[3],&p))goto done;
-    if(xc_verify_solution(&p.matrix,p.rhs,p.solution,&cert)!=XC_OK){fprintf(stderr,"Invalid matrix/vector data\n");goto done;}
+    } else {
+        if(!load_solution(argv[3],&p))goto done;
+        if(xc_verify_solution(&p.matrix,p.rhs,p.solution,&cert)!=XC_OK){fprintf(stderr,"Invalid matrix/vector data\n");goto done;}
+    }
     int accepted=cert.componentwise_backward_error_upper<=tolerance;
     if(solve&&!write_solution(argv[3],&p))goto done;
     printf("{\"n\":%zu,\"nnz\":%zu,\"iterations\":%zu,\"refinement_steps\":%zu,\"residual_inf_upper\":",p.matrix.n,p.matrix.nnz,result.iterations,refinements);

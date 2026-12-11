@@ -83,7 +83,7 @@ def run(method):
             'sources':{p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in sources},
             'library_sha256':hashlib.sha256(target.read_bytes()).hexdigest(),'cases':cases,'rows':row_count,'exact_fallback_cases':fallbacks,
             'false_zero_tight_threshold_rejected':True,'oracle':'Independent Fraction on every binary64 input'}
-    outdir=ROOT/'results/v5';outdir.mkdir(parents=True,exist_ok=True)
+    outdir=Path(os.environ.get('XCAL_ECOSYSTEM_RESULTS',ROOT/'results/v5'));outdir.mkdir(parents=True,exist_ok=True)
     (outdir/(method+'_validation.json')).write_text(json.dumps(result,indent=2)+'\n');print(result)
 
 def main():

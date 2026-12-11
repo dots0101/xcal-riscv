@@ -8,6 +8,7 @@ Performance and physical experiments retain their frozen, separate recipes.
 """
 import argparse,hashlib,json,os,shlex,subprocess,sys
 from pathlib import Path
+from ecosystem_isa import ISAS, library_directory
 ROOT=Path(__file__).resolve().parents[1]
 
 def run(command,cwd=ROOT):
@@ -35,6 +36,8 @@ def prepare_upstream(path):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--rv32emu',type=Path,help='dedicated pinned upstream checkout; cloned if absent')
+    p.add_argument('--isa', choices=ISAS, default='rv32im', help='rv32im matches the course CPU without floating-point instructions')
+    p.add_argument('--accumulator', choices=('v4','v5','v8'), default='v8')
     p.add_argument('--thermal',action='store_true',help='also run the complete original-RHS thermal solve')
     p.add_argument('--full-software',action='store_true',help='also run both large complete standard-RV32 software solves')
     a=p.parse_args()
@@ -42,7 +45,7 @@ def main():
     if a.full_software and not a.rv32emu:p.error('--full-software requires --rv32emu')
     # Current receipts have their own directory; preserve the V4 controls used
     # in matched comparisons. Individual tools retain their legacy default.
-    records=Path(os.environ.setdefault('XCAL_ECOSYSTEM_RESULTS',str(ROOT/'results/v5/ecosystem')))
+    records=Path(os.environ.setdefault('XCAL_ECOSYSTEM_RESULTS',str(ROOT/'results/replay'/a.isa)))
     records.mkdir(parents=True,exist_ok=True)
     cc=os.environ.get('CC','gcc');host=ROOT/'build/library-host'
     run(['cmake','-S',ROOT,'-B',host,'-G','Ninja','-DCMAKE_BUILD_TYPE=Release','-DCMAKE_C_COMPILER='+cc])
@@ -60,9 +63,9 @@ def main():
     if not a.rv32emu:return
     upstream=a.rv32emu.resolve();prepare_upstream(upstream)
     for mode in ('software','mmio'):
-        build=ROOT/f'build/library-rv32-{mode}'
+        build=library_directory(ROOT,a.isa,mode)
         run(['cmake','-S',ROOT,'-B',build,'-G','Ninja','-DCMAKE_BUILD_TYPE=Release',
-             '-DCMAKE_TOOLCHAIN_FILE='+str(ROOT/'cmake/rv32.cmake'),'-DXCAL_BACKEND='+mode])
+             '-DCMAKE_TOOLCHAIN_FILE='+str(ROOT/'cmake/rv32.cmake'),'-DXCAL_BACKEND='+mode,'-DXCAL_RISCV_ARCH='+a.isa])
         run(['cmake','--build',build,'--parallel','4'])
     # The host package may use UCRT/MinGW, while upstream rv32emu needs the
     # POSIX MSYS compiler. Do not leak host CC into recursive upstream make.
@@ -72,25 +75,25 @@ def main():
         os.environ['XCAL_CLANG_FORMAT_NATIVE']=saved_format or 'clang-format-20'
         wrapper=(ROOT/'tools/clang_format_msys.sh').as_posix()
         os.environ['CLANG_FORMAT']='/'+wrapper[0].lower()+wrapper[2:]
-    try:run([sys.executable,'tools/build_ecosystem.py','--rv32emu',upstream])
+    try:run([sys.executable,'tools/build_ecosystem.py','--rv32emu',upstream,'--isa',a.isa,'--accumulator',a.accumulator])
     finally:
         for key,value in (('CC',saved_cc),('CLANG_FORMAT',saved_format)):
             if value is None:os.environ.pop(key,None)
             else:os.environ[key]=value
     assert not subprocess.check_output(['git','diff','--name-only','HEAD'],cwd=upstream,text=True).strip(), 'Upstream build changed tracked bytes; check pinned clang-format-20'
-    # The library's math objects are built for RV32IMFD. The application linker
+    # The library's math objects use the selected target ISA. The application linker
     # extracts only required numerical objects; no host-library callback exists.
-    os.environ['XCAL_RV_MATH']=str(ROOT/'build/library-rv32-software/libxcal.a')
-    run([sys.executable,'tools/test_ecosystem.py'])
-    run([sys.executable,'tools/test_adaptive_target.py','--runner',ROOT/'build/ecosystem'/('xcal-rv32.exe' if os.name=='nt' else 'xcal-rv32')])
+    os.environ['XCAL_RV_MATH']=str(library_directory(ROOT,a.isa,'software')/'libxcal.a')
+    run([sys.executable,'tools/test_ecosystem.py','--isa',a.isa])
+    run([sys.executable,'tools/test_adaptive_target.py','--runner',ROOT/'build/ecosystem'/('xcal-rv32.exe' if os.name=='nt' else 'xcal-rv32'),'--isa',a.isa])
     run([sys.executable,'tools/fetch_datasets.py'])
     for name in ('1138_bus','thermal1','bcsstk18'):
         archive=ROOT/f'build/datasets/{name}.tar.gz'
         if not archive.exists():raise FileNotFoundError(f'Obtain the pinned SuiteSparse archive in the report: {archive}')
         run([sys.executable,'tools/prepare_sparse.py',archive,'--name',name,'--output',ROOT/f'build/sparse/{name}.xcsr'])
-    run([sys.executable,'tools/test_file_workflow.py'])
-    if a.full_software:run([sys.executable,'tools/test_full_software.py'])
-    if a.thermal:run([sys.executable,'tools/run_thermal_ecosystem.py'])
+    run([sys.executable,'tools/test_file_workflow.py','--isa',a.isa])
+    if a.full_software:run([sys.executable,'tools/test_full_software.py','--isa',a.isa])
+    if a.thermal:run([sys.executable,'tools/run_thermal_ecosystem.py','--isa',a.isa])
     run([sys.executable,'tools/archive_ecosystem.py'])
 
 if __name__=='__main__':main()

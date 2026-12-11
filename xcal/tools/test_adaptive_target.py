@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from ecosystem_isa import ISAS, library_directory, check_isa
 import re
 import subprocess
 import zipfile
@@ -12,27 +13,28 @@ from optimized_common import ROOT, sha
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--isa',choices=ISAS,default='rv32im')
     parser.add_argument('--runner', type=Path, required=True)
     args = parser.parse_args()
     runner = args.runner.resolve()
-    build = ROOT / 'build/v5/adaptive_target'
+    build = ROOT / ('build/review/adaptive_' + args.isa)
     build.mkdir(parents=True, exist_ok=True)
     runs, files, calculus_clients = [], [], []
     for backend in ('software', 'mmio'):
-        library = ROOT / ('build/library-rv32-' + backend)
+        library = library_directory(ROOT,args.isa,backend)
         old_cli = sha(library / 'xcal.elf')
         subprocess.run(['cmake', '-S', str(ROOT), '-B', str(library), '-G', 'Ninja',
                         '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_TOOLCHAIN_FILE=' + str(ROOT / 'cmake/rv32.cmake'),
-                        '-DXCAL_BACKEND=' + backend], check=True)
+                        '-DXCAL_BACKEND=' + backend,'-DXCAL_RISCV_ARCH='+args.isa], check=True)
         subprocess.run(['cmake', '--build', str(library), '--parallel', '4'], check=True)
         assert sha(library / 'xcal.elf') == old_cli, 'Optional API changed the frozen exact CLI ELF'
         elf = build / (backend + '.elf')
         command = [os.environ.get('RISCV_CC', 'riscv-none-elf-gcc'), '-std=c11', '-O3',
-                   '-march=rv32imfd', '-mabi=ilp32', '-ffp-contract=off', '-fno-fast-math',
+                   '-march='+args.isa, '-mabi=ilp32', '-ffp-contract=off', '-fno-fast-math',
                    '-Wall', '-Wextra', '-Werror', '-Iinclude', '-nostartfiles',
                    '-Wl,--gc-sections', '-T', 'integrations/rv32emu/linker.ld',
                    'integrations/rv32emu/start.S', 'integrations/rv32emu/syscalls.c',
-                   'tests/test_adaptive_contract.c', str(library / 'libxcal.a'), '-o', str(elf)]
+                   'tests/test_adaptive_contract.c', str(library / 'libxcal.a'), '-lm', '-o', str(elf)]
         subprocess.run(command, cwd=ROOT, check=True)
         result = subprocess.run([str(runner), str(elf)], capture_output=True, check=True)
         log = build / (backend + '.log')
@@ -42,11 +44,12 @@ def main():
         clocks, reads, writes = map(int, bus.groups())
         assert (reads > 0 and writes > 0) if backend == 'mmio' else (reads == writes == 0)
         disassembly = subprocess.check_output([str(Path(command[0]).with_name('riscv-none-elf-objdump.exe' if os.name == 'nt' else 'riscv-none-elf-objdump')), '-d', str(elf)])
-        assert b'fmadd.d' in disassembly, 'Adaptive FMA must execute in the target ISA'
+        check_isa(elf,args.isa,command[0])
+        assert (b'fmadd.d' in disassembly)==(args.isa=='rv32imfd'), 'Wrong FMA implementation for target ISA'
         asm = build / (backend + '.asm')
         asm.write_bytes(disassembly)
         runs.append({'backend': backend, 'passed': True, 'elf_sha256': sha(elf),
-                     'frozen_cli_unchanged': True, 'fmadd_d_present': True,
+                     'frozen_cli_unchanged': True, 'fmadd_d_present': args.isa=='rv32imfd',
                      'device_clocks': clocks, 'reads': reads, 'writes': writes,
                      'build_command': command})
         files += [elf, log, asm]
@@ -66,15 +69,15 @@ def main():
                                 'elf_sha256':sha(calculus_elf),'stdout':calculus.stdout.decode(),
                                 'device_clocks':need_bus[0],'reads':need_bus[1],'writes':need_bus[2]})
         files += [calculus_elf,calculus_log]
-    out = ROOT / 'results/v5'
+    out = Path(os.environ.get('XCAL_ECOSYSTEM_RESULTS',ROOT / 'results/v5'))
     archive = out / 'adaptive_target.zip'
     with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
         for p in files:
             z.write(p, p.relative_to(ROOT).as_posix())
-    sources = ['src/xc_verify_adaptive.c', 'include/xc_verify_adaptive.h', 'src/xc_verify.c',
+    sources = ['tools/ecosystem_isa.py','src/xc_verify_adaptive.c', 'include/xc_verify_adaptive.h', 'src/xc_verify.c',
                'src/xc_acc.c','src/xc_vector.c','src/xcalculus.c','examples/calculus_client.c',
                'tests/test_adaptive_contract.c', 'tools/test_adaptive_target.py', 'CMakeLists.txt']
-    report = {'passed': True, 'runs': runs,'calculus_clients':calculus_clients, 'runner_sha256': sha(runner),
+    report = {'passed': True, 'isa':args.isa, 'runs': runs,'calculus_clients':calculus_clients, 'runner_sha256': sha(runner),
               'sources': {p: sha(ROOT / p) for p in sources}, 'archive_sha256': sha(archive),
               'artifacts': {p.relative_to(ROOT).as_posix(): sha(p) for p in files}}
     (out / 'adaptive_target.json').write_text(json.dumps(report, indent=2) + '\n')

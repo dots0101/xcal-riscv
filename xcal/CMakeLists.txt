@@ -23,11 +23,9 @@ target_compile_options(xcal_math PRIVATE -include ${MUSL}/adapter/rename.h -fno-
 add_library(xcal STATIC src/xc_acc.c src/xc_sparse.c src/xc_verify.c src/xc_verify_adaptive.c src/xc_certified.c src/xc_vector.c
                        src/xcalculus.c src/xcal_ref.c $<TARGET_OBJECTS:xcal_math>)
 add_library(Xcal::xcal ALIAS xcal)
-# The optional adaptive verifier uses a correctly rounded FMA. On RV32IMFD
-# GCC emits fmadd.d; host builds resolve the fallback through the system libm.
-if(NOT CMAKE_SYSTEM_NAME STREQUAL "Generic")
-  target_link_libraries(xcal PUBLIC m)
-endif()
+# The adaptive verifier uses FMA. RV32IMFD emits fmadd.d; RV32IM links the
+# target's software libm. Both execute on RISC-V, with no host arithmetic call.
+target_link_libraries(xcal PUBLIC m)
 target_include_directories(xcal PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
                                       $<INSTALL_INTERFACE:include/xcal>)
 if(XCAL_BACKEND STREQUAL "custom1")

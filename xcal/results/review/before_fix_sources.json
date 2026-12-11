@@ -1,0 +1,10 @@
+{
+  "reason": "Exact zero restart used advanced pointers in all three adapters",
+  "base_commit": "1038f018ad8cc86af903e36cc9435561bbd180d0",
+  "sources": {
+    "tools/fma_adapter.c": "9696fb8a3d283f0d6fe8b7c46c86a218de1665273a8df04b9afd4e49f72a546f",
+    "tools/fpe_adapter.c": "303c6ea9888ccfe10ebbdf95501fb3455f4ab14f8c009f83b4206c3a9bee3c98",
+    "tools/fpe_lazy_adapter.c": "796465dc7926f35fbca26b2efd3de30ef5e7a4ae7e6bc1066bb88055e7112b69"
+  },
+  "archive_sha256": "4d71368860fb4d80e895c4ddad24ec055385f11782156d9f0562694d22ae23ba"
+}

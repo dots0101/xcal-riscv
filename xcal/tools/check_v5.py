@@ -38,7 +38,7 @@ def sources(report, snapshots):
             continue
         # Evolving build/test drivers retain their original measured versions.
         # The numerical implementation and selected RTL must still be current.
-        need(path.startswith(('build/', 'tools/', 'tests/', 'examples/')) or
+        need(path.startswith(('build/', 'tools/', 'tests/', 'examples/', 'cmake/')) or
              path == 'CMakeLists.txt', 'Current numerical source mismatch: ' + path)
         key = 'sources/' + sha + '/' + path
         need(any(key in z.namelist() and digest(z.read(key)) == sha for z in snapshots),

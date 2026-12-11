@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Check public CLI files, certified bounds, RV32 execution and bad answers."""
-import hashlib,json,math,os,re,struct,subprocess,time,zipfile
+import argparse,hashlib,json,math,os,re,struct,subprocess,time,zipfile
 from fractions import Fraction as F
 from pathlib import Path
+from ecosystem_isa import ISAS, library_directory, check_isa
 ROOT=Path(__file__).resolve().parents[1]
 BUILD=ROOT/'build/ecosystem/files'
 def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
@@ -27,12 +28,14 @@ def exact_bounds(p,x):
     return residual,highest
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--isa',choices=ISAS,default='rv32im');args=parser.parse_args()
     BUILD.mkdir(parents=True,exist_ok=True)
     out=Path(os.environ.get('XCAL_ECOSYSTEM_RESULTS',ROOT/'results/ecosystem'));rows=[];files=[]
     suffix='.exe' if os.name=='nt' else ''
     host=ROOT/'build/library-host'/('xcal'+suffix)
     runner=ROOT/'build/ecosystem'/('xcal-rv32'+suffix)
-    targets={'host':[str(host)],**{mode:[str(runner),str(ROOT/f'build/library-rv32-{mode}/xcal.elf')] for mode in ('software','mmio')}}
+    targets={'host':[str(host)],**{mode:[str(runner),str(library_directory(ROOT,args.isa,mode)/'xcal.elf')] for mode in ('software','mmio')}}
+    isa_attributes={mode:check_isa(library_directory(ROOT,args.isa,mode)/'xcal.elf',args.isa,os.environ.get('RISCV_CC','riscv-none-elf-gcc')) for mode in ('software','mmio')}
     def run(label,target,args,expected=0):
         cmd=targets[target]+list(map(str,args));start=time.monotonic()
         env=os.environ.copy();env['XCAL_BUS_SEED']='2'
@@ -87,10 +90,10 @@ def main():
     for cmd in targets.values():files.append(Path(cmd[-1]))
     with zipfile.ZipFile(out/'files.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
         for p in dict.fromkeys(files):z.write(p,p.relative_to(ROOT).as_posix())
-    sources=['CMakeLists.txt','cmake/rv32.cmake','examples/xcal_tool.c','src/xc_verify.c','src/xc_certified.c','include/xc_verify.h',
+    sources=['tools/ecosystem_isa.py','CMakeLists.txt','cmake/rv32.cmake','examples/xcal_tool.c','src/xc_verify.c','src/xc_certified.c','include/xc_verify.h',
              'src/xc_mmio_backend.c','include/xc_mmio_backend.h','integrations/rv32emu/start.S',
              'integrations/rv32emu/syscalls.c','integrations/rv32emu/linker.ld','tools/test_file_workflow.py']
-    result={'passed':True,'runs':rows,'certificates':certificates,'runner_sha256':sha(runner),
+    result={'passed':True,'isa':args.isa,'isa_attributes':isa_attributes,'runs':rows,'certificates':certificates,'runner_sha256':sha(runner),
             'sources':{p:sha(ROOT/p) for p in sources},'archive_sha256':sha(out/'files.zip'),
             'artifacts':{p.relative_to(ROOT).as_posix():sha(p) for p in dict.fromkeys(files)},
             'oracle':'Python Fraction, every CSR row, exact binary64 products and ratios',

@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+from ecosystem_isa import ISAS
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / 'build/ecosystem'
@@ -40,8 +41,8 @@ def chisel(module):
     resources.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / 'rtl' / (module+'.sv'), resources / (module+'.sv'))
     (resources / 'xc_acc_axi.sv').write_text((ROOT / 'rtl/xc_acc_axi.sv').read_text().replace('xc_acc_unit accumulator(', module+' accumulator('))
-    # Preserve the published builds; both units use the same port wiring and
-    # original course bundle. V5 selects its tested parallel multiplier.
+    # Preserve the published builds; all variants use the same port wiring and
+    # original course bundle. The selected unit uses its tested parallel multiplier.
     text = (source / 'build.sbt').read_text().split('Compile / resourceGenerators')[0]
     (project / 'build.sbt').write_text(text)
     cmd = [os.environ.get('JAVA', 'java'), '-Xmx2G', '-XX:ActiveProcessorCount=4',
@@ -60,7 +61,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--rv32emu', type=Path, required=True)
     p.add_argument('--skip-chisel', action='store_true')
-    p.add_argument('--accumulator', choices=('v4','v5'), default='v5')
+    p.add_argument('--accumulator', choices=('v4','v5','v8'), default='v8')
+    p.add_argument('--isa', choices=ISAS, default='rv32im')
     a = p.parse_args()
     module='xc_acc_'+a.accumulator+'_unit'
     upstream = a.rv32emu.resolve()
@@ -85,7 +87,8 @@ def main():
         return '/'+path[0].lower()+path[2:] if os.name == 'nt' else path
     makefile.write_text('xcal-runner-object: library\n\t$(CC) $(CFLAGS) -c '+posix(runner)+' -o '+posix(obj)+'\n')
     makeargs = ['make', '-j4', '-f', 'Makefile', '-f', posix(makefile),
-                'CONFIG_EXT_F=y', 'CONFIG_EXT_D=y', 'CONFIG_GDBSTUB=y', 'CONFIG_JIT=n', 'CONFIG_LTO=n',
+                'CONFIG_EXT_F='+('y' if a.isa=='rv32imfd' else 'n'),
+                'CONFIG_EXT_D='+('y' if a.isa=='rv32imfd' else 'n'), 'CONFIG_GDBSTUB=y', 'CONFIG_JIT=n', 'CONFIG_LTO=n',
                 'CONFIG_OPTIMIZE_SIZE=n', 'CONFIG_OPTIMIZE_LEVEL=3', 'xcal-runner-object']
     if os.name == 'nt':
         import shlex
@@ -98,16 +101,17 @@ def main():
            '-I'+str(model), '-I'+str(include), '-I'+str(include/'vltstd'),
            ROOT/'integrations/rv32emu/bus.cpp', *sorted(model.glob('*.cpp')),
            include/'verilated.cpp', include/'verilated_threads.cpp', obj,
-           upstream/'build/librv32emu.a', upstream/'build/softfloat/softfloat.a',
+           upstream/'build/librv32emu.a',
+           *([upstream/'build/softfloat/softfloat.a'] if a.isa=='rv32imfd' else []),
            upstream/'build/mini-gdbstub/libgdbstub.a', '-lm', '-o', exe]
     if os.name=='nt': cpp.insert(1,'-Wl,--wrap=mmap')
     run(cpp, ROOT, BUILD/'link.log')
-    inputs = sources+[runner, ROOT/'integrations/rv32emu/bus.cpp', Path(__file__),
+    inputs = sources+[runner, ROOT/'integrations/rv32emu/bus.cpp', Path(__file__), ROOT/'tools/ecosystem_isa.py',
                       ROOT/'rtl'/(module+'.sv'), ROOT/'rtl/xc_acc_axi.sv',
                       ROOT/'integrations/mycpu/vendor/Axi4Lite.scala',
                       ROOT/'integrations/mycpu/src/main/scala/xcal/XaccPeripheral.scala']
     receipt = {'upstream': 'sysprog21/rv32emu', 'commit': PIN, 'upstream_modified': False,
-               'accumulator': a.accumulator,
+               'accumulator': a.accumulator, 'isa': a.isa,
                'upstream_effective_config': (upstream/'build/.effective-config').read_text(),
                'softfloat_commit': subprocess.check_output(['git','rev-parse','HEAD'],cwd=upstream/'src/softfloat',text=True).strip(),
                'sources': {x.relative_to(ROOT).as_posix(): sha(x) for x in inputs},
