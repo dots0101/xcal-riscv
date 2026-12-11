@@ -26,11 +26,20 @@ target_compile_options(xcal_math PRIVATE -include ${MUSL}/adapter/rename.h -fno-
 
 # The same installed archive contains both binary64 and arbitrary-precision
 # calculus. Static linking only extracts the operations used by the caller.
-# Preserve the pinned upstream file and generate its RV32 portability fix.
+# Preserve the pinned upstream file and generate its portability fixes.
 set(LIBBF ${CMAKE_CURRENT_SOURCE_DIR}/vendor/libbf-2025-06-03)
 file(READ ${LIBBF}/libbf.c LIBBF_SOURCE)
 string(REPLACE "return bf_get_int32(pres, a, flags);"
   "int value; int status = bf_get_int32(&value, a, flags); *pres = value; return status;"
+  LIBBF_SOURCE "${LIBBF_SOURCE}")
+# Zero, infinity and NaN have no limbs. C forbids null memcpy arguments even
+# when its length is zero; keep bf_set's value semantics without that call.
+set(COPY_LIMBS "    memcpy(r->tab, a->tab, a->len * sizeof(limb_t));")
+string(FIND "${LIBBF_SOURCE}" "${COPY_LIMBS}" COPY_LIMBS_OFFSET)
+if(COPY_LIMBS_OFFSET EQUAL -1)
+  message(FATAL_ERROR "Pinned libbf empty-value copy no longer matches")
+endif()
+string(REPLACE "${COPY_LIMBS}" "    if (a->len)\n    ${COPY_LIMBS}"
   LIBBF_SOURCE "${LIBBF_SOURCE}")
 if(NOT XCAL_BACKEND STREQUAL "software")
   set(MUL_ENTRY "    result[op1_size] = mp_mul1(result, op1, op1_size, op2[0], 0);")
@@ -135,6 +144,8 @@ if(XCAL_BUILD_TESTS)
     add_test(NAME calculus-contract COMMAND test-calculus-contract)
     add_test(NAME enclosure-contract COMMAND test-enclosure-contract)
     add_test(NAME elementary-contract COMMAND test-elementary-contract)
+    set_tests_properties(calculus-contract enclosure-contract elementary-contract
+                         PROPERTIES TIMEOUT 300)
   endif()
 endif()
 

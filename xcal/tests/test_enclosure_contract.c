@@ -30,6 +30,17 @@ static void run_contracts(void) {
     xc_mp_interval_init(&c, &a);
     xc_mp_interval_init(&c, &b);
     xc_enclosure_work work;
+    /* Empty libbf values own no limbs. Copying them must not pass null
+     * pointers to memcpy, including a zero-length copy under sanitizers. */
+    bf_set_zero(&x.lower, 1);
+    CHECK(!bf_set(&result.lower, &x.lower));
+    CHECK(bf_is_zero(&result.lower) && result.lower.sign);
+    bf_set_inf(&x.lower, 0);
+    CHECK(!bf_set(&result.lower, &x.lower));
+    CHECK(!bf_is_finite(&result.lower) && !bf_is_nan(&result.lower));
+    bf_set_nan(&x.lower);
+    CHECK(!bf_set(&result.lower, &x.lower));
+    CHECK(bf_is_nan(&result.lower));
     xc_expression *e = xc_expression_create(&c, "abs(x)", NULL);
     CHECK(e != NULL);
     CHECK(!xc_mp_interval_parse(&x, "0", 128));
