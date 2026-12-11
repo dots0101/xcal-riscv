@@ -26,21 +26,20 @@ static uint64_t encode(uint64_t value, int shift) {
     uint64_t fraction = (value << (52 - leading)) & UINT64_C(0xfffffffffffff);
     return (uint64_t)(1023 + shift + (int)leading) << 52 | fraction;
 }
-int xc_mp_acc_multiply(uint32_t *result, const uint32_t *a, uint32_t an, const uint32_t *b,
+void xc_mp_acc_product(uint32_t *result, const uint32_t *a, uint32_t an, const uint32_t *b,
                        uint32_t bn) {
-    /* Both inputs fit finite binary64 chunk exponents; the product need not.
-     * Larger products retain libbf's ordinary/NTT multiplication path. */
-    if (!xc_mp_acc_eligible(an, bn))
-        return 0;
-    uint64_t x[39], y[39];
+    uint64_t x[40], y[40];
     unsigned xn = (an * 32 + 52) / 53, yn = (bn * 32 + 52) / 53;
-    /* Scaling each operand by 2^-1022 keeps every nonzero chunk normal,
-     * allowing 2016-bit inputs. The exact result starts at accumulator bit
-     * 2148 - 2*1022 = 104 (word 3, bit 8). */
-    for (unsigned i = 0; i < xn; ++i)
-        x[i] = encode(chunk(a, an, i * 53), (int)(i * 53) - 1022);
-    for (unsigned i = 0; i < yn; ++i)
-        y[i] = encode(chunk(b, bn, i * 53), (int)(i * 53) - 1022);
+    /* At scale 2^-1074, a 53-bit low chunk is its own binary64 encoding:
+     * bits 0..51 are subnormal; bit 52 enters the first normal binade.
+     * Higher chunks are normal. Products align exactly with accumulator
+     * bit zero, and all chunks of a 2080-bit input remain finite. */
+    x[0] = chunk(a, an, 0);
+    y[0] = chunk(b, bn, 0);
+    for (unsigned i = 1; i < xn; ++i)
+        x[i] = encode(chunk(a, an, i * 53), (int)(i * 53) - 1074);
+    for (unsigned i = 1; i < yn; ++i)
+        y[i] = encode(chunk(b, bn, i * 53), (int)(i * 53) - 1074);
 #ifdef XCAL_MP_ACC_MMIO
     const xc_acc_mmio device = {(volatile uint32_t *)(uintptr_t)UINT32_C(0x60000000)};
     xc_mmio_clear(device);
@@ -55,15 +54,10 @@ int xc_mp_acc_multiply(uint32_t *result, const uint32_t *a, uint32_t an, const u
                     xc_mmio_command(device, 1);
                 }
         }
-    device.registers[9] = 3;
-    xc_mmio_command(device, 3);
-    uint32_t lower = device.registers[10];
     for (unsigned i = 0; i < an + bn; ++i) {
-        device.registers[9] = 4 + i;
+        device.registers[9] = i;
         xc_mmio_command(device, 3);
-        uint32_t upper = device.registers[10];
-        result[i] = (lower >> 8) | (upper << 24);
-        lower = upper;
+        result[i] = device.registers[10];
     }
 #elif defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
     xc_acc_hw_clear();
@@ -78,12 +72,8 @@ int xc_mp_acc_multiply(uint32_t *result, const uint32_t *a, uint32_t an, const u
                                      "r"((uint32_t)(y[j] >> 32))
                                      : "memory");
         }
-    uint32_t lower = xc_acc_hw_get(3);
-    for (unsigned i = 0; i < an + bn; ++i) {
-        uint32_t upper = xc_acc_hw_get(4 + i);
-        result[i] = (lower >> 8) | (upper << 24);
-        lower = upper;
-    }
+    for (unsigned i = 0; i < an + bn; ++i)
+        result[i] = xc_acc_hw_get(i);
 #else
     /* Host/reference validation of packing and full-width readback. */
     xc_acc accumulator;
@@ -94,7 +84,6 @@ int xc_mp_acc_multiply(uint32_t *result, const uint32_t *a, uint32_t an, const u
                 if (y[j])
                     xc_acc_product_bits(&accumulator, x[i], y[j]);
     for (unsigned i = 0; i < an + bn; ++i)
-        result[i] = (accumulator.word[3 + i] >> 8) | (accumulator.word[4 + i] << 24);
+        result[i] = accumulator.word[i];
 #endif
-    return 1;
 }

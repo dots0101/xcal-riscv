@@ -17,7 +17,7 @@ enum {
     EX_EXPREL
 };
 typedef struct {
-    int operation, left, right;
+    int operation, left, right, constant, degree;
     char *literal;
     bf_t value;
     limb_t cached_precision;
@@ -26,6 +26,8 @@ struct xc_expression {
     xc_mp_context *owner;
     expression_node *nodes;
     size_t count, capacity;
+    xc_mp_interval *point_values;
+    limb_t point_precision;
 };
 xc_expression *xc_expression_symmetric_pair(const xc_expression *source);
 #endif

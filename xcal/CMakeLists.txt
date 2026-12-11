@@ -57,7 +57,7 @@ set(MUL_DISPATCH "    if (op1 == op2 && op1_size == op2_size && op1_size >= 8) {
 string(PREPEND LIBBF_SOURCE "#include \"xc_limb_square.h\"\n")
 if(NOT XCAL_BACKEND STREQUAL "software")
   string(PREPEND MUL_DISPATCH
-    "    if (xc_mp_acc_eligible(op1_size, op2_size) && xc_mp_acc_multiply(result, op1, op1_size, op2, op2_size)) return;\n")
+    "    if (xc_mp_acc_multiply(result, op1, op1_size, op2, op2_size)) return;\n")
   string(PREPEND LIBBF_SOURCE "#include \"xc_mp_acc.h\"\n")
 endif()
 string(REPLACE "${MUL_ENTRY}" "${MUL_DISPATCH}${MUL_ENTRY}" LIBBF_SOURCE "${LIBBF_SOURCE}")
@@ -104,7 +104,14 @@ elseif(XCAL_BACKEND STREQUAL "mmio")
      "-include;${CMAKE_CURRENT_SOURCE_DIR}/include/xc_mmio_backend.h")
 endif()
 foreach(target xcal xcal_math xcal_mp)
-  set_target_properties(${target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES POSITION_INDEPENDENT_CODE YES)
+  set_target_properties(${target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES)
+  # Bare-metal RV32 executables are statically located; GOT indirection adds
+  # loads without providing relocation or sharing to these applications.
+  if(CMAKE_SYSTEM_PROCESSOR STREQUAL "riscv32")
+    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE OFF)
+  else()
+    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  endif()
   target_compile_options(${target} PRIVATE -ffreestanding -fno-builtin -fno-fast-math
                          -ffp-contract=off -fexcess-precision=standard -ffunction-sections -fdata-sections)
 endforeach()

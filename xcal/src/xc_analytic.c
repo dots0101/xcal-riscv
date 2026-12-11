@@ -34,6 +34,43 @@ static int disk_constant(disk *r, int n) {
     return xi_integer(&r->center, n) | xi_integer(&r->radius, 0);
 }
 static int disk_operation(disk *r, const disk *a, const disk *b, int operation, xi_precision p);
+/* A disk enclosing cosh(z) can contain zero even when cosh has no zero in
+ * the input disk. Bound the reciprocal using the elementary function. */
+static int disk_sech(disk *r, const disk *a, xi_precision p) {
+    xi distance, negative, denominator, one;
+    xi *v[] = {&distance, &negative, &denominator, &one};
+    for (unsigned i = 0; i < 4; ++i)
+        xc_mp_interval_init(p.context, v[i]);
+    int s = xi_integer(&one, 1);
+    if (!s && !xi_zero_in(&a->center)) {
+        s = a->center.lower.sign ? xi_neg(&distance, &a->center) : xi_set(&distance, &a->center);
+        if (!s)
+            s = xi_sub(&distance, &distance, &a->radius, p);
+    }
+    if (!s && !distance.lower.sign && !bf_is_zero(&distance.lower)) {
+        /* |cosh(z)| >= sinh(|center|-radius). */
+        s = xi_neg(&negative, &distance);
+        if (!s)
+            s = xi_exp(&distance, &distance, p) | xi_exp(&negative, &negative, p);
+        if (!s)
+            s = xi_sub(&denominator, &distance, &negative, p);
+        if (!s)
+            s = xi_scale(&denominator, &denominator, 1, 2, p);
+    } else if (!s && bf_cmp(&a->radius.upper, &one.lower) <= 0) {
+        /* |cosh(u+iv)|^2 = sinh(u)^2 + cos(v)^2 >= cos(radius)^2. */
+        s = xi_sin_cos(&denominator, &a->radius, 1, p);
+    } else if (!s)
+        s = BF_ST_INVALID_OP;
+    if (!s && (denominator.lower.sign || bf_is_zero(&denominator.lower)))
+        s = BF_ST_INVALID_OP;
+    if (!s)
+        s = xi_div(&r->radius, &one, &denominator, p) | xi_integer(&r->center, 0);
+    if (!s)
+        s = radius_up(r);
+    for (unsigned i = 0; i < 4; ++i)
+        xc_mp_interval_clear(v[i]);
+    return s;
+}
 static int disk_product(disk *r, const disk *a, const disk *b, int divide, xi_precision p) {
     xi ac, bc, term, denominator;
     xi *v[] = {&ac, &bc, &term, &denominator};
@@ -206,6 +243,9 @@ static int disk_operation(disk *r, const disk *a, const disk *b, int operation, 
     case XCMP_POW:
         s = disk_power(r, a, b, p);
         break;
+    case XCMP_SECH:
+        s = disk_sech(r, a, p);
+        break;
     default: {
         disk u, v, w, one;
         disk *temporary[] = {&u, &v, &w, &one};
@@ -297,7 +337,7 @@ static int disk_operation(disk *r, const disk *a, const disk *b, int operation, 
 }
 static int analytic_disk(disk *result, const xi *midpoint, const xi *radius, xi_precision p,
                          xc_expression *e) {
-    disk *values = calloc(e->count, sizeof(*values));
+    disk *values = malloc(e->count * sizeof(*values));
     if (!values)
         return BF_ST_MEM_ERROR;
     for (size_t i = 0; i < e->count; ++i)
@@ -323,6 +363,43 @@ static int analytic_disk(disk *result, const xi *midpoint, const xi *radius, xi_
             s = disk_constant(r, 1);
             if (!s)
                 s = xi_exp(&r->center, &r->center, p);
+        } else if (n->operation == XCMP_DIV && n->right >= 0) {
+            /* For cosh(g)^n, invert cosh before taking the integer power. */
+            expression_node *denominator = e->nodes + n->right;
+            int power = 1, cosh_node = n->right;
+            if (denominator->operation == XCMP_POW) {
+                const disk *exponent = values + denominator->right;
+                int status = bf_get_int32(&power, &exponent->center.lower, 0);
+                cosh_node = denominator->left;
+                if (status || power < 1 || power > 1000000 ||
+                    !bf_is_zero(&exponent->radius.upper) ||
+                    bf_cmp(&exponent->center.lower, &exponent->center.upper))
+                    cosh_node = -1;
+                else {
+                    s = xi_integer(&r->center, power);
+                    if (s || bf_cmp(&r->center.lower, &exponent->center.lower))
+                        cosh_node = -1;
+                }
+            }
+            if (s)
+                break;
+            if (cosh_node >= 0 && e->nodes[cosh_node].operation == XCMP_COSH) {
+                disk reciprocal, exponent, raised;
+                disk_init(&reciprocal, p.context);
+                disk_init(&exponent, p.context);
+                disk_init(&raised, p.context);
+                s = disk_sech(&reciprocal, values + e->nodes[cosh_node].left, p);
+                if (!s)
+                    s = disk_constant(&exponent, power);
+                if (!s)
+                    s = disk_power(&raised, &reciprocal, &exponent, p);
+                if (!s)
+                    s = disk_product(r, a, &raised, 0, p);
+                disk_clear(&reciprocal);
+                disk_clear(&exponent);
+                disk_clear(&raised);
+            } else
+                s = disk_operation(r, a, b, n->operation, p);
         } else
             s = disk_operation(r, a, b, n->operation, p);
     }
@@ -333,56 +410,14 @@ static int analytic_disk(disk *result, const xi *midpoint, const xi *radius, xi_
     free(values);
     return s;
 }
-static int polynomial_degree(xc_expression *e, unsigned limit) {
-    int *degrees = malloc(e->count * sizeof(*degrees));
-    if (!degrees)
-        return -1;
-    for (size_t i = 0; i < e->count; ++i) {
-        expression_node *n = e->nodes + i;
-        int a = n->left < 0 ? -1 : degrees[n->left], b = n->right < 0 ? -1 : degrees[n->right],
-            d = -1;
-        switch (n->operation) {
-        case EX_NUMBER:
-        case EX_PI:
-        case EX_E:
-        case EX_GAMMA:
-            d = 0;
-            break;
-        case EX_X:
-            d = 1;
-            break;
-        case EX_NEGATE:
-            d = a;
-            break;
-        case XCMP_ADD:
-        case XCMP_SUB:
-            if (a >= 0 && b >= 0)
-                d = a > b ? a : b;
-            break;
-        case XCMP_MUL:
-            if (a >= 0 && b >= 0)
-                d = a + b;
-            break;
-        case XCMP_DIV:
-            if (a >= 0 && b == 0)
-                d = a;
-            break;
-        default:
-            break;
-        }
-        degrees[i] = d >= (int)limit ? -1 : d;
-    }
-    int degree = degrees[e->count - 1];
-    free(degrees);
-    return degree;
-}
 int xc_expression_gauss_remainder(xi *bound, unsigned *points, const xi *domain, unsigned order,
                                   limb_t target_bits, const bf_t *budget, size_t budget_parts,
                                   xi_precision p, xc_expression *expression) {
     /* Only an upper bound is needed here, not an accurate function value.
      * Directed 64-bit arithmetic preserves the proof at every answer precision. */
     p.bits = 64;
-    if (polynomial_degree(expression, order) >= 0) {
+    int degree = expression->nodes[expression->count - 1].degree;
+    if (degree >= 0 && degree < (int)order) {
         /* The Taylor path still checks all intermediate domains. */
         return XI_ANALYTIC_UNSUPPORTED;
     }
@@ -410,6 +445,7 @@ int xc_expression_gauss_remainder(xi *bound, unsigned *points, const xi *domain,
         case XCMP_SINH:
         case XCMP_COSH:
         case XCMP_TANH:
+        case XCMP_SECH:
         case EX_SINC:
         case EX_EXPREL:
             break;

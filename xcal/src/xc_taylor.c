@@ -13,11 +13,10 @@ typedef struct {
 static int exact_zero(const xi *a) { return bf_is_zero(&a->lower) && bf_is_zero(&a->upper); }
 
 static xi *series_new(series_context c) {
-    xi *v = calloc((size_t)c.order + 1, sizeof(*v));
+    xi *v = malloc(((size_t)c.order + 1) * sizeof(*v));
     if (v)
         for (unsigned i = 0; i <= c.order; ++i) {
             xc_mp_interval_init(c.precision.context, v + i);
-            xi_integer(v + i, 0);
         }
     return v;
 }
@@ -222,7 +221,7 @@ static int series_sin_cos(xi *r, const xi *a, int cosine, series_context c) {
     return s;
 }
 static int series_power(xi *r, const xi *a, const xi *b, series_context c) {
-    int integer = bf_cmp(&b->lower, &b->upper) == 0, n = 0;
+    int integer = bf_cmp(&b->lower, &b->upper) == 0, half = 0, n = 0;
     for (unsigned k = 1; k <= c.order && integer; ++k)
         integer = bf_is_zero(&b[k].lower) && bf_is_zero(&b[k].upper);
     if (integer) {
@@ -231,12 +230,41 @@ static int series_power(xi *r, const xi *a, const xi *b, series_context c) {
         int conversion = bf_get_int32(&n, &b->lower, 0);
         bf_set_si(&exact, n);
         integer = !conversion && bf_cmp(&exact, &b->lower) == 0 && n >= -1000000 && n <= 1000000;
+        if (!integer) {
+            bf_set(&exact, &b->lower);
+            bf_mul_2exp(&exact, 1, BF_PREC_INF, BF_RNDN);
+            conversion = bf_get_int32(&n, &exact, 0);
+            bf_set_si(&exact, n);
+            bf_mul_2exp(&exact, -1, BF_PREC_INF, BF_RNDN);
+            half = !conversion && bf_cmp(&exact, &b->lower) == 0 && n >= -1000000 && n <= 1000000;
+        }
         bf_delete(&exact);
+    }
+    if (!c.order && (integer || half)) {
+        xi base, value, one;
+        xc_mp_interval_init(c.precision.context, &base);
+        xc_mp_interval_init(c.precision.context, &value);
+        xc_mp_interval_init(c.precision.context, &one);
+        int s = half ? xi_sqrt(&base, a, c.precision) : xi_set(&base, a);
+        if (!s)
+            s = xi_pow_ui(&value, &base, n < 0 ? (unsigned)-n : (unsigned)n, c.precision);
+        if (!s && n < 0) {
+            s = xi_integer(&one, 1);
+            if (!s)
+                s = xi_div(r, &one, &value, c.precision);
+        } else if (!s)
+            s = xi_set(r, &value);
+        xc_mp_interval_clear(&base);
+        xc_mp_interval_clear(&value);
+        xc_mp_interval_clear(&one);
+        return s;
     }
     xi *t = series_new(c), *base = series_new(c), *one = series_new(c);
     int s = (!t || !base || !one) ? BF_ST_MEM_ERROR : 0;
-    if (!s && integer) {
-        s = series_constant(t, 1, c) | series_set(base, a, c) | series_constant(one, 1, c);
+    if (!s && (integer || half)) {
+        s = series_constant(t, 1, c) | series_constant(one, 1, c);
+        if (!s)
+            s = half ? series_sqrt(base, a, c) : series_set(base, a, c);
         unsigned exponent = n < 0 ? (unsigned)-n : (unsigned)n;
         while (exponent && !s) {
             if (exponent & 1)
@@ -701,19 +729,29 @@ int xc_expression_taylor(xc_mp_context *context, xi *coefficients, const xi *x, 
     if (e->count > SIZE_MAX / ((size_t)order + 1) / sizeof(xi))
         return BF_ST_MEM_ERROR;
     size_t count = e->count * ((size_t)order + 1);
-    xi *values = calloc(count, sizeof(*values));
+    xi *values = order ? NULL : e->point_values;
+    if (!values) {
+        values = malloc(count * sizeof(*values));
+        if (values) {
+            for (size_t i = 0; i < count; ++i)
+                xc_mp_interval_init(context, values + i);
+            if (!order)
+                e->point_values = values;
+        }
+    }
     if (!values)
         return BF_ST_MEM_ERROR;
     int s = 0;
-    for (size_t i = 0; i < count; ++i) {
-        xc_mp_interval_init(context, values + i);
-        s |= xi_integer(values + i, 0);
-    }
+    int reuse_constants = !order && e->point_precision == bits;
+    if (!order && !reuse_constants)
+        e->point_precision = 0;
     for (size_t i = 0; i < e->count && !s; ++i) {
         expression_node *n = e->nodes + i;
         xi *r = values + i * (order + 1);
         xi *a = n->left < 0 ? NULL : values + (size_t)n->left * (order + 1);
         xi *b = n->right < 0 ? NULL : values + (size_t)n->right * (order + 1);
+        if (reuse_constants && n->constant)
+            continue;
         if (n->operation == EX_X) {
             s = xi_set(r, x);
             if (order)
@@ -730,12 +768,16 @@ int xc_expression_taylor(xc_mp_context *context, xi *coefficients, const xi *x, 
         } else if (n->operation == EX_GAMMA)
             s = xi_gamma(r, c.precision);
         else
-            s = series_operation(r, a, b, n->operation, c);
+            s = series_operation(r, a, b, n->operation,
+                                 n->constant ? (series_context){0, c.precision} : c);
     }
     if (!s)
         s = series_set(coefficients, values + (e->count - 1) * (order + 1), c);
-    for (size_t i = 0; i < count; ++i)
-        xc_mp_interval_clear(values + i);
-    free(values);
+    if (order) {
+        for (size_t i = 0; i < count; ++i)
+            xc_mp_interval_clear(values + i);
+        free(values);
+    } else if (!s)
+        e->point_precision = bits;
     return s;
 }

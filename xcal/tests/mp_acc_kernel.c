@@ -19,7 +19,8 @@
 #ifndef XC_KERNEL_PATTERN
 #define XC_KERNEL_PATTERN 0
 #endif
-_Static_assert(XC_KERNEL_WORDS >= 0 && XC_KERNEL_WORDS <= 63, "kernel operand capacity");
+_Static_assert(XC_KERNEL_WORDS >= 0 && XC_KERNEL_WORDS <= XC_MP_ACC_MAX_WORDS,
+               "kernel operand capacity");
 _Static_assert(XC_KERNEL_PATTERN >= 0 && XC_KERNEL_PATTERN <= 3, "known input pattern");
 static uint32_t state = UINT32_C(0x73a97b21);
 static uint32_t random_word(void) {
@@ -63,9 +64,9 @@ int main(void) {
 #ifdef _WIN32
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
-    uint32_t a[63], b[63], out[126];
-    for (unsigned ni = 1; ni <= (XC_KERNEL_WORDS ? 64 : 63); ++ni)
-        for (unsigned mi = 1; mi <= (XC_KERNEL_WORDS ? 1 : 63); ++mi) {
+    uint32_t a[XC_MP_ACC_MAX_WORDS], b[XC_MP_ACC_MAX_WORDS], out[2 * XC_MP_ACC_MAX_WORDS];
+    for (unsigned ni = 1; ni <= (XC_KERNEL_WORDS ? 64 : XC_MP_ACC_MAX_WORDS); ++ni)
+        for (unsigned mi = 1; mi <= (XC_KERNEL_WORDS ? 1 : XC_MP_ACC_MAX_WORDS); ++mi) {
             unsigned n = XC_KERNEL_WORDS ? XC_KERNEL_WORDS : ni,
                      m = XC_KERNEL_WORDS ? XC_KERNEL_WORDS : mi;
             for (unsigned i = 0; i < n; ++i)

@@ -159,6 +159,29 @@ int main(void) {
             }
         }
     }
+    /* Range reduction boundaries and large exponents exercise the integer
+     * shift independently of the random tests near the origin. */
+    for (limb_t bits = 256; bits <= 1024; bits *= 2) {
+        xi_precision arithmetic = {&context, bits};
+        for (int m = -2048; m <= 2048; m += 64) {
+            int s = bf_const_log2(&input.lower, bits + 256, BF_RNDN);
+            s |= bf_mul_si(&input.lower, &input.lower, m, bits + 256, BF_RNDN);
+            s |= bf_set_ui(&width, 1);
+            s |= bf_mul_2exp(&width, -(slimb_t)bits + 4, BF_PREC_INF, BF_RNDN);
+            s |= bf_add(&input.upper, &input.lower, &width, BF_PREC_INF, BF_RNDN);
+            s |= bf_sub(&input.lower, &input.lower, &width, BF_PREC_INF, BF_RNDN);
+            s |= xi_exp(&result, &input, arithmetic);
+            s |= bf_exp(&lower, &input.lower, bits + 128, BF_RNDD);
+            s |= bf_exp(&upper, &input.upper, bits + 128, BF_RNDU);
+            if ((s & ~BF_ST_INEXACT) || !xi_valid(&result) || bf_cmp(&result.lower, &lower) > 0 ||
+                bf_cmp(&result.upper, &upper) < 0) {
+                fprintf(stderr, "EXP_REDUCTION_FAIL bits=%u shift=%d status=%d\n", (unsigned)bits,
+                        m, s);
+                return 1;
+            }
+            ++checks;
+        }
+    }
     bf_delete(&lower);
     bf_delete(&upper);
     bf_delete(&width);

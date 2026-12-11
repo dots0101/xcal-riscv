@@ -34,6 +34,21 @@ static int node(parser *p, int operation, int left, int right, const char *liter
     }
     expression_node *n = e->nodes + e->count;
     *n = (expression_node){.operation = operation, .left = left, .right = right};
+    n->constant = operation != EX_X && (left < 0 || e->nodes[left].constant) &&
+                  (right < 0 || e->nodes[right].constant);
+    int da = left < 0 ? -1 : e->nodes[left].degree;
+    int db = right < 0 ? -1 : e->nodes[right].degree;
+    n->degree = n->constant ? 0 : operation == EX_X ? 1 : -1;
+    if (operation == EX_NEGATE)
+        n->degree = da;
+    else if ((operation == XCMP_ADD || operation == XCMP_SUB) && da >= 0 && db >= 0)
+        n->degree = da > db ? da : db;
+    else if (operation == XCMP_MUL && da >= 0 && db >= 0)
+        n->degree = da + db;
+    else if (operation == XCMP_DIV && da >= 0 && db == 0)
+        n->degree = da;
+    if (n->degree > 256)
+        n->degree = 257;
     if (literal) {
         n->literal = malloc(length + 1);
         if (!n->literal) {
@@ -247,7 +262,10 @@ void xc_expression_destroy(xc_expression *e) {
     for (size_t i = 0; i < e->count; ++i) {
         bf_delete(&e->nodes[i].value);
         free(e->nodes[i].literal);
+        if (e->point_values)
+            xc_mp_interval_clear(e->point_values + i);
     }
+    free(e->point_values);
     free(e->nodes);
     free(e);
 }

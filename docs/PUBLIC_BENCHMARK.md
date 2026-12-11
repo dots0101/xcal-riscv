@@ -66,3 +66,13 @@ The corpus, acceptance condition and resource limits remain unchanged.
 Both ordinary `-O3` and matched link-time-optimized builds are evaluated.
 LTO applies to Xcal and to FLINT/GMP/MPFR. This tests whether linker reachability
 and compiler specialization can remove the apparent code-size advantage.
+
+The cancellation case `sin(x)+exp(-200-x*x)` loses about 289 bits before
+relative accuracy starts. FLINT's integrator adapts its absolute tolerance from
+individual subinterval magnitudes, so increasing working precision alone does
+not tighten the final relative enclosure after cancellation. If all 45 initial
+combinations fail, the comparator tries extra local goal bits 128, 256, 512 and
+1,024, with 32 further working bits for arithmetic. Thus a recovery candidate
+uses goal=bits+extra and precision=bits+extra+32. The fastest valid candidate is
+selected and all tuning cost is excluded. The corpus and output contract remain
+unchanged.

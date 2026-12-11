@@ -95,6 +95,35 @@ static void run_contracts(void) {
     bf_free(&c.bf, upper);
     xc_expression_destroy(e);
     CHECK(xc_expression_create(&c, "x +", NULL) == NULL);
+    e = xc_expression_create(&c, "x^2.5", NULL);
+    CHECK(e != NULL);
+    CHECK(!xc_mp_interval_parse(&x, "4", 256));
+    CHECK(!xc_evaluate_enclosed(&c, &result, xc_expression_taylor, e, &x, 3, 128, &work));
+    CHECK(!xc_mp_interval_parse(&a, "0.9375", 256));
+    CHECK(bf_cmp(&result.lower, &a.lower) <= 0 && bf_cmp(&result.upper, &a.upper) >= 0);
+    CHECK(!xc_mp_interval_parse(&x, "-1", 256));
+    CHECK(xc_expression_taylor(&c, &result, &x, 0, 256, e) != 0);
+    xc_expression_destroy(e);
+    /* Reusing an expression across precision changes must refresh every
+     * constant subtree while updating its x-dependent values each time. */
+    e = xc_expression_create(&c, "0.1*x+pi", NULL);
+    CHECK(e != NULL);
+    const limb_t cache_bits[] = {64, 576, 128, 576};
+    for (unsigned i = 0; i < 4; ++i) {
+        limb_t p = cache_bits[i];
+        CHECK(!bf_set_ui(&x.lower, i + 1) && !bf_set(&x.upper, &x.lower));
+        CHECK(!xc_expression_taylor(&c, &result, &x, 0, p, e));
+        CHECK(!xc_mp_interval_parse(&a, "0.1", p + 128));
+        bf_mul_ui(&a.lower, &a.lower, i + 1, p + 128, BF_RNDD);
+        bf_mul_ui(&a.upper, &a.upper, i + 1, p + 128, BF_RNDU);
+        bf_const_pi(&b.lower, p + 128, BF_RNDD);
+        bf_const_pi(&b.upper, p + 128, BF_RNDU);
+        bf_add(&a.lower, &a.lower, &b.lower, p + 128, BF_RNDD);
+        bf_add(&a.upper, &a.upper, &b.upper, p + 128, BF_RNDU);
+        CHECK(bf_cmp(&result.lower, &a.lower) <= 0 && bf_cmp(&result.upper, &a.upper) >= 0);
+        CHECK(xc_enclosure_meets_accuracy(&c, &result, p - 8));
+    }
+    xc_expression_destroy(e);
     /* A zero-containing interval may meet an absolute target, but cannot
      * establish relative accuracy for an unknown nonzero value. */
     CHECK(!xc_mp_interval_parse(&result, "1e-100", 256));

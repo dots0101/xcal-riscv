@@ -10,7 +10,7 @@
 
 typedef struct {
     xi domain, integral;
-    bf_t width, rounding_width;
+    bf_t width, rounding_width, estimate;
     int valid, uses_budget;
 } panel;
 static void panel_init(panel *r, xc_mp_context *context) {
@@ -18,6 +18,7 @@ static void panel_init(panel *r, xc_mp_context *context) {
     xc_mp_interval_init(context, &r->integral);
     bf_init(&context->bf, &r->width);
     bf_init(&context->bf, &r->rounding_width);
+    bf_init(&context->bf, &r->estimate);
     r->valid = 0;
     r->uses_budget = 0;
 }
@@ -63,7 +64,7 @@ int xc_enclosure_meets_accuracy(xc_mp_context *context, const xi *value, limb_t 
     return xi_narrow_enough(value, bits, (xi_precision){context, precision});
 }
 static xi *coefficients_new(xc_mp_context *c, unsigned n) {
-    xi *v = calloc((size_t)n + 1, sizeof(*v));
+    xi *v = malloc(((size_t)n + 1) * sizeof(*v));
     if (v)
         for (unsigned i = 0; i <= n; ++i)
             xc_mp_interval_init(c, v + i);
@@ -138,12 +139,13 @@ int xc_evaluate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function 
 static int evaluate_panel(panel *r, xc_taylor_function f, void *arg, unsigned order,
                           limb_t target_bits, const bf_t *budget, size_t budget_parts,
                           xi_precision p, xc_enclosure_work *work) {
-    xi *center = coefficients_new(p.context, order), *range = coefficients_new(p.context, order);
-    xi midpoint, half, power, term, total, point, length, remainder;
-    xi *temporary[] = {&midpoint, &half, &power, &term, &total, &point, &length, &remainder};
+    xi *center = NULL, *range = NULL;
+    xi midpoint, half, power, term, total, point, length, remainder, value;
+    xi *temporary[] = {&midpoint, &half,   &power,     &term, &total,
+                       &point,    &length, &remainder, &value};
     for (size_t i = 0; i < sizeof(temporary) / sizeof(*temporary); ++i)
         xc_mp_interval_init(p.context, temporary[i]);
-    int s = (!center || !range) ? BF_ST_MEM_ERROR : 0;
+    int s = 0;
     if (!s)
         s = exact_midpoint(&midpoint.lower, &r->domain);
     if (!s)
@@ -163,7 +165,8 @@ static int evaluate_panel(panel *r, xc_taylor_function f, void *arg, unsigned or
                                               budget, budget_parts, p, arg);
         if (!analytic || s == XI_ANALYTIC_UNSUPPORTED) {
             analytic = 0;
-            s = f(p.context, range, &r->domain, order, p.bits, arg);
+            range = coefficients_new(p.context, order);
+            s = range ? f(p.context, range, &r->domain, order, p.bits, arg) : BF_ST_MEM_ERROR;
         }
         ++work->evaluations;
     }
@@ -184,13 +187,10 @@ static int evaluate_panel(panel *r, xc_taylor_function f, void *arg, unsigned or
             if (!s)
                 s = xi_mul(&remainder, &remainder, range + order, p);
         }
-        /* A remainder already wider than the absolute target cannot make
-         * this panel acceptable. Subdivide before spending node evaluations. */
+        /* The controller supplies an absolute budget in the answer's scale. */
         if (!s)
-            s = xi_width(&r->width, &remainder, p) | bf_set_ui(&point.lower, 1);
-        if (!s)
-            s = bf_mul_2exp(&point.lower, -(slimb_t)target_bits, p.bits, BF_RNDD) & ~BF_ST_INEXACT;
-        if (!s && bf_cmp(&r->width, &point.lower) > 0)
+            s = xi_width(&r->width, &remainder, p);
+        if (!s && bf_cmp(&r->width, budget) > 0)
             s = XC_MP_NO_CONVERGENCE;
         if (!s)
             s = xi_integer(&total, 0);
@@ -199,11 +199,11 @@ static int evaluate_panel(panel *r, xc_taylor_function f, void *arg, unsigned or
             if (!s)
                 s = xi_add(&point, &midpoint, &point, p);
             if (!s) {
-                s = f(p.context, center, &point, 0, p.bits, arg);
+                s = f(p.context, &value, &point, 0, p.bits, arg);
                 ++work->evaluations;
             }
             if (!s)
-                s = xi_mul(&term, center, gauss->weight + i, p);
+                s = xi_mul(&term, &value, gauss->weight + i, p);
             if (!s)
                 s = xi_add(&total, &total, &term, p);
         }
@@ -212,9 +212,12 @@ static int evaluate_panel(panel *r, xc_taylor_function f, void *arg, unsigned or
         if (!s)
             s = xi_width(&r->rounding_width, &total, p);
         if (!s)
+            s = exact_midpoint(&r->estimate, &total);
+        if (!s)
             s = xi_add(&total, &total, &remainder, p);
     } else if (!s) {
-        s = f(p.context, center, &midpoint, order, p.bits, arg);
+        center = coefficients_new(p.context, order);
+        s = center ? f(p.context, center, &midpoint, order, p.bits, arg) : BF_ST_MEM_ERROR;
         ++work->evaluations;
         if (!s)
             s = xi_set(&power, &half) | xi_integer(&total, 0);
@@ -232,6 +235,8 @@ static int evaluate_panel(panel *r, xc_taylor_function f, void *arg, unsigned or
             if (k < order && !s)
                 s = xi_mul(&power, &power, &half, p);
         }
+        if (!s)
+            s = exact_midpoint(&r->estimate, &total);
     }
     r->valid = !s;
     r->uses_budget = analytic;
@@ -277,14 +282,35 @@ int xc_integrate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function
     panel_init(panels, context);
     s |= bf_set(&panels[0].domain.lower, reverse ? b : a) |
          bf_set(&panels[0].domain.upper, reverse ? a : b);
+    if (!s && context->accuracy == XC_MP_RELATIVE) {
+        /* A range enclosure supplies the scale before the first quadrature.
+         * It only schedules work: acceptance still checks the final interval. */
+        xi range;
+        xc_mp_interval_init(context, &range);
+        int hint = f(context, &range, &panels[0].domain, 0, p.bits, arg);
+        ++work->evaluations;
+        if (!hint)
+            hint = xi_magnitude(&candidate_budget, &range);
+        if (!hint && !bf_is_zero(&candidate_budget)) {
+            hint = bf_sub(&range.lower, &panels[0].domain.upper, &panels[0].domain.lower, p.bits,
+                          BF_RNDU);
+            hint |= bf_mul(&candidate_budget, &candidate_budget, &range.lower, p.bits, BF_RNDU);
+            hint |= bf_mul_2exp(&candidate_budget, -(slimb_t)bits - 5, p.bits, BF_RNDU);
+            if (!(hint & ~BF_ST_INEXACT))
+                s = bf_set(&budget, &candidate_budget);
+        }
+        s |= hint & BF_ST_MEM_ERROR;
+        xc_mp_interval_clear(&range);
+    }
     if (!s)
         s = evaluate_panel(panels, f, arg, order, bits, &budget, 1, p, work) & BF_ST_MEM_ERROR;
     xi total;
     xc_mp_interval_init(context, &total);
-    bf_t mid, rounding, total_width;
+    bf_t mid, rounding, total_width, estimate;
     bf_init(&context->bf, &mid);
     bf_init(&context->bf, &rounding);
     bf_init(&context->bf, &total_width);
+    bf_init(&context->bf, &estimate);
     unsigned precision_increases = 0;
     size_t refreshed_parts = 1;
     while (!s) {
@@ -292,6 +318,7 @@ int xc_integrate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function
         size_t selected = 0;
         s = xi_integer(&total, 0);
         bf_set_zero(&rounding, 0);
+        bf_set_zero(&estimate, 0);
         for (size_t i = 0; i < count && !s; ++i) {
             if (!panels[i].valid) {
                 complete = 0;
@@ -299,6 +326,8 @@ int xc_integrate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function
                 continue;
             }
             s = xi_add(&total, &total, &panels[i].integral, p);
+            s |=
+                bf_add(&estimate, &estimate, &panels[i].estimate, p.bits, BF_RNDN) & ~BF_ST_INEXACT;
             s |= bf_add(&rounding, &rounding, &panels[i].rounding_width, p.bits, BF_RNDU) &
                  ~BF_ST_INEXACT;
             if (complete && bf_cmp(&panels[i].width, &panels[selected].width) > 0)
@@ -310,15 +339,38 @@ int xc_integrate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function
             s = reverse ? xi_neg(result, &total) : xi_set(result, &total);
             break;
         }
+        if (complete && context->accuracy != XC_MP_ABSOLUTE && !bf_is_zero(&estimate)) {
+            /* The quadrature center survives even when a loose remainder
+             * straddles zero. Use it to schedule the next error budget. */
+            slimb_t exponent =
+                context->accuracy == XC_MP_RELATIVE || estimate.expn < 1 ? estimate.expn - 1 : 0;
+            s = bf_set_ui(&candidate_budget, 1);
+            s |= bf_mul_2exp(&candidate_budget, exponent - (slimb_t)bits - 5, BF_PREC_INF, BF_RNDN);
+            if (!s && bf_cmp(&candidate_budget, &budget) < 0) {
+                s = bf_set(&budget, &candidate_budget);
+                for (size_t i = 0; i < count && !s; ++i)
+                    s = evaluate_panel(panels + i, f, arg, order, bits, &budget, count, p, work) &
+                        BF_ST_MEM_ERROR;
+                refreshed_parts = count;
+                continue;
+            }
+        }
         if (complete && p.context->accuracy >= XC_MP_RELATIVE && xi_zero_in(&total)) {
             if (precision_increases == 8 || p.bits > (BF_PREC_MAX - 256) / 2) {
                 s = XC_MP_NO_CONVERGENCE;
                 break;
             }
-            p.bits += bits;
-            work->working_bits = p.bits;
+            /* Cancellation needs a smaller absolute remainder. More mantissa
+             * bits are useful only when rounding, rather than truncation,
+             * dominates; the rounding test below handles that case. */
+            s = xi_width(&total_width, &total, p);
+            s |= bf_mul_2exp(&total_width, -2, p.bits, BF_RNDU) & ~BF_ST_INEXACT;
+            if (!s && bf_cmp(&rounding, &total_width) > 0) {
+                p.bits += bits;
+                work->working_bits = p.bits;
+            }
             ++precision_increases;
-            s = bf_mul_2exp(&budget, -(slimb_t)bits, BF_PREC_INF, BF_RNDN);
+            s |= bf_mul_2exp(&budget, -(slimb_t)bits, BF_PREC_INF, BF_RNDN);
             for (size_t i = 0; i < count && !s; ++i)
                 s = evaluate_panel(panels + i, f, arg, order, bits, &budget, count, p, work) &
                     BF_ST_MEM_ERROR;
@@ -328,7 +380,8 @@ int xc_integrate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function
         if (complete && p.context->accuracy != XC_MP_ABSOLUTE && !xi_zero_in(&total)) {
             const bf_t *near =
                 bf_cmpu(&total.lower, &total.upper) < 0 ? &total.lower : &total.upper;
-            slimb_t exponent = near->expn < 1 ? near->expn - 1 : 0;
+            slimb_t exponent =
+                context->accuracy == XC_MP_RELATIVE || near->expn < 1 ? near->expn - 1 : 0;
             s = bf_set_ui(&candidate_budget, 1);
             s |= bf_mul_2exp(&candidate_budget, exponent - (slimb_t)bits - 5, BF_PREC_INF, BF_RNDN);
             if (!s && bf_cmp(&candidate_budget, &budget) < 0) {
@@ -403,6 +456,7 @@ int xc_integrate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function
     bf_delete(&mid);
     bf_delete(&rounding);
     bf_delete(&total_width);
+    bf_delete(&estimate);
     bf_delete(&budget);
     bf_delete(&candidate_budget);
     xc_mp_interval_clear(&total);
@@ -411,6 +465,7 @@ int xc_integrate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function
         xc_mp_interval_clear(&panels[i].integral);
         bf_delete(&panels[i].width);
         bf_delete(&panels[i].rounding_width);
+        bf_delete(&panels[i].estimate);
     }
     free(panels);
     return s;

@@ -23,6 +23,7 @@ int xi_sqrt(xi *r, const xi *a, xi_precision p);
 int xi_exp(xi *r, const xi *a, xi_precision p);
 int xi_log(xi *r, const xi *a, xi_precision p);
 int xi_log_reduced(xi *r, const xi *a, xi_precision p, int *used);
+int xi_exp_reduced(xi *r, const xi *a, xi_precision p, int *used);
 void xi_elementary_clear(xc_mp_context *context);
 int xi_atan(xi *r, const xi *a, xi_precision p);
 int xi_asin(xi *r, const xi *a, xi_precision p);

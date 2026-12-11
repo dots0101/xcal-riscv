@@ -11,9 +11,10 @@ The default library uses software exact reductions. The course build uses RV32IM
 | `integrations/rv32emu/`, `integrations/mycpu/` | Official emulator integration and current course AXI interface |
 | `rtl/xc_acc_v13_unit.sv` | Selected accumulator implementation |
 | `tests/`, `tools/` | Independent checks and reconstruction tools |
-| `results/review/` | Current measured evidence and explicit experimental alternatives |
+| `results/calculus/` | Current executable, source and numerical evidence archive |
+| `results/review/` | Pinned hardware and earlier matrix experiments |
 | `vendor/` | Pinned third-party source and licenses |
 
-From this directory, `make build` builds the library and command, `make test` rebuilds and exercises the host package, and `make verify` audits current evidence plus the historical controls. The full target and hardware recipes are in the report.
+From this directory, `make build` builds the library and command, `make test` rebuilds and exercises the host package, and `make verify` audits current evidence plus the historical controls. The full target and hardware recipes are in the [reproduction guide](../docs/REPRODUCE.md).
 
-Earlier arbitrary-precision experiments, other accumulator versions and their results remain available as historical controls; they are not additional dependencies of the default library. The [original packaged README](https://github.com/dots0101/xcal-riscv/blob/1038f018ad8cc86af903e36cc9435561bbd180d0/xcal/README.md) documents those older workflows. `MANIFEST.sha256` describes that original snapshot, not the current tree.
+Earlier arbitrary-precision experiments, other accumulator versions and their results remain available as historical controls; they are not additional dependencies of the default library. The [original packaged README](https://github.com/dots0101/xcal-riscv/blob/1038f018ad8cc86af903e36cc9435561bbd180d0/xcal/README.md) documents those older workflows.

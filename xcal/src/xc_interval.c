@@ -275,6 +275,9 @@ static int rounded_point(xi *r, const bf_t *x, xi_precision p,
 }
 int xi_sqrt(xi *r, const xi *a, xi_precision p) { return monotone(r, a, p, bf_sqrt); }
 int xi_exp(xi *r, const xi *a, xi_precision p) {
+    int used, reduced = xi_exp_reduced(r, a, p, &used);
+    if (used || reduced)
+        return reduced;
     xi t;
     xc_mp_interval_init(p.context, &t);
     bf_t width, factor, half;

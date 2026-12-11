@@ -146,3 +146,125 @@ int xi_log_reduced(xi *result, const xi *input, xi_precision p, int *used) {
         xc_mp_interval_clear(v[i]);
     return s;
 }
+
+/* Rectangular splitting evaluates N Taylor terms with about sqrt(N) full
+ * products. Factorial ratios within each block fit in a 64-bit integer. */
+static int exp_residual(xi *result, const xi *q, xi_precision p) {
+    if (bf_is_zero(&q->upper) || q->upper.expn < -(slimb_t)p.bits - 2) {
+        /* 1 <= exp(q) <= 1+2q; avoid forming irrelevant tiny powers. */
+        int s = bf_set_ui(&result->lower, 1) | bf_set(&result->upper, &q->upper);
+        s |= bf_mul_2exp(&result->upper, 1, p.bits, BF_RNDU);
+        s |= bf_add_si(&result->upper, &result->upper, 1, p.bits, BF_RNDU);
+        return s & ~BF_ST_INEXACT;
+    }
+    unsigned block = p.bits < 320 ? 4 : 6, terms = 0, tail_bits = 0;
+    do {
+        ++terms;
+        unsigned k = terms, log = 0;
+        while (k >>= 1)
+            ++log;
+        tail_bits += 4 + log;
+    } while (tail_bits < p.bits + 16 || terms % block);
+    bf_t powers[7], sum, polynomial, term, integer, error, width, tail;
+    bf_t *v[] = {&sum, &polynomial, &term, &integer, &error, &width, &tail};
+    for (unsigned i = 0; i <= block; ++i)
+        bf_init(&p.context->bf, powers + i);
+    for (unsigned i = 0; i < sizeof(v) / sizeof(*v); ++i)
+        bf_init(&p.context->bf, v[i]);
+    int s = bf_set_ui(powers, 1);
+    for (unsigned i = 1; i <= block; ++i)
+        s |= bf_mul(powers + i, powers + i - 1, &q->lower, p.bits, BF_RNDN);
+    for (unsigned b = terms / block; b-- > 0 && !(s & ~BF_ST_INEXACT);) {
+        uint64_t weight = 1;
+        bf_set_zero(&polynomial, 0);
+        for (unsigned j = block; j-- > 0;) {
+            s |= bf_mul_ui(&term, powers + j, weight, p.bits, BF_RNDN);
+            s |= bf_add(&polynomial, &polynomial, &term, p.bits, BF_RNDN);
+            if (j)
+                weight *= b * block + j;
+        }
+        if (b + 1 < terms / block) {
+            uint64_t divisor = 1;
+            for (unsigned j = 0; j < block; ++j)
+                divisor *= (b + 1) * block + j;
+            s |= bf_set_ui(&integer, divisor);
+            s |= bf_div(&sum, &sum, &integer, p.bits, BF_RNDN);
+            s |= bf_mul(&sum, &sum, powers + block, p.bits, BF_RNDN);
+            s |= bf_add(&sum, &sum, &polynomial, p.bits, BF_RNDN);
+        } else
+            s |= bf_set(&sum, &polynomial);
+    }
+    unsigned factorial = 1;
+    for (unsigned j = 2; j < block; ++j)
+        factorial *= j;
+    s |= bf_set_ui(&integer, factorial);
+    s |= bf_div(&sum, &sum, &integer, p.bits, BF_RNDN);
+    /* For 0<=q<=1/16, the positive polynomial is <2. Every term has at
+     * most 4N rounded operations on its path. With u=2^-p, gamma_(4N)
+     * <8Nu, hence 64Nu bounds the absolute rounding error generously.
+     * Input uncertainty contributes <2*width(q). The omitted tail is
+     * <2/(16^N*N!) <= 2^(1-tail_bits). */
+    s |= bf_set_ui(&error, 64 * terms);
+    s |= bf_mul_2exp(&error, -(slimb_t)p.bits, BF_PREC_INF, BF_RNDN);
+    s |= bf_sub(&width, &q->upper, &q->lower, p.bits, BF_RNDU);
+    s |= bf_mul_2exp(&width, 1, p.bits, BF_RNDU);
+    s |= bf_add(&error, &error, &width, p.bits, BF_RNDU);
+    s |= bf_set_ui(&tail, 1);
+    s |= bf_mul_2exp(&tail, 1 - (slimb_t)tail_bits, BF_PREC_INF, BF_RNDN);
+    s |= bf_add(&error, &error, &tail, p.bits, BF_RNDU);
+    s |= bf_sub(&result->lower, &sum, &error, p.bits, BF_RNDD);
+    s |= bf_add(&result->upper, &sum, &error, p.bits, BF_RNDU);
+    for (unsigned i = 0; i <= block; ++i)
+        bf_delete(powers + i);
+    for (unsigned i = 0; i < sizeof(v) / sizeof(*v); ++i)
+        bf_delete(v[i]);
+    return s & ~BF_ST_INEXACT;
+}
+
+int xi_exp_reduced(xi *result, const xi *input, xi_precision p, int *used) {
+    *used = 0;
+    if (p.bits < 192 || p.bits > 1536 || !xi_valid(input) ||
+        (!bf_is_zero(&input->lower) && input->lower.expn > 20) ||
+        (!bf_is_zero(&input->upper) && input->upper.expn > 20))
+        return 0;
+    limb_t output_bits = p.bits;
+    p.bits += 32;
+    xi log2, q, multiple, one, value;
+    xi *v[] = {&log2, &q, &multiple, &one, &value};
+    for (unsigned i = 0; i < 5; ++i)
+        xc_mp_interval_init(p.context, v[i]);
+    int exponent = 0;
+    int s = log_constant(&log2, 64, p) | xi_integer(&one, 1);
+    if (!s)
+        s = bf_div(&q.lower, &input->lower, &log2.lower, p.bits, BF_RNDD) & ~BF_ST_INEXACT;
+    if (!s)
+        /* libbf reports underflow when a fractional value rounds to integer zero. */
+        s = bf_rint(&q.lower, BF_RNDD) & ~(BF_ST_INEXACT | BF_ST_UNDERFLOW);
+    if (!s)
+        s = bf_get_int32(&exponent, &q.lower, 0);
+    if (!s)
+        s = xi_scale(&multiple, &log2, exponent, 1, p);
+    if (!s)
+        s = xi_sub(&q, input, &multiple, p);
+    if (!s && q.lower.sign && !bf_is_zero(&q.lower)) {
+        --exponent;
+        s = xi_add(&q, &q, &log2, p);
+    }
+    if (!s && !q.lower.sign && bf_cmp(&q.upper, &one.lower) <= 0) {
+        *used = 1;
+        s = xi_scale(&q, &q, 1, 16, p);
+        if (!s)
+            s = exp_residual(&value, &q, p);
+        for (unsigned i = 0; i < 4 && !s; ++i)
+            s = xi_mul(&value, &value, &value, p);
+        if (!s)
+            s = (bf_mul_2exp(&value.lower, exponent, output_bits, BF_RNDD) |
+                 bf_mul_2exp(&value.upper, exponent, output_bits, BF_RNDU)) &
+                ~BF_ST_INEXACT;
+        if (!s)
+            s = xi_set(result, &value);
+    }
+    for (unsigned i = 0; i < 5; ++i)
+        xc_mp_interval_clear(v[i]);
+    return s;
+}
