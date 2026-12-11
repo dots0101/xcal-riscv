@@ -8,7 +8,7 @@ and competitors.
 
 On six tested 512-bit certified integrals, the native RV32IM FLINT 3.6.0
 integration port needs **1.16–13.87× as many cold-process instructions as Xcal**.
-Its linked code and static data occupy **342,864 bytes versus 6,892,636 bytes**.
+Its linked code and initialized data occupy **342,864 bytes versus 6,892,636 bytes**.
 FLINT wins the repeated-call comparison. Both results, complete outputs,
 memory measurements and exact comparison conditions are in the
 [English report](docs/REPORT.md).

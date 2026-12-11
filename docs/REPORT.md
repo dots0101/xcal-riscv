@@ -9,7 +9,7 @@ for sufficiently large integer products in multiprecision arithmetic.
 The main measured advance is a compact native implementation with low setup
 cost: across six 512-bit certified integrals, the tested FLINT 3.6.0 port needs
 **1.16–13.87× as many cold-process RV32IM instructions as Xcal**. Linked
-code and static data total **342,864 bytes versus 6,892,636 bytes**. FLINT wins
+code and initialized data total **342,864 bytes versus 6,892,636 bytes**. FLINT wins
 the repeated-call tests. The tables below include every case and distinguish
 these operating conditions.
 
@@ -311,8 +311,9 @@ Installed-package consumers exercise scalar, vector and enclosed APIs.
 The exact-integer Gauss verifier checks all **408** nodes and weights.
 Linux CI builds with both GCC and Clang, tests explicit AVX2 host builds,
 and runs the API contracts and calculus cases with AddressSanitizer and
-UndefinedBehaviorSanitizer. A 4,096-bit exact product exercises the NTT path
-that exposed the host limb-width mismatch.
+UndefinedBehaviorSanitizer. The exact product
+`(2^4096−1)(2^4096+1)=2^8192−1` exercises the NTT path that exposed the host
+limb-width mismatch.
 
 ```sh
 cmake -S xcal -B xcal/build/library-host -DCMAKE_BUILD_TYPE=Release -DXCAL_BUILD_TESTS=ON
