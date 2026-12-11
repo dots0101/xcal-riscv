@@ -144,8 +144,9 @@ int xi_mul(xi *r, const xi *a, const xi *b, xi_precision p) {
         count = 2;
     }
     if (a == b) {
-        pairs[0] = 0;
-        pairs[1] = 3;
+        int lower_larger = bf_cmpu(&a->lower, &a->upper) > 0;
+        pairs[0] = lower_larger ? 3 : 0;
+        pairs[1] = lower_larger ? 0 : 3;
         count = 2;
     }
     if (bf_cmp(&a->lower, &a->upper) == 0 && bf_cmp(&b->lower, &b->upper) == 0) {
@@ -153,6 +154,18 @@ int xi_mul(xi *r, const xi *a, const xi *b, xi_precision p) {
         count = 1;
     }
     int status = 0;
+    if (count == 2) {
+        /* The sign cases above identify the exact extrema. Round each one
+         * directly: copying full products and comparing them cannot improve
+         * the enclosure. The temporary keeps all output/input aliases safe. */
+        if (a == b && xi_zero_in(a))
+            bf_set_zero(&t.lower, 0);
+        else
+            status = bf_mul(&t.lower, av[pairs[0] / 2], bv[pairs[0] % 2], p.bits, DOWN);
+        status |= bf_mul(&t.upper, av[pairs[1] / 2], bv[pairs[1] % 2], p.bits, UP);
+        bf_delete(&product);
+        return finish(r, &t, status);
+    }
     for (unsigned k = 0; k < count; ++k) {
         /* A finite binary product is exact at full limb precision. Compute it
          * once, select exact extrema, then round only the two final bounds. */
@@ -189,18 +202,17 @@ int xi_pow_ui(xi *r, const xi *a, unsigned exponent, xi_precision p) {
 int xi_div(xi *r, const xi *a, const xi *b, xi_precision p) {
     if (!xi_valid(b) || xi_zero_in(b))
         return BF_ST_DIVIDE_ZERO;
-    xi inverse;
-    xc_mp_interval_init(p.context, &inverse);
-    bf_t one;
-    bf_init(&p.context->bf, &one);
-    int status = bf_set_ui(&one, 1);
-    status |= bf_div(&inverse.lower, &one, &b->upper, p.bits, DOWN);
-    status |= bf_div(&inverse.upper, &one, &b->lower, p.bits, UP);
-    if (!(status & FATAL))
-        status |= xi_mul(r, a, &inverse, p);
-    bf_delete(&one);
-    xc_mp_interval_clear(&inverse);
-    return (status & FATAL) ? BF_ST_INVALID_OP : 0;
+    /* A nonzero denominator interval has one sign. Monotonicity identifies
+     * both extremal quotients, avoiding reciprocal rounding and two products. */
+    const bf_t *low_a = b->lower.sign ? &a->upper : &a->lower;
+    const bf_t *high_a = b->lower.sign ? &a->lower : &a->upper;
+    const bf_t *low_b = low_a->sign ? &b->lower : &b->upper;
+    const bf_t *high_b = high_a->sign ? &b->upper : &b->lower;
+    xi t;
+    xc_mp_interval_init(p.context, &t);
+    int status = bf_div(&t.lower, low_a, low_b, p.bits, DOWN);
+    status |= bf_div(&t.upper, high_a, high_b, p.bits, UP);
+    return finish(r, &t, status);
 }
 int xi_scale(xi *r, const xi *a, int64_t numerator, uint64_t denominator, xi_precision p) {
     if (!denominator)

@@ -1,12 +1,103 @@
 /* SPDX-License-Identifier: MIT */
 #include "xc_interval_internal.h"
+#include "xc_limb_square.h"
 #include <stdio.h>
+
+static int arithmetic_contracts(xc_mp_context *context) {
+    /* The square is checked against an independent schoolbook product, with
+     * worst-case carries, sparse words and deterministic random limbs. */
+    uint32_t a[128], actual[256], expected[256], state = 0x712398ab;
+    for (unsigned n = 1; n <= 128; ++n)
+        for (unsigned pattern = 0; pattern < 8; ++pattern) {
+            for (unsigned i = 0; i < n; ++i) {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                a[i] = pattern == 0 ? UINT32_MAX : pattern == 1 ? (i & 1 ? 0 : UINT32_MAX) : state;
+            }
+            memset(expected, 0, sizeof(expected));
+            for (unsigned i = 0; i < n; ++i) {
+                uint64_t carry = 0;
+                for (unsigned j = 0; j < n; ++j) {
+                    uint64_t t = (uint64_t)a[i] * a[j] + expected[i + j] + carry;
+                    expected[i + j] = (uint32_t)t;
+                    carry = t >> 32;
+                }
+                expected[i + n] = (uint32_t)carry;
+            }
+            xc_limb_square(actual, a, n);
+            if (memcmp(actual, expected, 2 * n * sizeof(*actual)))
+                return 1;
+        }
+    /* Every sign combination and output alias is compared with all four
+     * corner values, evaluated at higher precision. */
+    xi a_i, b_i, result, alias;
+    xi *v[] = {&a_i, &b_i, &result, &alias};
+    for (unsigned i = 0; i < 4; ++i)
+        xc_mp_interval_init(context, v[i]);
+    bf_t reference;
+    bf_init(&context->bf, &reference);
+    int failed = 0;
+    for (int lo = -3; lo <= 3; ++lo)
+        for (int hi = lo; hi <= 3; ++hi) {
+            bf_set_si(&a_i.lower, lo);
+            bf_set_si(&a_i.upper, hi);
+            failed |= xi_mul(&a_i, &a_i, &a_i, (xi_precision){context, 32});
+            int minimum = lo <= 0 && hi >= 0 ? 0 : (lo * lo < hi * hi ? lo * lo : hi * hi);
+            int maximum = lo * lo > hi * hi ? lo * lo : hi * hi;
+            bf_set_si(&reference, minimum);
+            failed |= bf_cmp(&a_i.lower, &reference);
+            bf_set_si(&reference, maximum);
+            failed |= bf_cmp(&a_i.upper, &reference);
+        }
+    for (int al = -3; al <= 3; ++al)
+        for (int au = al; au <= 3; ++au)
+            for (int bl = -3; bl <= 3; ++bl)
+                for (int bu = bl; bu <= 3; ++bu)
+                    for (unsigned divide = 0; divide < 2; ++divide) {
+                        if (divide && bl <= 0 && bu >= 0)
+                            continue;
+                        bf_set_si(&a_i.lower, al);
+                        bf_set_si(&a_i.upper, au);
+                        bf_set_si(&b_i.lower, bl);
+                        bf_set_si(&b_i.upper, bu);
+                        int (*operation)(xi *, const xi *, const xi *, xi_precision) =
+                            divide ? xi_div : xi_mul;
+                        xi_precision p = {context, 32};
+                        failed |= operation(&result, &a_i, &b_i, p);
+                        for (unsigned corner = 0; corner < 4; ++corner) {
+                            bf_t *a = corner & 1 ? &a_i.upper : &a_i.lower;
+                            bf_t *b = corner & 2 ? &b_i.upper : &b_i.lower;
+                            if (divide)
+                                bf_div(&reference, a, b, 256, BF_RNDN);
+                            else
+                                bf_mul(&reference, a, b, BF_PREC_INF, BF_RNDN);
+                            failed |= bf_cmp(&result.lower, &reference) > 0 ||
+                                      bf_cmp(&result.upper, &reference) < 0;
+                        }
+                        for (unsigned right = 0; right < 2; ++right) {
+                            xi_set(&alias, right ? &b_i : &a_i);
+                            failed |=
+                                operation(&alias, right ? &a_i : &alias, right ? &alias : &b_i, p);
+                            failed |= bf_cmp(&alias.lower, &result.lower) ||
+                                      bf_cmp(&alias.upper, &result.upper);
+                        }
+                    }
+    bf_delete(&reference);
+    for (unsigned i = 0; i < 4; ++i)
+        xc_mp_interval_clear(v[i]);
+    return failed;
+}
 
 /* Compare reduced-series enclosures with the independent upstream algorithm,
  * including interval widths and values next to powers of two. */
 int main(void) {
     xc_mp_context context;
     xc_mp_init(&context);
+    if (arithmetic_contracts(&context)) {
+        fputs("ARITHMETIC_CONTRACT_FAIL\n", stderr);
+        return 1;
+    }
     xi input, result;
     xc_mp_interval_init(&context, &input);
     xc_mp_interval_init(&context, &result);

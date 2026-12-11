@@ -142,8 +142,9 @@ def core_cases(args):
         for backend in ('software', 'custom1'):
             program = out/f'case{case}_{backend}.elf'
             library = args.library_root/f'library-rv32im-{backend}/libxcal.a'
-            build_command = compile_program(args, ['tests/calculus_core.c', 'examples/calculus_command.c'],
-                                            [f'-DXC_CORE_CASE={case}'], [library.resolve()], program, core=True)
+            sources = ['examples/heat_pipeline.c'] if case == 4 else ['tests/calculus_core.c', 'examples/calculus_command.c']
+            defines = ['-DXC_HEAT_CORE'] if case == 4 else [f'-DXC_CORE_CASE={case}']
+            build_command = compile_program(args, sources, defines, [library.resolve()], program, core=True)
             image, output = program.with_suffix('.hex'), program.with_suffix('.out')
             metadata = elf_to_hex(program, image)
             command = [str(args.core.resolve()), f'+image={image}', f'+output={output}',
@@ -173,7 +174,7 @@ def main():
     parser.add_argument('--core', type=Path)
     parser.add_argument('--core-receipt', type=Path, default=ROOT/'results/review/v13/v13_build.json',
                         help='Build receipt for this simulator; fresh builds may have a different executable hash')
-    parser.add_argument('--cases', default='0,1,2,3')
+    parser.add_argument('--cases', default='0,1,2,3,4')
     parser.add_argument('--library-root', type=Path, default=ROOT/'build')
     parser.add_argument('--output', type=Path, default=ROOT/'build/calculus-hardware')
     args = parser.parse_args()
@@ -184,7 +185,7 @@ def main():
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     sources = ['tests/mp_acc_kernel.c', 'tests/calculus_core.c', 'src/xc_mp_acc.c',
-               'src/xc_acc_mmio.c', 'examples/calculus_command.c', 'examples/start.S',
+               'src/xc_acc_mmio.c', 'examples/calculus_command.c', 'examples/heat_pipeline.c', 'examples/start.S',
                'examples/linker.ld', 'integrations/rv32emu/start.S',
                'integrations/rv32emu/linker.ld', 'integrations/rv32emu/syscalls.c']
     sources += ['CMakeLists.txt']

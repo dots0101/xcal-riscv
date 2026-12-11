@@ -13,6 +13,7 @@ import re
 import zipfile
 
 from test_calculus_hardware import products, verify_core_receipt
+from check_ecosystem import solution, exact, binary64, bound_checks
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,6 +42,18 @@ def contains(value, reference, bits, goal='both'):
     rl, rh = Fraction(reference['reference_lower']), Fraction(reference['reference_upper'])
     assert rl <= rh
     assert lo <= rl <= rh <= hi if lo != hi else rl <= lo <= rh
+
+
+def check_heat(value, reference):
+    center = Fraction(value['center_temperature'])
+    error = Fraction(value['discrete_forward_error_upper'])
+    rl, rh = Fraction(reference['reference_lower']), Fraction(reference['reference_upper'])
+    n = value['unknowns']
+    assert n >= 7 and not ((n+1) & n)
+    required = Fraction((n+1)**2, 8)*(Fraction(value['load_error_upper']) +
+                                      Fraction(value['residual_upper']))
+    assert 0 <= required <= error < Fraction(1, 10**8)
+    assert center-error <= rl <= rh <= center+error
 
 
 def main():
@@ -151,8 +164,26 @@ def main():
         assert re.search(rb'XCAL_RV32 exit=0 instructions=\d+', archive.read(prefix+'.log'))
     print('CALCULUS_INTEGER_PRODUCTS_CHECKED 15876', flush=True)
 
+    pipeline = {}
+    for backend in ('host', 'software', 'mmio'):
+        report = read(f'pipeline/{backend}.json')
+        assert report['passed'] and len(report['records']) == 6
+        extension = 'exe' if backend == 'host' else 'elf'
+        assert digest(archive.read(f'pipeline/{backend}.{extension}')) == report['executable_sha256']
+        for name, expected in report['sources'].items():
+            assert digest(archive.read('sources/'+name)) == expected
+        for row in report['records']:
+            assert json.loads(row['stdout']) == row['result']
+            check_heat(row['result'], row)
+            if backend != 'host':
+                assert report['runner_sha256'] == rv32['runner_sha256']
+                assert re.search(r'XCAL_RV32 exit=0 instructions=\d+', row['stderr'])
+        pipeline[backend] = report
+    for i in range(6):
+        assert len({pipeline[b]['records'][i]['stdout'] for b in pipeline}) == 1
+    print('COUPLED_HEAT_PIPELINE_CHECKED 18 runs, identical outputs', flush=True)
     cpu = read('hardware/core/results.json')
-    assert {(r['case'], r['backend']) for r in cpu} == {(i, b) for i in range(4) for b in ('software', 'custom1')}
+    assert {(r['case'], r['backend']) for r in cpu} == {(i, b) for i in range(5) for b in ('software', 'custom1')}
     receipt = verify_core_receipt(read('hardware/core/simulator_build.json'))
     for row in cpu:
         prefix = f"hardware/core/case{row['case']}_{row['backend']}"
@@ -163,6 +194,10 @@ def main():
         assert value == row['result']
         counter = re.search(rb'CORE_RESULT exit=0 cycles=(\d+) instret=(\d+)', archive.read(prefix+'.log'))
         assert counter and tuple(map(int, counter.groups())) == (row['cycles'], row['instructions'])
+        if row['case'] == 4:
+            reference = next(r for r in pipeline['host']['records'] if r['arguments'] == ['3', 'exp(-x*x)'])
+            check_heat(value, reference)
+            continue
         lo, hi = accuracy(value, value['precision_bits'])
         if row['case'] == 0:
             assert 0 < lo < hi and lo**3 < 2 < hi**3 and value['unique_root']
@@ -172,13 +207,50 @@ def main():
                           3: ['integrate', '1/(1+x*x)', '0', 'inf', '256']}[row['case']]
             reference = next(r for r in host['results'] if r['arguments'] == parameters)
             contains(value, reference, value['precision_bits'])
-    for case in range(4):
+    for case in range(5):
         assert archive.read(f'hardware/core/case{case}_software.out') == archive.read(f'hardware/core/case{case}_custom1.out')
     package = read('validation/package.json')
     assert package['passed']
     for name, expected in package['sources'].items():
         assert digest(archive.read('sources/'+name)) == expected
-    print('CALCULUS_FULL_CPU_CHECKED 4 complete workloads, identical outputs', flush=True)
+    files = read('validation/files.json')
+    raw = archive.read('validation/files.zip')
+    assert files['passed'] and digest(raw) == files['archive_sha256']
+    assert files['runner_sha256'] == rv32['runner_sha256']
+    for name, expected in files['sources'].items():
+        assert digest(archive.read('sources/'+name)) == expected
+    with zipfile.ZipFile(io.BytesIO(raw)) as records:
+        for name, expected in files['artifacts'].items():
+            assert digest(records.read(name)) == expected
+        assert len(files['runs']) == 20
+        assert {r['matrix'] for r in files['certificates']} == {'1138_bus', 'thermal1', 'bcsstk18'}
+        for certificate in files['certificates']:
+            name = certificate['matrix']
+            problem = records.read(f'build/sparse/{name}.xcsr')
+            x = solution(records.read(f'build/ecosystem/files/{name}_host.mtx'))
+            _, residual, backward = exact(problem, x)
+            assert str(backward) == certificate['exact_backward_error']
+            for row in files['runs']:
+                if row['label'].startswith(name+'_'):
+                    bound_checks(row['result'], residual, backward)
+        for label, problem, answer in [('corrupted', 'build/sparse/1138_bus.xcsr', 'corrupted.mtx'),
+                                       ('false_zero', 'build/ecosystem/files/false_zero.xcsr', 'false_zero.mtx')]:
+            _, residual, backward = exact(records.read(problem), solution(records.read('build/ecosystem/files/'+answer)))
+            for row in files['runs']:
+                if row['label'].startswith(label+'_'):
+                    assert row['expected_exit'] == 4 and not row['result']['certificate_passed']
+                    bound_checks(row['result'], residual, backward)
+        for row in files['runs']:
+            assert row['exit_code'] == row['expected_exit']
+            assert json.loads(records.read(row['stdout'])) == row['result']
+            if row['target'] != 'host':
+                counter = re.search(rb'XCAL_RV32 exit=(\d+) instructions=(\d+)', records.read(row['stderr']))
+                assert counter and tuple(map(int, counter.groups())) == (row['exit_code'], row['instructions'])
+        host_answer = binary64(solution(records.read('build/ecosystem/files/1138_bus_host.mtx')))
+        for backend in ('software', 'mmio'):
+            assert binary64(solution(records.read(f'build/ecosystem/files/1138_bus_{backend}.mtx'))) == host_answer
+    print('CURRENT_MATRIX_WORKFLOW_CHECKED 20 runs, all CSR rows checked exactly', flush=True)
+    print('CALCULUS_FULL_CPU_CHECKED 5 complete workloads, identical outputs', flush=True)
     print('CURRENT_CALCULUS_EVIDENCE_CHECKED', flush=True)
 
 

@@ -61,6 +61,9 @@ jobs:
       - name: Check all native calculus results against independent enclosures
         working-directory: xcal
         run: /tmp/xcal-oracles/bin/python tools/test_calculus.py --exe build/ci/xcal --output build/ci/calculus-results.json
+      - name: Check the coupled calculus and sparse-solver pipeline
+        working-directory: xcal
+        run: /tmp/xcal-oracles/bin/python tools/test_heat_pipeline.py --exe build/ci/heat-pipeline --output build/ci/heat-results.json
       - name: Build with memory and undefined-behavior checks
         if: ${{ !cancelled() }}
         run: |
@@ -71,3 +74,7 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: xcal
         run: /tmp/xcal-oracles/bin/python tools/test_calculus.py --exe build/sanitized/xcal --bits 128 --timeout 300 --output build/sanitized/calculus-results.json
+      - name: Exercise the coupled pipeline with sanitizers
+        if: ${{ !cancelled() }}
+        working-directory: xcal
+        run: /tmp/xcal-oracles/bin/python tools/test_heat_pipeline.py --exe build/sanitized/heat-pipeline --output build/sanitized/heat-results.json

@@ -48,17 +48,19 @@ string(REPLACE "#ifdef __AVX2__" "#if defined(__AVX2__) && LIMB_BITS == 64"
   LIBBF_SOURCE "${LIBBF_SOURCE}")
 string(REPLACE "#if defined(__AVX2__)\n" "#if defined(__AVX2__) && LIMB_BITS == 64\n"
   LIBBF_SOURCE "${LIBBF_SOURCE}")
+set(MUL_ENTRY "    result[op1_size] = mp_mul1(result, op1, op1_size, op2[0], 0);")
+string(FIND "${LIBBF_SOURCE}" "${MUL_ENTRY}" MUL_ENTRY_OFFSET)
+if(MUL_ENTRY_OFFSET EQUAL -1)
+  message(FATAL_ERROR "Pinned libbf multiplication hook no longer matches")
+endif()
+set(MUL_DISPATCH "    if (op1 == op2 && op1_size == op2_size && op1_size >= 8) { xc_limb_square(result, op1, op1_size); return; }\n")
+string(PREPEND LIBBF_SOURCE "#include \"xc_limb_square.h\"\n")
 if(NOT XCAL_BACKEND STREQUAL "software")
-  set(MUL_ENTRY "    result[op1_size] = mp_mul1(result, op1, op1_size, op2[0], 0);")
-  string(FIND "${LIBBF_SOURCE}" "${MUL_ENTRY}" MUL_ENTRY_OFFSET)
-  if(MUL_ENTRY_OFFSET EQUAL -1)
-    message(FATAL_ERROR "Pinned libbf multiplication hook no longer matches")
-  endif()
-  string(REPLACE "${MUL_ENTRY}"
-    "    if (xc_mp_acc_eligible(op1_size, op2_size) && xc_mp_acc_multiply(result, op1, op1_size, op2, op2_size)) return;\n${MUL_ENTRY}"
-    LIBBF_SOURCE "${LIBBF_SOURCE}")
+  string(PREPEND MUL_DISPATCH
+    "    if (xc_mp_acc_eligible(op1_size, op2_size) && xc_mp_acc_multiply(result, op1, op1_size, op2, op2_size)) return;\n")
   string(PREPEND LIBBF_SOURCE "#include \"xc_mp_acc.h\"\n")
 endif()
+string(REPLACE "${MUL_ENTRY}" "${MUL_DISPATCH}${MUL_ENTRY}" LIBBF_SOURCE "${LIBBF_SOURCE}")
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/libbf_portable.c "${LIBBF_SOURCE}")
 set(XCAL_MP_SOURCES src/xc_mp.c src/xc_expression.c src/xc_interval.c
                     src/xc_taylor.c src/xc_enclosure.c src/xc_special_interval.c
@@ -81,7 +83,7 @@ if(NOT XCAL_BACKEND STREQUAL "software")
   endif()
 endif()
 
-add_library(xcal STATIC src/xc_acc.c src/xc_sparse.c src/xc_verify.c src/xc_verify_adaptive.c src/xc_certified.c src/xc_vector.c
+add_library(xcal STATIC src/xc_acc.c src/xc_sparse.c src/xc_verify.c src/xc_verify_adaptive.c src/xc_vector.c
                        src/xcalculus.c src/xcal_ref.c $<TARGET_OBJECTS:xcal_math>
                        $<TARGET_OBJECTS:xcal_mp>)
 add_library(Xcal::xcal ALIAS xcal)
@@ -125,6 +127,7 @@ function(xcal_add_program target)
 endfunction()
 if(XCAL_BUILD_TOOLS)
   xcal_add_program(xcal-tool examples/xcal_tool.c examples/calculus_command.c)
+  xcal_add_program(heat-pipeline examples/heat_pipeline.c)
   set_target_properties(xcal-tool PROPERTIES OUTPUT_NAME xcal)
 endif()
 if(XCAL_BUILD_MP_EXAMPLES)
@@ -146,12 +149,15 @@ if(XCAL_BUILD_TESTS)
   xcal_add_program(test-calculus-contract tests/test_calculus_contract.c)
   xcal_add_program(test-enclosure-contract tests/test_enclosure_contract.c)
   xcal_add_program(test-elementary-contract tests/test_elementary_contract.c)
+  xcal_add_program(test-certified-contract tests/test_certified.c)
+  target_compile_options(test-certified-contract PRIVATE -UNDEBUG)
   target_include_directories(test-elementary-contract PRIVATE src)
   if(NOT CMAKE_CROSSCOMPILING)
     add_test(NAME calculus-contract COMMAND test-calculus-contract)
     add_test(NAME enclosure-contract COMMAND test-enclosure-contract)
     add_test(NAME elementary-contract COMMAND test-elementary-contract)
-    set_tests_properties(calculus-contract enclosure-contract elementary-contract
+    add_test(NAME certified-contract COMMAND test-certified-contract)
+    set_tests_properties(calculus-contract enclosure-contract elementary-contract certified-contract
                          PROPERTIES TIMEOUT 300)
   endif()
 endif()

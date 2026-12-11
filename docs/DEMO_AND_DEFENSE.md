@@ -13,7 +13,7 @@ outline is preparation material, not a recording or a fabricated transcript.
 | 0–3 min | State the problem: a native RISC-V program needs a numerical answer with a checkable error bound. Run a Gaussian integral and the cube-root example. |
 | 3–6 min | Explain [L,U], absolute versus relative width, and why an interval crossing zero cannot establish relative accuracy for a tiny nonzero answer. Run `x-0.1+1e-100` at x=0.1. |
 | 6–9 min | Run endpoint and infinite integrals. Contrast the ordinary integral of x/(1+x²) over the real line with its symmetric principal value. |
-| 9–12 min | Draw the single-library architecture. Locate the parser, interval arithmetic, panel controller, tail proof and hardware product adapter. |
+| 9–12 min | Run the heat pipeline. Trace enclosed source integrals into CSR loads, the shared PCG core, and the combined forward-error certificate. Locate both paths to the same XACC backend. |
 | 12–16 min | Explain how a Gauss panel gets a remainder bound, how the global error budget is checked, and why more samples alone do not prove an infinite tail. Show the exact-integer table certificate. |
 | 16–20 min | Derive the 53-bit decomposition of a multiprecision integer. Explain why the XACC output retains every product bit, the 2,016-bit input limit, and the software fallback. Trace one CUSTOM-1 or AXI operation. |
 | 20–24 min | Open all FLINT rows, including warm defeats. Explain code/data size, heap high-water measurement, cold versus repeated calls, and why CPU cycles are a separate experiment. |
@@ -44,6 +44,8 @@ follow the answer into code or experiments. Useful questions include:
 13. How do the frozen executables, source hashes, complete outputs and independent references connect? What does a hash alone fail to prove?
 14. What distinguishes a root enclosure from a uniqueness proof or an all-roots algorithm?
 15. Which parts are established mathematics or upstream code, and which implementation decisions did this project change?
+16. Why could a valid solution previously exhaust 508 iterations? Derive the difference between the normwise residual and componentwise backward-error stopping conditions.
+17. Derive the heat pipeline's combined error bound. Which errors come from quadrature, conversion and the linear solve, and which belong to mesh/model approximation?
 
 Practice by changing an input or predicting a small code change, then checking
 the prediction. A useful defense demonstrates understanding of behavior and

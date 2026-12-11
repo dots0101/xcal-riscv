@@ -90,7 +90,7 @@ def main():
     for cmd in targets.values():files.append(Path(cmd[-1]))
     with zipfile.ZipFile(out/'files.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
         for p in dict.fromkeys(files):z.write(p,p.relative_to(ROOT).as_posix())
-    sources=['tools/ecosystem_isa.py','CMakeLists.txt','cmake/rv32.cmake','examples/xcal_tool.c','src/xc_verify.c','src/xc_certified.c','include/xc_verify.h',
+    sources=['tools/ecosystem_isa.py','CMakeLists.txt','cmake/rv32.cmake','examples/xcal_tool.c','src/xc_verify.c','src/xc_sparse.c','include/xc_verify.h',
              'src/xc_mmio_backend.c','include/xc_mmio_backend.h','integrations/rv32emu/start.S',
              'integrations/rv32emu/syscalls.c','integrations/rv32emu/linker.ld','tools/test_file_workflow.py']
     result={'passed':True,'isa':args.isa,'isa_attributes':isa_attributes,'runs':rows,'certificates':certificates,'runner_sha256':sha(runner),

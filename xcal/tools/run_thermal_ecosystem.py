@@ -17,7 +17,7 @@ def main():
     frozen=build/'xcal.elf';frozen.write_bytes(elf.read_bytes())
     solution=build/'solution.mtx';stdout=build/'stdout.json';stderr=build/'stderr.log'
     cmd=[str(runner),str(frozen),'solve',str(data),str(solution),'ic0','1e-8']
-    sources=['tools/ecosystem_isa.py','CMakeLists.txt','cmake/rv32.cmake','examples/xcal_tool.c','src/xc_certified.c','src/xc_verify.c',
+    sources=['tools/ecosystem_isa.py','CMakeLists.txt','cmake/rv32.cmake','examples/xcal_tool.c','src/xc_verify.c',
              'src/xc_sparse.c','src/xc_acc.c','src/xc_mmio_backend.c','include/xc_mmio_backend.h',
              'include/xc_verify.h','integrations/rv32emu/start.S','integrations/rv32emu/syscalls.c',
              'integrations/rv32emu/linker.ld','tools/run_thermal_ecosystem.py']

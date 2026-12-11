@@ -258,3 +258,41 @@ both validity and the minimum-count selection. Final headline ratios and
 memory tables use this stronger baseline, replacing the earlier fixed
 64-bit work margin. Low-precision candidates returning success but missing
 the required width remain visible as rejected numerical controls.
+
+### December 12: adversarial integration and arithmetic review
+
+The independent review challenged repeated-call performance and the connection
+between calculus and the earlier matrix work. RV32 PC sampling and disassembly
+showed that the compiler already emitted `mul`/`mulhu`; multiprecision products
+were the main remaining cost. Exact squares now compute their off-diagonal
+products once. Sign-known interval products directly round their extrema, and
+division no longer forms an intermediate reciprocal. The twelve three-call
+processes at 128/512 bits are 1.035–1.205 times faster than revision `ab9e2e8`.
+The linked benchmark grows by 872 bytes (0.254%); it uses no new square scratch
+allocation. Four-way loop unrolling was tested separately and rejected because
+several 128-bit workloads regressed, despite small 512-bit improvements.
+
+The heat-source example now composes installed public APIs: enclosed quadrature,
+binary64 load conversion, CSR solve, exact residual and a combined discrete
+forward-error bound. Independent analytic antiderivatives and the exact
+tridiagonal inverse check grids up to 4,095 unknowns. Native, software RV32 and
+actual AXI-RTL runs produce identical output. The 4,095-unknown Gaussian case
+reports a forward-error upper bound of 1.2771678853360241e-10.
+
+This exposed a real stopping-condition defect. The certified solver first
+required a normwise residual target, even when its promised componentwise
+backward error was already adequate. A 127-unknown polynomial load exhausted
+508 iterations. The solver now checks its certificate at every original-solve
+iterate, and the regression completes in one iteration; an already certified
+initial guess completes in zero. Both solver entry points share one PCG core
+in `xc_sparse.c`, removing `xc_certified.c`. The ordinary PCG contract and
+exact-residual refinement remain available. Checking the certificate costs
+work, but it directly implements the requested stopping condition.
+
+The full current evidence is regenerated after these changes: native and
+RV32/AXI calculus, all 15,876 hardware integer products, tuned FLINT comparisons,
+five complete CPU workloads, installed consumers, the coupled heat pipeline,
+and the file-based power/thermal/structural matrix workflow. The latter checks
+every CSR row with Python rational arithmetic and includes corrupted-answer
+and false-zero controls. Historical matrix timing headlines remain tied to
+their original executable revision; current correctness is checked again.

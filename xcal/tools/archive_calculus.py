@@ -16,6 +16,7 @@ def main():
     parser.add_argument('--mmio-report', type=Path, required=True)
     parser.add_argument('--comparison', type=Path, required=True)
     parser.add_argument('--hardware', type=Path, required=True)
+    parser.add_argument('--pipeline', type=Path, default=ROOT/'build/heat-pipeline')
     parser.add_argument('--host-exe', type=Path, default=ROOT/'build/library-host/xcal.exe')
     parser.add_argument('--rv32-exe', type=Path, default=ROOT/'build/library-rv32im-software/xcal.elf')
     parser.add_argument('--mmio-exe', type=Path, default=ROOT/'build/library-rv32im-mmio/xcal.elf')
@@ -31,13 +32,15 @@ def main():
     for name, path in [('host.json', args.host_report), ('rv32.json', args.rv32_report),
                        ('mmio.json', args.mmio_report), ('mmio.elf', args.mmio_exe),
                        ('host.exe', args.host_exe), ('rv32.elf', args.rv32_exe),
-                       ('package.json', ROOT/'results/replay/package.json')]:
+                       ('package.json', ROOT/'results/replay/package.json'),
+                       ('files.json', ROOT/'results/replay/files.json'),
+                       ('files.zip', ROOT/'results/replay/files.zip')]:
         files['validation/'+name] = path
     for backend in ('software', 'custom1'):
         files['validation/'+backend+'.a'] = ROOT/f'build/library-rv32im-{backend}/libxcal.a'
-    for label, directory in [('comparison', args.comparison), ('hardware', args.hardware)]:
+    for label, directory in [('comparison', args.comparison), ('hardware', args.hardware), ('pipeline', args.pipeline)]:
         for path in directory.rglob('*'):
-            if path.is_file() and path.suffix in ('.json', '.out', '.log', '.elf', '.zip'):
+            if path.is_file() and path.suffix in ('.json', '.out', '.log', '.elf', '.exe', '.zip'):
                 files[label+'/'+path.relative_to(directory).as_posix()] = path
     if 'hardware/core/simulator_build.json' not in files:
         files['hardware/core/simulator_build.json'] = ROOT/'results/review/v13/v13_build.json'

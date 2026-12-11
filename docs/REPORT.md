@@ -8,8 +8,8 @@ for sufficiently large integer products in multiprecision arithmetic.
 
 The main measured advance is a compact native implementation with low setup
 cost: across six 512-bit certified integrals, the tested FLINT 3.6.0 port needs
-**1.16–13.87× as many cold-process RV32IM instructions as Xcal**. Linked
-code and initialized data total **342,864 bytes versus 6,892,636 bytes**. FLINT wins
+**1.24–16.10× as many cold-process RV32IM instructions as Xcal**. Linked
+code and initialized data total **343,736 bytes versus 6,892,636 bytes**. FLINT wins
 the repeated-call tests. The tables below include every case and distinguish
 these operating conditions.
 
@@ -64,7 +64,11 @@ in [xc_enclosure.h](../xcal/include/xc_enclosure.h) and
 The installed [C example](../xcal/examples/enclosed_client.c) uses public
 headers only. A context owns its expression and arithmetic caches; callers
 destroy expressions before ending their context and use distinct contexts
-across threads.
+across threads. This makes software contexts independent; a hardware backend
+additionally needs exclusive ownership of the shared XACC state. The platform
+serializes access or saves/restores that state around other users, as specified
+by the [AXI driver](../xcal/include/xc_acc_mmio.h). Separate numerical contexts
+alone are not a hardware synchronization mechanism.
 
 `--estimate` selects the earlier approximate API and labels its result
 accordingly. Binary64 vector/matrix APIs remain useful estimates and exact
@@ -217,25 +221,25 @@ excluded in FLINT's favor. This replaces the earlier fixed 64-bit work margin.
 
 | Integral | Bits | FLINT extra work bits | Cold ratio | Repeated-call ratio |
 |---|---:|---:|---:|---:|
-| exp(−x²), [0,1] | 128 | 6 | 1.055 | 0.105 |
-| log(x), [0.5,2] | 128 | 8 | 1.281 | 0.194 |
-| 1/(1+x²), [0,1] | 128 | 7 | 2.002 | 0.121 |
-| sin(x²), [0,3] | 128 | 8 | 1.179 | 0.116 |
-| 1/(1+25x²), [−1,1] | 128 | 7 | 0.489 | 0.141 |
-| exp(sin(x)) log(1+x²), [0,1] | 128 | 7 | 0.305 | 0.091 |
-| exp(−x²), [0,1] | 512 | 7 | 3.356 | 0.287 |
-| log(x), [0.5,2] | 512 | 9 | 3.241 | 0.167 |
-| 1/(1+x²), [0,1] | 512 | 8 | 13.873 | 0.235 |
-| sin(x²), [0,3] | 512 | 9 | 4.947 | 0.355 |
-| 1/(1+25x²), [−1,1] | 512 | 9 | 2.328 | 0.222 |
-| exp(sin(x)) log(1+x²), [0,1] | 512 | 9 | 1.159 | 0.250 |
+| exp(−x²), [0,1] | 128 | 6 | 1.119 | 0.112 |
+| log(x), [0.5,2] | 128 | 8 | 1.322 | 0.207 |
+| 1/(1+x²), [0,1] | 128 | 7 | 2.393 | 0.147 |
+| sin(x²), [0,3] | 128 | 8 | 1.242 | 0.124 |
+| 1/(1+25x²), [−1,1] | 128 | 7 | 0.583 | 0.168 |
+| exp(sin(x)) log(1+x²), [0,1] | 128 | 7 | 0.315 | 0.095 |
+| exp(−x²), [0,1] | 512 | 7 | 3.631 | 0.311 |
+| log(x), [0.5,2] | 512 | 9 | 3.381 | 0.176 |
+| 1/(1+x²), [0,1] | 512 | 8 | 16.096 | 0.274 |
+| sin(x²), [0,3] | 512 | 9 | 5.462 | 0.394 |
+| 1/(1+25x²), [−1,1] | 512 | 9 | 2.703 | 0.258 |
+| exp(sin(x)) log(1+x²), [0,1] | 512 | 9 | 1.239 | 0.269 |
 
 | Linked footprint | Xcal | FLINT port |
 |---|---:|---:|
-| Text, including read-only data | 340,812 B | 6,738,138 B |
+| Text, including read-only data | 341,684 B | 6,738,138 B |
 | Initialized writable data | 2,052 B | 154,498 B |
 | BSS | 396 B | 44,752 B |
-| Text + initialized data | 342,864 B | 6,892,636 B |
+| Text + initialized data | 343,736 B | 6,892,636 B |
 
 The two executables have identical heap instrumentation. Peak heap growth
 measures the maximum newlib program break above `_end`, including allocator
@@ -246,7 +250,7 @@ The table uses the selected cold processes.
 | 512-bit integral, same order as above | Xcal heap peak | FLINT heap peak |
 |---|---:|---:|
 | Gaussian | 124,528 B | 206,240 B |
-| Logarithm | 185,968 B | 222,624 B |
+| Logarithm | 181,872 B | 222,624 B |
 | Cauchy | 165,488 B | 214,432 B |
 | Fresnel | 206,448 B | 210,336 B |
 | Runge | 185,968 B | 214,432 B |
@@ -257,6 +261,25 @@ first-call certified computation at 512 bits, while retaining a general
 expression interface. FLINT's repeated-call advantage remains a relevant
 choice for long-running numerical services. These are workload-specific
 comparative results, not a claim of universal superiority in numerical analysis.
+
+The workload is ordinary reusable numerical integration, not a newly invented
+application with no competitors. The six functions cover a Gaussian, a
+logarithm, a rational integrand, oscillation, nearby complex poles, and a
+composition of elementary functions. Cold execution matters for command-line
+tools and independent numerical jobs; repeated execution matters for services
+and simulation loops. Neither metric substitutes for the other.
+
+The repeated-call gap has a concrete implementation explanation. PC sampling
+on the real RV32 executable identifies multiprecision multiplication as the
+largest cost in Gaussian and composed-function evaluation. Disassembly shows
+ordinary RV32 `mul`/`mulhu`, not a host call or accidental software emulation of
+integer multiplication. FLINT combines efficient midpoint-radius arithmetic,
+specialized elementary algorithms, and cached quadrature data. Xcal's simpler
+directed-endpoint arithmetic has a smaller deployment footprint but does more
+arithmetic per evaluation. The square and interval-operation optimizations
+below remove redundant work without weakening that contract. A different
+arithmetic representation would require a new error-propagation implementation
+and a new measured tradeoff; the present results do not claim to exclude it.
 
 The preceding development also tested Boost multiprecision Gauss–Kronrod and
 tanh–sinh. Their estimates provide useful controls, but the rigorous FLINT
@@ -273,14 +296,15 @@ instruction counts are not substituted for them.
 
 | Workload | Software cycles | CUSTOM-1 cycles | Speedup |
 |---|---:|---:|---:|
-| Enclose cube root of 2, 1024 bits | 20,349,909 | 16,045,945 | 1.268× |
-| Gaussian integral [0,1], 512 bits | 215,026,812 | 160,395,135 | 1.341× |
-| PV exp(x)/x, [−1,1], 256 bits | 104,844,463 | 105,104,084 | 0.998× |
-| Cauchy improper integral [0,∞), 256 bits | 186,651,510 | 187,319,926 | 0.996× |
+| Enclose cube root of 2, 1024 bits | 17,793,931 | 14,818,326 | 1.201× |
+| Gaussian integral [0,1], 512 bits | 198,827,143 | 156,240,979 | 1.273× |
+| PV exp(x)/x, [−1,1], 256 bits | 98,200,105 | 98,384,677 | 0.998× |
+| Cauchy improper integral [0,∞), 256 bits | 166,598,636 | 167,091,499 | 0.997× |
+| Coupled Gaussian heat pipeline, 7 unknowns | 128,419,764 | 127,972,322 | 1.003× |
 
-All four software/hardware output pairs are byte-identical. The two 256-bit
+All five software/hardware output pairs are byte-identical. The two 256-bit
 cases mostly use products below the hardware threshold; eligibility checks
-cost about 0.25% and 0.36% extra cycles. Their losses remain in the result.
+cost about 0.19% and 0.30% extra cycles. Their losses remain in the result.
 Moving the small-product eligibility check inline reduced that overhead;
 the 24-word hardware threshold remains conservative.
 
@@ -305,9 +329,16 @@ tiny nonzero relative answers, large absolute-accuracy answers, high-order
 derivatives, improper and oscillatory tails, PVs, root uniqueness, malformed
 input, invalid domains and divergent ordinary integrals.
 
-Three C API contracts also run. The elementary contract contains **5,600**
+Four C API contracts also run. The elementary contract contains **5,600**
 checks against the upstream directed elementary algorithms at higher precision.
-Installed-package consumers exercise scalar, vector and enclosed APIs.
+The arithmetic contracts also check 1,024 squares and endpoint sign/alias combinations.
+Installed-package consumers exercise scalar, vector, enclosed and coupled heat APIs.
+The current matrix workflow also solves the power, thermal and structural
+fixtures on the host, checks their certificates on RV32/AXI, and repeats the
+complete power solve on both RV32 backends. All CSR rows are independently
+checked with rational arithmetic; changed answers and finite-precision false
+zeros must be rejected. These are current correctness checks, separate from
+the preserved historical matrix performance comparisons.
 The exact-integer Gauss verifier checks all **408** nodes and weights.
 Linux CI builds with both GCC and Clang, tests explicit AVX2 host builds,
 and runs the API contracts and calculus cases with AddressSanitizer and
@@ -409,3 +440,80 @@ accumulator, and complete comparisons exposing both wins and losses. The
 mathematical methods and upstream arithmetic libraries are attributed above.
 AI assisted implementation, testing and documentation; the user must understand
 and explain the design in their own recorded presentation and defense.
+
+## 8. One numerical pipeline and the adversarial review
+
+The [heat-source example](../xcal/examples/heat_pipeline.c) uses only installed
+public headers. It solves a finite-volume discretization of
+`-u''(x)=q(x)`, with zero boundary temperatures. Users supply an expression
+for `q` and a grid size from 7 to 4,095 unknowns:
+
+```sh
+build/library-host/heat-pipeline 12 'exp(-x*x)'
+python tools/test_heat_pipeline.py --exe build/library-host/heat-pipeline \
+  --output build/heat-pipeline/host.json
+```
+
+For grid spacing `h=2^-k`, the program encloses each cell integral, forms
+`b_i=h*integral(q)`, rounds the load to binary64, solves the tridiagonal CSR
+system, and certifies its exact residual. It retains the load interval across
+the precision conversion. Thus it does not silently discard the information
+provided by the calculus engine.
+
+For `A=tridiag(-1,2,-1)`, the exact inverse is nonnegative and its row sums are
+`i*(n+1-i)/2`. The maximum is `(n+1)^2/8` for these grids. Consequently
+
+`||x_computed-x_exact_discrete||_inf <= ((n+1)^2/8)*(residual_upper+load_error_upper)`.
+
+The code rounds the final sum and product upward. This combines quadrature,
+binary64 conversion and solver error in one forward-error certificate. It is
+an error bound for the stated discrete equations; mesh discretization and
+uncertainty in the physical model are distinct quantities. The independent
+test constructs the center temperature using analytic antiderivatives and
+the exact inverse formula in FLINT, without running Xcal's quadrature or PCG.
+Constant, polynomial, positive Gaussian and negative Gaussian loads cover
+7, 31, 127 and 4,095 unknowns. Host, RV32 software and actual AXI-RTL executions
+must agree byte for byte. A smaller Gaussian pipeline also runs on the full
+clocked CPU with both software and CUSTOM-1 arithmetic.
+
+This experiment exposed a genuine integration defect: the certified solver
+waited for a normwise residual test before checking its promised componentwise
+backward error. On the 127-unknown polynomial load, an adequate answer could
+exhaust 508 iterations. The shared PCG core now checks the actual certificate
+at each original-solve iterate. The regression must finish within three
+iterations and accept its already certified result in zero further iterations.
+The ordinary PCG API keeps its normwise contract. Both entry points share one
+implementation in `xc_sparse.c`; the former `xc_certified.c` wrapper is removed.
+Exact verification costs work per iterate, but it is the requested stopping
+criterion and prevents both premature acceptance and unnecessary iteration.
+
+The same review removed two arithmetic costs. A software square computes each
+off-diagonal product once, then doubles the sum and adds the diagonal, with
+no temporary allocation. Interval products with known signs directly round
+their extremal products. Division directly rounds the extremal quotients,
+removing the intermediate reciprocal and its extra products and rounding.
+Carry patterns, all endpoint sign combinations, aliasing, and independently
+computed complete integrals test these changes. Four-way loop unrolling was
+also measured: some 128-bit cases slowed down, so it was not retained.
+
+| Challenger's route | Evidence or design response |
+|---|---|
+| Give FLINT less unnecessary precision | Tune 15 work margins per case and select the fastest valid result; do not charge tuning time. |
+| Keep FLINT warm | Publish the three-call measurements. FLINT wins this dimension; the compact first-call claim does not include a throughput claim. |
+| Replace the parser with hard-coded benchmark callbacks | FLINT already receives direct C callbacks; Xcal retains its general parser. |
+| Use ordinary FMA for residual verification | The public adaptive verifier implements that route and falls back when its bound is insufficient. Exact arithmetic is not imposed on every problem. |
+| Remove duplicate arithmetic or stop an adequate solve earlier | Implemented and regression-tested in this revision, rather than left as suggested future work. |
+| Call the heat solver an unrelated demonstration | Its loads and final certificate now consume the calculus output through the installed API, on the same RV32/AXI backend. |
+
+Related work prevents broader novelty claims. [Arb's integration
+paper](https://arxiv.org/abs/1802.07942) already provides general rigorous
+integration, and its [midpoint-radius arithmetic](https://arxiv.org/abs/1611.02831)
+is explicitly designed for efficient error propagation. [CEA's VXP/VRP
+work](https://riscv-europe.org/summit/2025/media/proceedings/2025-05-13-RISC-V-Summit-Europe-10h00-DOMBEK-slides.pdf)
+and the [EPAC chip](https://arxiv.org/abs/2604.12715) already establish practical
+RISC-V extended-precision hardware for scientific solvers. They are not
+matched RV32IM certified-integration executables, and no cross-process FPGA/
+ASIC area or clock-frequency ranking is inferred from their papers. Xcal's
+measured contribution is its compact native implementation and its reuse of
+one exact accumulator across reductions and multiprecision calculus, with
+complete application evidence and explicit numerical contracts.

@@ -31,7 +31,7 @@ def main():
     archive=out/'full_software.zip'
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
         for p in files:z.write(p,p.relative_to(ROOT).as_posix())
-    sources=['tools/ecosystem_isa.py','CMakeLists.txt','cmake/rv32.cmake','examples/xcal_tool.c','src/xc_certified.c','src/xc_verify.c',
+    sources=['tools/ecosystem_isa.py','CMakeLists.txt','cmake/rv32.cmake','examples/xcal_tool.c','src/xc_verify.c',
              'src/xc_sparse.c','src/xc_acc.c','include/xc_verify.h','integrations/rv32emu/start.S',
              'integrations/rv32emu/syscalls.c','integrations/rv32emu/linker.ld','tools/test_full_software.py']
     result={'passed':True,'isa':args.isa,'runs':rows,'runner_sha256':sha(runner),'sources':{p:sha(ROOT/p) for p in sources},

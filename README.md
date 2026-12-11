@@ -7,8 +7,8 @@ The target computes its own answers; Python and FLINT are development oracles
 and competitors.
 
 On six tested 512-bit certified integrals, the native RV32IM FLINT 3.6.0
-integration port needs **1.16–13.87× as many cold-process instructions as Xcal**.
-Its linked code and initialized data occupy **342,864 bytes versus 6,892,636 bytes**.
+integration port needs **1.24–16.10× as many cold-process instructions as Xcal**.
+Its linked code and initialized data occupy **343,736 bytes versus 6,892,636 bytes**.
 FLINT wins the repeated-call comparison. Both results, complete outputs,
 memory measurements and exact comparison conditions are in the
 [English report](docs/REPORT.md).
@@ -18,6 +18,11 @@ multiprecision arithmetic. This connects the calculus library to the project's
 RISC-V extension and Chisel/AXI hardware. Complete clocked-CPU experiments
 measure the effect on numerical programs, separately from rv32emu instruction
 counts.
+
+The [heat-source example](xcal/examples/heat_pipeline.c) connects these pieces:
+certified cell integrals become sparse-system loads, then the solver combines
+load uncertainty and exact residuals into a forward-error bound. The same
+public C API runs up to 4,095 unknowns on native and RV32/AXI targets.
 
 ## Start here
 

@@ -21,6 +21,10 @@ CMake generates `libbf_portable.c` with explicit local adaptations:
   builds use the matching integer NTT while retaining the host's ISA options.
 - For CUSTOM-1 or AXI-MMIO builds, dispatch eligible basecase integer products
   to `xc_mp_acc.c`. Smaller products retain the software implementation.
+- For software squares of at least eight words, compute off-diagonal products
+  once, double their sum, and add the diagonal. The exact result is unchanged;
+  this requires no scratch allocation. Eligible hardware products retain
+  priority. General multiplication and the NTT keep their upstream algorithms.
 
 The target executes expression parsing, arithmetic, error bounds, integration,
 principal values and roots itself. Newlib provides target allocation and I/O;
