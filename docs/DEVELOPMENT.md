@@ -92,11 +92,19 @@ replace many full multiprecision products. The implementation carries explicit
 rounding, input and tail allowances before four outward squares and a binary
 scale. The derivation is in the [report](REPORT.md).
 
+The difficult oscillatory case made the cost of point enclosures visible.
+A larger direct trigonometric-polynomial trial gave only a small improvement.
+The retained implementation is shorter: one upstream faithful evaluation at
+p+4 bits, one ulp of allowance on each side, then outward p-bit endpoints.
+Faithfulness bounds the error by adjacent representable values, including
+binade crossings, so correct-rounding retries are unnecessary for this API.
+The expanded tests cover quadrant boundaries, signs and limb boundaries.
+
 The first reduction test revealed that libbf's integer-rounding operation can
 report underflow when a fraction rounds to integer zero. That status is
 irrelevant for this particular integer reduction and is handled locally; the
 ordinary arithmetic underflow checks remain. The elementary contract now checks
-5,795 cases, including large exponents and log(2) boundaries, against independent
+6,257 cases, including large exponents and log(2) boundaries, against independent
 upstream directed evaluations.
 
 ## Exact products and the course hardware
@@ -125,6 +133,14 @@ from subinterval magnitudes, so extra arithmetic precision alone cannot recover
 the global relative goal. Failed initial candidates also trigger tighter local
 goals of 128, 256, 512 and 1,024 extra bits, each with 32 further arithmetic bits. These changes give
 the competitor more opportunity to satisfy the contract; no case was removed.
+
+The initial 300-second invocation budget was extended uniformly to 1,800 seconds
+when the 512-bit oscillatory case exhausted it. All numerical cases and goals
+stay fixed. This includes the slow results in the comparison; it changes no
+instruction count for a completed execution. Identical completed FLINT runs
+retain their exact executable and original source snapshot. The audit verifies
+its compiled inputs, generated headers, library hashes and numerical corpus
+against the final build before accepting that reuse.
 
 Both libraries also run with LTO, including GMP and MPFR. FLINT's default
 archive packaging merges objects with ld -r, which corrupts LTO sections when

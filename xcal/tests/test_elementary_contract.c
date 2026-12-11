@@ -182,6 +182,43 @@ int main(void) {
             ++checks;
         }
     }
+    /* Quadrant boundaries, sign changes and limb boundaries. */
+    const limb_t trig_bits[] = {192, 256, 512, 767, 768, 1024, 1536};
+    const int quadrants[] = {0, 1, -1, 2, -2, 99, -99, 524287, -524287, 1048575, -1048575};
+    for (unsigned p = 0; p < sizeof(trig_bits) / sizeof(*trig_bits); ++p)
+        for (unsigned q = 0; q < sizeof(quadrants) / sizeof(*quadrants); ++q)
+            for (int side = -1; side <= 1; ++side) {
+                limb_t bits = trig_bits[p];
+                int s = bf_const_pi(&input.lower, bits + 256, BF_RNDN);
+                s |= bf_mul_si(&input.lower, &input.lower, quadrants[q], bits + 256, BF_RNDN);
+                s |= bf_mul_2exp(&input.lower, -1, BF_PREC_INF, BF_RNDN);
+                s |= bf_set_si(&width, side);
+                s |= bf_mul_2exp(&width, -(slimb_t)bits, BF_PREC_INF, BF_RNDN);
+                s |= bf_add(&input.lower, &input.lower, &width, BF_PREC_INF, BF_RNDN);
+                s |= bf_set_ui(&width, 1);
+                s |= bf_mul_2exp(&width, -(slimb_t)bits - 20, BF_PREC_INF, BF_RNDN);
+                s |= bf_add(&input.upper, &input.lower, &width, BF_PREC_INF, BF_RNDN);
+                for (int cosine = 0; cosine < 2; ++cosine) {
+                    int (*oracle)(bf_t *, const bf_t *, limb_t, bf_flags_t) =
+                        cosine ? bf_cos : bf_sin;
+                    s |= xi_sin_cos(&result, &input, cosine, (xi_precision){&context, bits});
+                    const bf_t *endpoints[] = {&input.lower, &input.upper};
+                    for (unsigned e = 0; e < 2; ++e) {
+                        s |= oracle(&lower, endpoints[e], bits + 256, BF_RNDD);
+                        s |= oracle(&upper, endpoints[e], bits + 256, BF_RNDU);
+                        if ((s & ~BF_ST_INEXACT) || !xi_valid(&result) ||
+                            bf_cmp(&result.lower, &lower) > 0 ||
+                            bf_cmp(&result.upper, &upper) < 0) {
+                            fprintf(stderr,
+                                    "TRIG_REDUCTION_FAIL bits=%u quadrant=%d side=%d cosine=%d "
+                                    "status=%d\n",
+                                    (unsigned)bits, quadrants[q], side, cosine, s);
+                            return 1;
+                        }
+                    }
+                    ++checks;
+                }
+            }
     bf_delete(&lower);
     bf_delete(&upper);
     bf_delete(&width);

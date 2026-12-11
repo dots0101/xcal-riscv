@@ -14,11 +14,11 @@ before running this comparison. Its 63 cases have two independent origins:
   follows the upstream callback, `sin((.001+(1-x)^2)^(-3/2))`; the upstream
   description has misplaced parentheses.
 
-This is a reproducible one-dimensional high-precision adaptation of public
-problems, not an official Genz score or a multidimensional integration result.
-The nine FLINT cases form a defined category, not the complete FLINT suite.
-Improper integrals, roots, derivatives and principal values have separate
-functional tests; their correctness tests do not establish performance rankings.
+This is a one-dimensional high-precision adaptation of public problems.
+The nine FLINT cases form the finite, smooth, real elementary category of its
+39-case suite. Improper integrals, roots, derivatives and principal values
+have separate functional tests. The performance comparison concerns integration
+over the stated finite-domain corpus.
 
 Each case runs at 128 and 512 relative bits. Success requires a finite real
 enclosure whose **full width** is at most 2^-bits times the smaller endpoint
@@ -27,7 +27,7 @@ Output is checked against an independently computed tighter enclosure. Every
 case, precision, failure and timeout remains in the results.
 
 Both libraries use RV32IM/ILP32, the same compiler, optimization options,
-newlib, heap instrumentation and rv32emu. Each invocation has a 300-second
+newlib, heap instrumentation and rv32emu. Each invocation has a 1,800-second
 timeout; Xcal has at most 4,096 panels. FLINT uses its heap-based adaptive
 integrator and its public default limits. These algorithm-specific limits are
 reported separately; they are not asserted to represent equal amounts of work.
@@ -38,16 +38,16 @@ Cold cost includes one complete process, expression/context construction,
 integration, decimal output and cleanup. Repeated cost is the difference
 between otherwise identical three-call and one-call processes divided by two.
 FLINT is tuned independently for each case and precision over guard bits
-4 through 16, 32 and 64. The fastest candidate satisfying the output contract
-is selected; tuning cost is excluded. All candidates are retained. This gives
-the competitor the benefit of per-case precision selection.
+4 through 16, 32 and 64. The valid candidate with the lowest cold instruction
+count is selected; repeated calls use that same precision. Tuning cost is
+excluded and all candidates are retained.
 
-Report coverage first, then cold instructions, repeated instructions, linked
-code/data and peak heap. Give win counts and geometric means over the common
-successful set, while retaining failures outside that set. Do not combine
-coverage failures with speed ratios or extend a resource advantage into a claim
-of universal speed superiority. Store sources, executable hashes, raw outputs
-and the corpus hash with the results.
+The results give coverage, cold instructions, repeated instructions, linked
+code/data and peak heap. Win counts and geometric means use the common
+successful set; failures remain listed separately. Family tables and a second
+overall table with duplicate corner-peak functions counted once show how case
+weighting affects the result. Sources, executable hashes, raw outputs and the
+corpus hash accompany the measurements.
 
 Sources: [Genz TESTPACK](https://people.math.sc.edu/Burkardt/c_src/testpack/testpack.html),
 [Genz definitions](https://www.sfu.ca/~ssurjano/integration.html),
@@ -76,3 +76,10 @@ combinations fail, the comparator tries extra local goal bits 128, 256, 512 and
 uses goal=bits+extra and precision=bits+extra+32. The fastest valid candidate is
 selected and all tuning cost is excluded. The corpus and output contract remain
 unchanged.
+
+The numerical cases and precision goals remain those committed before the
+comparison. The initial 300-second process budget was extended uniformly to
+1,800 seconds after the 512-bit oscillatory example exhausted it. This permits
+complete cold/repeated measurements of the slow cases instead of dropping them
+from speed ratios. Both libraries and every invocation use the same final cap;
+host seconds are a run limit, while ranking still uses target instructions.

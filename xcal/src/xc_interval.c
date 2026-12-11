@@ -254,23 +254,33 @@ static int monotone(xi *r, const xi *a, xi_precision p,
     status |= fn(&t.upper, &a->upper, p.bits, UP);
     return finish(r, &t, status);
 }
-/* One correctly rounded downward evaluation also supplies an upper bound:
- * the exact value lies below the next representable value. A full ulp is
- * conservative at binade boundaries, including negative outputs. */
+/* Faithful rounding returns one of the two adjacent representable values.
+ * One ulp on each side therefore encloses the exact result. Four extra bits
+ * keep this allowance below the final endpoint rounding; no Ziv retry is
+ * needed to decide which last bit is correctly rounded in each direction. */
 static int rounded_point(xi *r, const bf_t *x, xi_precision p,
                          int (*fn)(bf_t *, const bf_t *, limb_t, bf_flags_t)) {
-    int s = fn(&r->lower, x, p.bits, DOWN);
-    if (!(s & FATAL) && (s & BF_ST_INEXACT) && !bf_is_zero(&r->lower)) {
+    /* The callers are exp, sin and cos, each exact at zero. */
+    if (bf_is_zero(x)) {
+        int s = fn(&r->lower, x, p.bits, DOWN);
+        return s | bf_set(&r->upper, &r->lower);
+    }
+    int s = fn(&r->lower, x, p.bits + 4, BF_RNDF);
+    if (s & FATAL)
+        return s;
+    if (bf_is_finite(&r->lower) && !bf_is_zero(&r->lower)) {
         bf_t ulp;
         bf_init(&p.context->bf, &ulp);
         s |= bf_set_ui(&ulp, 1);
-        s |= bf_mul_2exp(&ulp, r->lower.expn - (slimb_t)p.bits, p.bits, UP);
+        s |= bf_mul_2exp(&ulp, r->lower.expn - (slimb_t)p.bits - 4, BF_PREC_INF, BF_RNDN);
         s |= bf_add(&r->upper, &r->lower, &ulp, p.bits, UP);
+        s |= bf_sub(&r->lower, &r->lower, &ulp, p.bits, DOWN);
         bf_delete(&ulp);
-    } else if (!(s & BF_ST_INEXACT))
-        s |= bf_set(&r->upper, &r->lower);
-    else
+    } else {
+        /* Zero has no relative ulp; exceptional values use directed calls. */
+        s = fn(&r->lower, x, p.bits, DOWN);
         s |= fn(&r->upper, x, p.bits, UP);
+    }
     return s;
 }
 int xi_sqrt(xi *r, const xi *a, xi_precision p) { return monotone(r, a, p, bf_sqrt); }

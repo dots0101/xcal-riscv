@@ -5,7 +5,7 @@
     512
   ],
   "accuracy": "relative full enclosure width <= 2^-bits * min(abs(lower),abs(upper))",
-  "timeout_seconds": 300,
+  "timeout_seconds": 1800,
   "maximum_panels": 4096,
   "repeats": [
     1,

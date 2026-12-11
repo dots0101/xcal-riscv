@@ -77,6 +77,35 @@ def check_public(archive, runner_sha256, label="public"):
     for name, expected in built["sources"].items():
         assert digest(snapshot.read(name)) == expected
         assert digest(archive.read("sources/" + name)) == expected
+    if "retained_flint_build_sha256" in built:
+        original_bytes = archive.read(prefix + "comparator_build.json")
+        assert digest(original_bytes) == built["retained_flint_build_sha256"]
+        original = json.loads(original_bytes)
+        original_sources = archive.read(prefix + "comparator_sources.zip")
+        assert digest(original_sources) == original["source_archive_sha256"]
+        old_snapshot = zipfile.ZipFile(io.BytesIO(original_sources))
+        for name, expected in original["sources"].items():
+            assert digest(old_snapshot.read(name)) == expected
+        inputs = {
+            "tests/benchmark_public.c",
+            "tests/flint_unused_lll.c",
+            "integrations/rv32emu/start.S",
+            "integrations/rv32emu/syscalls.c",
+            "integrations/rv32emu/linker.ld",
+        }
+        assert set(built["retained_flint_inputs"]) == inputs
+        for name in inputs:
+            assert original["sources"][name] == built["sources"][name]
+        old_corpus = json.loads(old_snapshot.read("data/public_calculus.json"))
+        numerical = dict(corpus)
+        old_corpus.pop("timeout_seconds")
+        numerical.pop("timeout_seconds")
+        assert old_corpus == numerical
+        assert original["generated_headers"] == built["generated_headers"]
+        assert original["compiler"] == built["compiler"]
+        assert next(r for r in original["builds"] if r["method"] == "flint") == next(
+            r for r in built["builds"] if r["method"] == "flint"
+        )
     assert {row["method"] for row in built["builds"]} == {"xcal", "flint"}
     for row in built["builds"]:
         assert digest(archive.read(prefix + row["method"] + ".elf")) == row["elf_sha256"]
