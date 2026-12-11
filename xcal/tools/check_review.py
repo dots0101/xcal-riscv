@@ -485,6 +485,8 @@ def published_blas_accuracy(snapshot):
     assert report['runner_sha256'] == built['executable_sha256']
     assert report['accumulator'] == built['accumulator']
     assert report['upstream']['commit'] == '92cc7c553e4b67f695b013e074feb5b19749ae14'
+    assert re.fullmatch(r'[0-9a-f]{64}', report['generator_executable_sha256'])
+    assert not {PREFIX+'inputs', PREFIX+'inputs.exe'} & set(z.namelist())
     assert [row['backend'] for row in report['executions']] == list(BACKENDS)
     for row in report['executions']:
         backend = row['backend']

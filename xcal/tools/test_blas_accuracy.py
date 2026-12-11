@@ -106,7 +106,9 @@ def main():
         executions.append(row)
         print('BLAS_API_EXECUTED',backend,round(row['host_seconds'],2),flush=True)
     accuracy=audit_data(corpus.read_bytes(),{name:(BUILD/(name+'.bin')).read_bytes() for name in BACKENDS})
-    paths=[corpus,generator,*libraries,*[v['path'] for v in programs.values()]]
+    # The externally supplied generator has no redistribution license in its
+    # pinned checkout. Preserve its hash and build recipe, not its binary.
+    paths=[corpus,*libraries,*[v['path'] for v in programs.values()]]
     paths += list(BUILD.glob('*.bin'))+list(BUILD.glob('*.log'))
     source_files=[ROOT/p for p in ('tools/test_blas_accuracy.py','tools/check_blas_accuracy.py',
         'tools/blas_accuracy_inputs.cpp','tests/blas_accuracy_client.c','tools/ecosystem_isa.py',
@@ -124,11 +126,11 @@ def main():
         'upstream':{'repository':'https://github.com/Reference-LAPACK/grading-the-BLAS','commit':PIN,
                     'files':{name:sha(upstream/name) for name in
                              ('include/init_matrices.hpp','include/utils.hpp','src/test4.cpp','config_files/common.mk')}},
-        'generator_command':list(map(str,generator_command)),
+        'generator_command':list(map(str,generator_command)), 'generator_executable_sha256':sha(generator),
         'generator_compiler':subprocess.check_output([compiler,'--version'],text=True),
         'sources':{p.relative_to(ROOT).as_posix():sha(p) for p in source_files},
         'artifacts':{p.relative_to(ROOT).as_posix():sha(p) for p in paths},'archive_sha256':sha(archive),
-        'scope':'Accuracy of public xc_gemm on all four published input families, dimensions 32 and 64, all six original scales 0..500, and ten inner permutations. Not the full upstream size grid or a vendor-wide grade. Ordinary FMA is a host accuracy control, not a RISC-V speed comparison. Upstream generators are unchanged; no upstream source is redistributed. Every target matrix product executes on RISC-V or actual RTL.'}
+        'scope':'Accuracy of public xc_gemm on all four published input families, dimensions 32 and 64, all six original scales 0..500, and ten inner permutations. Not the full upstream size grid or a vendor-wide grade. Ordinary FMA is a host accuracy control, not a RISC-V speed comparison. Upstream generators are unchanged; no upstream generator source or binary is redistributed. Every target matrix product executes on RISC-V or actual RTL.'}
     (args.records/'blas_accuracy.json').write_text(json.dumps(result,indent=2)+'\n')
     print('PUBLISHED_BLAS_ACCURACY_PASS',accuracy['cases'],accuracy['values_per_backend'],
           accuracy['plain_different_values'],accuracy['plain_changed_permutations'],flush=True)
