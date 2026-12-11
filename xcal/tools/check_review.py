@@ -17,7 +17,7 @@ import zipfile
 from check_ecosystem import ROOT, exact, solution, bound_checks
 from source_identity import same_header_declarations
 from published_adapters import published_adapter
-from archive_review import VARIANTS, COURSE_PROFILES, ROUTED_COURSE_PROFILES
+from archive_review import VARIANTS, COURSE_PROFILES, ROUTED_COURSE_PROFILES, LARGE_COURSE_PROFILES
 
 OUT = ROOT / 'results/review'
 NAMES = ('1138_bus', 'thermal1', 'bcsstk18')
@@ -529,14 +529,14 @@ def main():
     for profile in COURSE_PROFILES:
         course[profile] = public_files(snapshot, profile)
         course_contracts(snapshot, profile)
-    for profile in ('clean_course', 'rv32im_v13'):
+    for profile in ('clean_course', 'rv32im_v10', 'rv32im_v13'):
         clean_course_replay(profile)
-    for profile in ROUTED_COURSE_PROFILES:
+    for profile in LARGE_COURSE_PROFILES:
         large_course_solves(snapshot, profile)
     blas = published_blas_accuracy(snapshot)
     summary = {'passed': True, 'published_blas_accuracy': blas, 'competitors': results, 'hardware_candidate': hardware,
                'course_peripherals': peripherals, 'public_solve': workflow, 'rv32im_solve': course,
-               'fresh_checkout_profiles': ['clean_course', 'rv32im_v13'], 'isa_negative_controls': 2,
+               'fresh_checkout_profiles': ['clean_course', 'rv32im_v10', 'rv32im_v13'], 'isa_negative_controls': 2,
                'checker_sha256': digest(Path(__file__).read_bytes())}
     (OUT / 'checked.json').write_text(json.dumps(summary, indent=2) + '\n')
     print('INDEPENDENT_REVIEW_EVIDENCE_CHECKED', flush=True)

@@ -90,6 +90,8 @@ def counterdesigns(folder, by_label, hardware_label):
     small = hardware[selection['variant']]
     fast = hardware[selection['fastest_eligible']['variant']]
     fast_label = selection['fastest_eligible']['label']
+    fast_course = read(review/('rv32im_'+selection['fastest_eligible']['variant'])/'physical.json')
+    fast_course_passes = sum(row['passed'] for row in fast_course['runs'])
     cycle_gain = 100*(1-fast['cycles']/small['cycles'])
     lut_growth = 100*(fast['resources']['TRELLIS_COMB']['used']/small['resources']['TRELLIS_COMB']['used']-1)
     ram_growth = fast['resources']['TRELLIS_RAMW']['used']-small['resources']['TRELLIS_RAMW']['used']
@@ -100,7 +102,8 @@ def counterdesigns(folder, by_label, hardware_label):
     text += 'V8 has six fewer full-CPU LUTs, but its course peripheral misses timing in seed 3. V12 shares one add/subtract datapath and registers the context-word read address; its peripheral passes, but its full CPU misses seed 1. '
     text += 'V13 keeps only the registered read address. It preserves V8 application cycles while repairing course timing, with six more full-CPU LUTs and eight more flip-flops. '
     text += f'{fast_label} is the fastest full-CPU alternative: {cycle_gain:.2f}% fewer solve cycles than {hardware_label}, at {lut_growth:.2f}% more LUTs and {ram_growth} more RAMW cells. '
-    text += f'Its complete solve is effectively tied with ordinary FMA ({fma_gain:.2f}% fewer cycles in this deterministic workload). Its course peripheral has not been physically evaluated; it is not the default integration. '
+    text += f'Its complete solve is effectively tied with ordinary FMA ({fma_gain:.2f}% fewer cycles in this deterministic workload). Its actual course AXI peripheral passes {fast_course_passes}/3 physical seeds. '
+    text += 'The faster alternative also completes the course applications, full power solve, three-domain verification and API contracts in a fresh Git checkout. The 82,654-variable full AXI solve is measured for the selected default, not inferred for this alternative. '
     text += 'V6 is dominated by V8; V7 and V9 fail at least one full-CPU seed. V9 combines the wider update with shared arithmetic and fused multiplication. Its failing path runs through the request-address mux, accumulator RAM and adder. '
     text += f'V10 registers context-word read addresses, removing that path and {saved_luts} LUTs; all three full-CPU seeds then pass. V11 measures an intermediate two-bank, 64-bit update. '
     text += 'Registered context-word reads gain one peripheral clock; arithmetic and metadata reads keep their timing. These are measured architecture choices, not a claim that wider updates always improve whole applications.'
@@ -111,7 +114,7 @@ def counterdesigns(folder, by_label, hardware_label):
     text = table(['完整答案驗證', hardware_label+' 精確硬體週期', '改良的普通 FMA 週期', '普通 FMA／'+hardware_label], rows)
     text += '\n\n兩者都能證明這三個答案通過 `1e-8`，普通 FMA 的證明界較寬。這張表的差距很小；'
     text += '比值小於 1 表示普通 FMA 更快。硬體需要更多 LUT 與 DSP，不能隱藏這項成本。只需要通過誤差門檻時，可以直接使用這個 CPU 版 API。'
-    text += f'\n\n預設 {hardware_label} 的完整 CPU 與實際 AXI 周邊都通過三次 25 MHz 布局。V8 的周邊、V12 的完整 CPU 各有一次失敗，不能拿另一套配置的通過結果代替。{hardware_label} 只暫存讀取位址，維持 V8 的應用週期；完整 CPU 多用 6 LUT 與 8 個正反器，周邊則少用 458 LUT。另測的 {fast_label} 四路更新版少用 {cycle_gain:.2f}% 求解週期、多用 {lut_growth:.2f}% 完整 CPU LUT；它的課程周邊尚未布局，因此保留為速度對照。其求解與普通 FMA 幾乎同速，不能把 {fma_gain:.2f}% 的差距說成大幅領先。'
+    text += f'\n\n預設 {hardware_label} 的完整 CPU 與實際 AXI 周邊都通過三次 25 MHz 布局。V8 的周邊、V12 的完整 CPU 各有一次失敗，不能拿另一套配置的通過結果代替。{hardware_label} 只暫存讀取位址，維持 V8 的應用週期；完整 CPU 多用 6 LUT 與 8 個正反器，周邊則少用 458 LUT。另測的 {fast_label} 四路更新版少用 {cycle_gain:.2f}% 求解週期、多用 {lut_growth:.2f}% 完整 CPU LUT；它的課程周邊已有 {fast_course_passes}/3 次布局通過，公開 API、小型應用、完整電力求解與三組資料的答案驗證也已從乾淨 Git 工作目錄重建通過。82,654 個未知數的完整 AXI 求解仍以預設版本的實測為準。這個速度選項的完整 CPU 求解與普通 FMA 幾乎同速，不能把 {fma_gain:.2f}% 的差距說成大幅領先。'
     replace(DOCS/'CURRENT_GUIDE_ZH_TW.md','GUIDE_COUNTERDESIGN',text)
 
 
@@ -372,8 +375,8 @@ def main():
     headline += 'All inputs, complete outputs, competitors and measurement conditions are preserved in the report.'
     replace(ROOT.parent/'README.md','README_RESULTS',headline)
     email = f'My RISC-V exact binary64 implementation completes a 1,138-variable engineering solve in {native["cycles"]:,} CPU cycles, '
-    email += f'{exact_speedup:.2f}× faster than the fastest measured exact-software alternative with identical scalar floating-point hardware and every solution value bit-identical; '
-    email += f'the selected full CPU adds {native_luts-scalar_luts:,} LUTs to the same scalar-FPU control and passes 25 MHz in all three physical seeds.\n\n'
+    email += f'{exact_speedup:.2f}× faster than the fastest measured exact-software alternative with identical scalar floating-point hardware and every solution value bit-identical. '
+    email += f'Compared with optimized ordinary FMA, it costs {ordinary_overhead:.2f}% more cycles and {native_luts-scalar_luts:,} additional full-CPU LUTs; all three physical seeds pass 25 MHz.\n\n'
     email += 'The reusable file interface also completes an 82,654-variable original-RHS thermal FEM solve as standard RV32IM through the current official rv32emu and actual Chisel/AXI RTL. '
     email += f'One refinement reduces its certified componentwise backward-error bound to {thermal["result"]["backward_error_upper"]:.6g}, below 1e-8. '
     email += 'Three engineering domains, ordinary-FMA controls, multiple exact-software alternatives, unfavorable comparator results and three physical seeds are included.'
