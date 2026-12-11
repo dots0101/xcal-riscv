@@ -79,20 +79,24 @@ int xi_set(xi *r, const xi *a) {
 int xi_point(xi *r, const bf_t *a) { return bf_set(&r->lower, a) | bf_set(&r->upper, a); }
 int xi_integer(xi *r, int64_t a) { return bf_set_si(&r->lower, a) | bf_set_si(&r->upper, a); }
 int xi_neg(xi *r, const xi *a) {
-    xi t;
-    bf_init(a->lower.ctx, &t.lower);
-    bf_init(a->lower.ctx, &t.upper);
-    int status = bf_set(&t.lower, &a->upper) | bf_set(&t.upper, &a->lower);
-    bf_neg(&t.lower);
-    bf_neg(&t.upper);
-    return finish(r, &t, status);
+    int status = 0;
+    if (r == a) {
+        /* Reversing the endpoints also transfers their limb ownership. */
+        bf_t lower = r->lower;
+        r->lower = r->upper;
+        r->upper = lower;
+    } else {
+        status = bf_set(&r->lower, &a->upper) | bf_set(&r->upper, &a->lower);
+    }
+    bf_neg(&r->lower);
+    bf_neg(&r->upper);
+    return (status & FATAL) ? status & FATAL : xi_valid(r) ? 0 : BF_ST_INVALID_OP;
 }
 int xi_add(xi *r, const xi *a, const xi *b, xi_precision p) {
-    xi t;
-    xc_mp_interval_init(p.context, &t);
-    int status = bf_add(&t.lower, &a->lower, &b->lower, p.bits, DOWN);
-    status |= bf_add(&t.upper, &a->upper, &b->upper, p.bits, UP);
-    return finish(r, &t, status);
+    /* Endpoints are independent; libbf handles aliasing within each sum. */
+    int status = bf_add(&r->lower, &a->lower, &b->lower, p.bits, DOWN);
+    status |= bf_add(&r->upper, &a->upper, &b->upper, p.bits, UP);
+    return (status & FATAL) ? status & FATAL : xi_valid(r) ? 0 : BF_ST_INVALID_OP;
 }
 int xi_sub(xi *r, const xi *a, const xi *b, xi_precision p) {
     xi t;

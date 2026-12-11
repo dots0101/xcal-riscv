@@ -219,6 +219,36 @@ int main(void) {
                     ++checks;
                 }
             }
+    /* Compare overlapping output buffers with independent directed results. */
+    const limb_t storage_bits[] = {32, 65, 256, 769};
+    const char *storage_values[] = {"0", "0.1", "-1e100", "1e-100"};
+    for (unsigned p = 0; p < 4; ++p)
+        for (unsigned v = 0; v < 4; ++v)
+            for (unsigned mode = 0; mode < 4; ++mode) {
+                limb_t bits = storage_bits[p];
+                int s = xc_mp_interval_parse(&input, storage_values[v], bits + 64);
+                s |= xc_mp_interval_parse(&result, "0.1", bits + 32);
+                if (mode == 3) {
+                    s |= bf_set(&lower, &input.upper) | bf_set(&upper, &input.lower);
+                    bf_neg(&lower);
+                    bf_neg(&upper);
+                    s |= xi_neg(&input, &input);
+                } else {
+                    const xi *right = mode == 2 ? &input : &result;
+                    s |= bf_add(&lower, &input.lower, &right->lower, bits, BF_RNDD);
+                    s |= bf_add(&upper, &input.upper, &right->upper, bits, BF_RNDU);
+                    s |= xi_add(mode == 1 ? &result : &input, &input, right,
+                                (xi_precision){&context, bits});
+                }
+                const xi *out = mode == 1 ? &result : &input;
+                if ((s & ~BF_ST_INEXACT) || bf_cmp(&out->lower, &lower) ||
+                    bf_cmp(&out->upper, &upper)) {
+                    fprintf(stderr, "INTERVAL_STORAGE_FAIL bits=%u value=%u mode=%u\n",
+                            (unsigned)bits, v, mode);
+                    return 1;
+                }
+                ++checks;
+            }
     bf_delete(&lower);
     bf_delete(&upper);
     bf_delete(&width);
