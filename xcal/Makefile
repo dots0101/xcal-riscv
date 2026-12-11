@@ -13,8 +13,7 @@ test:
 	$(PYTHON) tools/reproduce_ecosystem.py
 
 verify:
-	$(PYTHON) tools/check_ecosystem.py
-	$(PYTHON) tools/check_optimized.py
+	$(PYTHON) tools/check_review.py
 
 certified: test
 

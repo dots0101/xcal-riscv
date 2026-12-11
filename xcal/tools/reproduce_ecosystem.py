@@ -37,7 +37,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--rv32emu',type=Path,help='dedicated pinned upstream checkout; cloned if absent')
     p.add_argument('--isa', choices=ISAS, default='rv32im', help='rv32im matches the course CPU without floating-point instructions')
-    p.add_argument('--accumulator', choices=('v4','v5','v8'), default='v8')
+    p.add_argument('--accumulator', choices=('v4','v5','v8','v12','v13'), default='v8')
     p.add_argument('--thermal',action='store_true',help='also run the complete original-RHS thermal solve')
     p.add_argument('--full-software',action='store_true',help='also run both large complete standard-RV32 software solves')
     a=p.parse_args()

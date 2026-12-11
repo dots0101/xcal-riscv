@@ -2,7 +2,8 @@
 """Build, execute or route a matched full-CPU counter-design.
 
 Frozen V4 is retained as the control. All candidates share its CPU, scalar
-FPU, executable inputs and memory model. Each action preserves raw evidence.
+FPU, executable inputs and memory model. Run prepare once to rebuild the seven workloads from pinned inputs.
+New evidence goes to results/replay/hardware (or XCAL_HARDWARE_RESULTS).
 """
 import argparse,json,os,re,subprocess,time,zipfile
 from pathlib import Path
@@ -12,6 +13,14 @@ from test_core import elf_to_hex
 from matched_core_sources import matched_sources
 
 VARIANTS={
+    'v13':('xc_acc_v13_unit',0,1,1),
+    'v12':('xc_acc_v12_unit',0,1,1),
+    'v11':('xc_acc_v11_unit',0,1,1),
+    'v10':('xc_acc_v10_unit',0,1,1),
+    'v9':('xc_acc_v9_unit',0,1,1),
+    'v8':('xc_acc_v8_unit',0,1,1),
+    'v7':('xc_acc_v7_unit',0,1,1),
+    'v6':('xc_acc_v6_unit',0,1,1),
     'serial':('xc_acc_v5_unit',1,1,1),
     'parallel':('xc_acc_v5_unit',0,1,1),
     'v4_parallel':('xc_acc_v4_unit',0,0,0),
@@ -32,14 +41,19 @@ def archive(out,name,files,report):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--variant',choices=VARIANTS,required=True)
-    p.add_argument('action',choices=['build','run','physical']);a=p.parse_args()
+    p.add_argument('action',choices=['prepare','build','run','physical']);a=p.parse_args()
     build=ROOT/'build/v5'/a.variant;build.mkdir(parents=True,exist_ok=True)
-    out=ROOT/'results/v5';out.mkdir(parents=True,exist_ok=True)
+    records=Path(os.environ.get('XCAL_HARDWARE_RESULTS',ROOT/'results/replay/hardware'))
+    out=records/a.variant;out.mkdir(parents=True,exist_ok=True)
+    if a.action=='prepare':
+        from relink_review import prepare_hardware_inputs
+        prepare_hardware_inputs(records)
+        return
     module,serial,norm,trim=VARIANTS[a.variant]
     base=json.loads((ROOT/'results/optimized/signfill_build.json').read_text())
     for path,digest in base['sources'].items():assert sha(ROOT/path)==digest,path
     original=ROOT/'build/optimized/signfill/rv32_xcal_core.sv';core=build/'rv32_xcal_core.sv'
-    parameters=f'#(.SERIAL_MUL({serial})'+(f',.CACHE_NORMALIZATION({norm}),.TRIM_PRODUCT({trim})' if module.endswith('v5_unit') else '')+')'
+    parameters=f'#(.SERIAL_MUL({serial})'+(f',.CACHE_NORMALIZATION({norm}),.TRIM_PRODUCT({trim})' if module.endswith(('v5_unit','v6_unit','v7_unit','v8_unit','v9_unit','v10_unit','v11_unit','v12_unit','v13_unit')) else '')+')'
     core.write_text(original.read_text().replace('xc_acc_v4_unit unit(',module+' '+parameters+' unit('))
     sources=matched_sources(ROOT,base)
     sources=[v for v in sources if v.name not in ('xc_acc_v4_unit.sv','rv32_xcal_core.sv')]+[ROOT/'rtl'/(module+'.sv'),core]

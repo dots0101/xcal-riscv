@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Freeze the exact source versions referenced by completed review experiments."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / 'results/review'
+VARIANTS = ('v6', 'v7', 'v8', 'v9', 'v10', 'v11')
+REPORTS = ['clean_host', 'native_inputs', 'relinked', 'fpu_build', 'test', 'solve', 'residual_1138_bus',
+           'residual_thermal1', 'residual_bcsstk18']
+for variant in VARIANTS:
+    REPORTS += [f'{variant}_unit/unit']
+    REPORTS += [f'{variant}/{variant}_{part}' for part in ('build', 'applications', 'physical')]
+for profile in ('ecosystem', 'rv32im', 'clean_course'):
+    REPORTS += [profile + '/' + part for part in
+                ('build', 'files', 'applications', 'package', 'residual_validation')]
+REPORTS += ['clean_course/replay','clean_course/adaptive_target','clean_course/adaptive_validation',
+            'rv32im/adaptive_target', 'rv32im/adaptive_validation',
+            'rv32im/full_software', 'rv32im/thermal_complete', 'rv32im/physical']
+
+
+def sha(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def driver(path):
+    # Numerical C/assembly and selected RTL must match the current tree.
+    return (path.startswith('build/') or path == 'CMakeLists.txt' or
+            path.startswith('cmake/') or
+            (path.startswith(('tools/', 'tests/')) and path.endswith(('.py', '.sh'))))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--partial', action='store_true', help='Prepare snapshots while long experiments run; not a completed audit')
+    args = parser.parse_args()
+    archives = [p for p in (OUT/'ecosystem/build_sources.zip', OUT/'rv32im/build_sources.zip', OUT/'rv32im_v5/build_sources.zip',
+                            OUT/'sources.zip', OUT/'relinked.zip', OUT/'native_inputs.zip', OUT/'clean_course/build_sources.zip') if p.exists()]
+    snapshots = [zipfile.ZipFile(p) for p in archives]
+    payload, included = {}, []
+
+    def locate(path, expected):
+        candidates = [ROOT/path, OUT/'isa_driver_sources'/path, OUT/'course_v5_driver_sources'/path]
+        candidates += [OUT/(v+'_driver_sources')/Path(path).name for v in VARIANTS]
+        for p in candidates:
+            if p.is_file() and sha(p.read_bytes()) == expected:
+                return p.read_bytes()
+        key = 'sources/' + expected + '/' + path
+        for z in snapshots:
+            for member in (key, path):
+                if member in z.namelist() and sha(z.read(member)) == expected:
+                    return z.read(member)
+        raise ValueError('Missing measured source: ' + path + ' ' + expected)
+
+    for name in REPORTS:
+        p = OUT/(name+'.json')
+        if args.partial and not p.exists():
+            continue
+        report = json.loads(p.read_text())
+        if report.get('passed') is False:
+            if args.partial:
+                continue
+            raise ValueError('Incomplete experiment: '+name)
+        included.append(name)
+        for path, expected in report.get('sources', {}).items():
+            raw = locate(path, expected)
+            current = ROOT/path
+            if not driver(path):
+                assert current.is_file() and sha(current.read_bytes()) == expected, ('Numerical source changed', name, path)
+            payload['sources/'+expected+'/'+path] = raw
+            if path.startswith('build/'):
+                payload[path] = raw
+    for path in ('tests/test_exact_competitors.py', 'tests/test_acc.py',
+                 'tools/check_review.py', 'tools/archive_review.py', 'tools/published_adapters.py',
+                 'examples/start.S', 'examples/large_linker.ld', 'examples/sparse_target.c',
+                 'examples/residual_bench.c', 'src/xc_sparse.c', 'include/target_io.h',
+                 'include/xc_sparse.h', 'include/xc_math.h', 'include/xc_vector.h'):
+        payload[path] = (ROOT/path).read_bytes()
+    for z in snapshots:
+        z.close()
+    archive = OUT/'sources.zip'
+    with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
+        for name, raw in sorted(payload.items()):
+            z.writestr(name, raw)
+    record = {'complete': not args.partial, 'reports': included,
+              'archive_sha256': sha(archive.read_bytes()),
+              'artifacts': {name: sha(raw) for name, raw in payload.items()},
+              'boundary': 'Exact source snapshots. Numerical implementation and selected RTL remain current; versioned build/test drivers are explicitly identified.'}
+    (OUT/'sources.json').write_text(json.dumps(record, indent=2)+'\n')
+    print('REVIEW_SOURCES_ARCHIVED', len(payload), 'complete', not args.partial)
+
+
+if __name__ == '__main__':
+    main()
