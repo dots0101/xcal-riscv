@@ -1,0 +1,100 @@
+/* SPDX-License-Identifier: MIT */
+#include "xc_expression.h"
+#include <stdio.h>
+
+static int failures;
+#define CHECK(condition)                                                                           \
+    do {                                                                                           \
+        if (!(condition)) {                                                                        \
+            fprintf(stderr, "contract failure at line %d: %s\n", __LINE__, #condition);            \
+            ++failures;                                                                            \
+        }                                                                                          \
+    } while (0)
+
+static int memory_failure(xc_mp_context *context, xc_mp_interval *out, const xc_mp_interval *x,
+                          unsigned order, limb_t bits, void *argument) {
+    (void)context;
+    (void)out;
+    (void)x;
+    (void)order;
+    (void)bits;
+    (void)argument;
+    return BF_ST_MEM_ERROR;
+}
+static void run_contracts(void) {
+    xc_mp_context c;
+    xc_mp_init(&c);
+    xc_mp_interval x, result, a, b;
+    xc_mp_interval_init(&c, &x);
+    xc_mp_interval_init(&c, &result);
+    xc_mp_interval_init(&c, &a);
+    xc_mp_interval_init(&c, &b);
+    xc_enclosure_work work;
+    xc_expression *e = xc_expression_create(&c, "abs(x)", NULL);
+    CHECK(e != NULL);
+    CHECK(!xc_mp_interval_parse(&x, "0", 128));
+    CHECK(xc_evaluate_enclosed(&c, &result, xc_expression_taylor, e, &x, 1, 64, &work) != 0);
+    bf_set_ui(&x.upper, 1);
+    CHECK(xc_evaluate_enclosed(&c, &result, xc_expression_taylor, e, &x, 1, 64, &work) != 0);
+    xc_expression_destroy(e);
+
+    e = xc_expression_create(&c, "x*x*x-2", NULL);
+    CHECK(e != NULL);
+    CHECK(!xc_mp_interval_parse(&a, "1", 128));
+    CHECK(!xc_mp_interval_parse(&b, "2", 128));
+    CHECK(xc_root_enclosed(&c, &result, xc_expression_taylor, e, &a.lower, &b.upper, 0, 32,
+                           &work) != 0);
+    CHECK(xc_root_enclosed(&c, &result, xc_expression_taylor, e, &a.lower, &b.upper, 64, 0,
+                           &work) != 0);
+    CHECK(!xc_root_enclosed(&c, &result, xc_expression_taylor, e, &a.lower, &b.upper, 128, 64,
+                            &work));
+    CHECK(work.unique_root && bf_cmp(&result.lower, &a.lower) > 0 &&
+          bf_cmp(&result.upper, &b.upper) < 0);
+    CHECK(xc_expression_integrate_enclosed(&c, &result, e, &a, &b, 64, 0, &work) != 0);
+    CHECK(
+        xc_integrate_enclosed(&c, &result, memory_failure, NULL, &a.lower, &b.upper, 64, 8, &work) &
+        BF_ST_MEM_ERROR);
+    CHECK(xc_mp_interval_parse(&x, "0.1", 0) != 0);
+    CHECK(xc_mp_interval_parse(&x, "nan", 128) != 0);
+    CHECK(!xc_mp_interval_parse(&x, "inf", 128));
+    CHECK(xc_evaluate_enclosed(&c, &result, xc_expression_taylor, e, &x, 0, 64, &work) != 0);
+    xc_expression_destroy(e);
+
+    /* Exercise destruction of cached Gauss rules and all interval temporaries. */
+    e = xc_expression_create(&c, "exp(-x*x)", NULL);
+    CHECK(e != NULL);
+    CHECK(!xc_mp_interval_parse(&a, "0", 192));
+    CHECK(!xc_mp_interval_parse(&b, "1", 192));
+    CHECK(!xc_expression_integrate_enclosed(&c, &result, e, &a, &b, 128, 64, &work));
+    char *lower = xc_enclosure_decimal(&result.lower, 50, 0);
+    char *upper = xc_enclosure_decimal(&result.upper, 50, 1);
+    CHECK(lower != NULL && upper != NULL);
+    bf_free(&c.bf, lower);
+    bf_free(&c.bf, upper);
+    xc_expression_destroy(e);
+    CHECK(xc_expression_create(&c, "x +", NULL) == NULL);
+    /* A zero-containing interval may meet an absolute target, but cannot
+     * establish relative accuracy for an unknown nonzero value. */
+    CHECK(!xc_mp_interval_parse(&result, "1e-100", 256));
+    bf_neg(&result.lower);
+    c.accuracy = XC_MP_ABSOLUTE;
+    CHECK(xc_enclosure_meets_accuracy(&c, &result, 128));
+    c.accuracy = XC_MP_RELATIVE;
+    CHECK(!xc_enclosure_meets_accuracy(&c, &result, 128));
+    c.accuracy = XC_MP_BOTH;
+    CHECK(!xc_enclosure_meets_accuracy(&c, &result, 128));
+    CHECK(!xc_mp_interval_parse(&result, "0", 128));
+    CHECK(xc_enclosure_meets_accuracy(&c, &result, 128));
+    xc_mp_interval_clear(&x);
+    xc_mp_interval_clear(&result);
+    xc_mp_interval_clear(&a);
+    xc_mp_interval_clear(&b);
+    xc_mp_end(&c);
+}
+int main(void) {
+    for (unsigned i = 0; i < 4; ++i)
+        run_contracts();
+    if (!failures)
+        puts("ENCLOSURE_CONTRACT_PASS");
+    return failures ? 1 : 0;
+}

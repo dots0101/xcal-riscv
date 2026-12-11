@@ -21,6 +21,46 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Recompute numerical evidence and verify source provenance
         working-directory: xcal
         run: python3 tools/check_review.py
+
+  native-calculus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - name: Check out exact Git bytes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install development oracles
+        run: |
+          python3 -m venv /tmp/xcal-oracles
+          /tmp/xcal-oracles/bin/pip install python-flint==0.9.0 sympy==1.14.0 mpmath==1.3.0
+      - name: Build native library and run API contracts
+        run: |
+          cmake -S xcal -B xcal/build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON
+          cmake --build xcal/build/ci --parallel 4
+          ctest --test-dir xcal/build/ci --output-on-failure
+      - name: Verify Gauss certificates with exact integer arithmetic
+        working-directory: xcal
+        run: python3 tools/gauss_tables.py
+      - name: Check all native calculus results against independent enclosures
+        working-directory: xcal
+        run: /tmp/xcal-oracles/bin/python tools/test_calculus.py --exe build/ci/xcal --output build/ci/calculus-results.json
+      - name: Build with memory and undefined-behavior checks
+        run: |
+          cmake -S xcal -B xcal/build/sanitized -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake --build xcal/build/sanitized --parallel 4
+          ctest --test-dir xcal/build/sanitized --output-on-failure
+      - name: Exercise calculus with sanitizers
+        working-directory: xcal
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: /tmp/xcal-oracles/bin/python tools/test_calculus.py --exe build/sanitized/xcal --bits 128 --timeout 300 --output build/sanitized/calculus-results.json

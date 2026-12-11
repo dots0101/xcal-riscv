@@ -1,82 +1,75 @@
-# Xcal: certified numerical computing on RISC-V
+# Xcal: certified calculus on RISC-V
 
-Xcal is an installable C numerical library, a command for solving and checking
-external sparse systems, and a full-range exact binary64 reduction accelerator.
-It runs standard RV32IM software without floating-point instructions on the current official `sysprog21/rv32emu`,
-with actual Chisel/AXI accelerator RTL using this semester's MyCPU interface.
+Xcal evaluates real expressions, differentiates them, integrates finite and
+improper integrals, computes Cauchy principal values, and encloses bracketed
+roots. One installed C library and one command run on a host or RV32IM.
+The target computes its own answers; Python and FLINT are development oracles
+and competitors.
 
-<!-- README_RESULTS_BEGIN -->
+On six tested 512-bit certified integrals, native RV32IM Xcal uses **1.35–15.81×
+fewer cold-process instructions** than the tested FLINT 3.6.0 integration port.
+Its linked code and static data occupy **342,864 bytes versus 6,892,584 bytes**.
+FLINT wins the repeated-call comparison. Both results, complete outputs,
+memory measurements and exact comparison conditions are in the
+[English report](docs/REPORT.md).
 
-The complete 1,138-variable power-system solve takes **350,377,775 CPU cycles**: **7.29× faster** than the fastest measured exact-software alternative, with every solution value bit-identical. It costs **1.27% more cycles** than optimized ordinary FMA. The accelerator adds **4,523 LUTs** to the matched scalar-FPU CPU; all three physical seeds meet 25 MHz.
+The existing XACC accelerator also computes full integer products for
+multiprecision arithmetic. This connects the calculus library to the project's
+RISC-V extension and Chisel/AXI hardware. Complete clocked-CPU experiments
+measure the effect on numerical programs, separately from rv32emu instruction
+counts.
 
-Three existing engineering datasets cover power, thermal FEM and structural mechanics. The complete **82,654-variable thermal solve with its original RHS** runs through official rv32emu and actual AXI RTL, including refinement to pass a conservative `1e-8` componentwise error bound. All inputs, complete outputs, competitors and measurement conditions are preserved in the report.
+## Start here
 
-<!-- README_RESULTS_END -->
-
-## Read one coherent account
-
-- **[從零開始的中文講解](docs/CURRENT_GUIDE_ZH_TW.md)** — 手算例子、名詞、操作、成果、程式導讀與展示路線。
-- **[Current English report](docs/REPORT.md)** — practical use, contributions, current-semester requirements, actual competitors, full results and reproduction.
-- **[Earlier HackMD snapshot](https://hackmd.io/@dots0101/SydAbk7lXg)** — the pre-review `1038f01` report; use the two documents above for corrected evidence.
-
-## Use your own data
-
-With GCC/Clang, CMake, Ninja and Python installed:
+- **[從零開始的中文導讀](docs/CURRENT_GUIDE_ZH_TW.md)**: purpose, examples, accuracy, architecture and results.
+- **[English report](docs/REPORT.md)**: algorithms, comparisons, course alignment and reproduction.
+- **[Installed C example](xcal/examples/enclosed_client.c)** and [public API](xcal/include/xc_expression.h).
 
 ```sh
-cmake -S xcal -B xcal/build/library-host -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S xcal -B xcal/build/library-host -DCMAKE_BUILD_TYPE=Release -DXCAL_BUILD_TESTS=ON
 cmake --build xcal/build/library-host --parallel 4
-python xcal/tools/import_matrix.py xcal/examples/data/two_nodes.mtx demo.xcsr --rhs xcal/examples/data/two_nodes_rhs.mtx
-xcal/build/library-host/xcal solve demo.xcsr solution.mtx
-xcal/build/library-host/xcal verify demo.xcsr solution.mtx
+ctest --test-dir xcal/build/library-host --output-on-failure
+xcal/build/library-host/xcal integrate 'exp(-x*x)' 0 1 128 --both
+xcal/build/library-host/xcal integrate '1/sqrt(x)' 0 1 128 --both
+xcal/build/library-host/xcal pv 'exp(x)' -1 1 0 128 --both
+xcal/build/library-host/xcal root 'x^3-2' 1 2 128 --both
 ```
 
-Use `xcal.exe` on Windows. Replace the two Matrix Market inputs with your
-matrix and right-hand side. `verify` can check a solution produced by another
-solver. A successful command returns a conservative componentwise backward-error
-bound below the requested threshold; a failed certificate has a nonzero exit code.
-The verifier accepts general finite square sparse matrices. The supplied PCG
-solver requires symmetric positive-definite matrices.
+Use `xcal.exe` on Windows. A successful certified command prints lower and
+upper decimal bounds and the satisfied accuracy policy. `--absolute`,
+`--relative` and `--both` specify the error requirement. The full interval width
+is bounded by the requested tolerance; the printed endpoints are checked too.
+`--estimate` explicitly selects the earlier approximate algorithms.
 
-The C API also provides an [adaptive FMA verifier](xcal/include/xc_verify_adaptive.h)
-for ordinary CPUs. It computes a conservative error bound cheaply and falls
-back to exact verification when necessary; the report compares both choices.
-
-The [C client](xcal/examples/client.c) also demonstrates the installed
-`Xcal::xcal` CMake package. Dense matrices, automatic differentiation, vector
-calculus, finite/improper integration and explicit-pole Cauchy principal values
-use the same library. Their numerical estimates and conditions are explained in
-the report; exact accumulation does not make every numerical method exact.
-
-## Verify the evidence or rebuild
+## Verify and reuse
 
 ```sh
 cd xcal
+python tools/gauss_tables.py
 python tools/check_review.py
-python tools/reproduce_ecosystem.py
+python -m pip install -r requirements-highprec.txt
+python tools/test_calculus.py
+cmake --install build/library-host --prefix build/install
 ```
 
-The first command audits the current review and its three historical controls,
-including complete outputs and source provenance, without executing archived
-binaries. The second builds and tests the
-host package. The report provides the full official-rv32emu, RTL, performance
-and physical-rebuild commands, with pinned inputs and tool requirements.
+The receipt audit requires repository history (`git clone`, not a source ZIP).
+It checks current calculus evidence and exports the pinned matrix-era revision
+to verify its own historical receipts. Neither audit executes archived binaries.
+The functional test executes the newly built program and checks it against
+independent FLINT enclosures.
 
-## Source and attribution
+The same archive retains binary64 vector/matrix operations and the external
+sparse-system `solve`/`verify` commands. Their earlier power-system and thermal
+results are preserved at [the measured matrix revision](https://github.com/dots0101/xcal-riscv/blob/b4032e7d2b696028fc30cc491c06be194886ed3d/docs/REPORT.md).
 
-The target performs its numerical arithmetic. NumPy/SciPy and rational Python
-oracles are development references, not hidden target-computation services.
-Newlib supplies target I/O/allocation; bundled musl math is compiled to RISC-V.
+## Attribution
 
-AI assisted implementation, review and documentation. Exact accumulation,
-PCG, iterative refinement, CVFPU, xsum, musl and rv32emu are existing work;
-the report separates those foundations from the measured implementation and
-integration contributions. Main-project code is [MIT licensed](LICENSE).
-Third-party source, pins and licenses remain in [vendor](xcal/vendor).
+Directed rounding, interval/Taylor arithmetic, Gauss quadrature, tail estimates,
+libbf, musl, FLINT, GMP, MPFR and exact accumulators are established work.
+The report identifies Xcal's implementation, compact certified tables,
+RISC-V integration and measured improvements. AI assisted implementation,
+testing, review and documentation. Project code is [MIT licensed](LICENSE);
+upstream licenses and source pins remain in [vendor](xcal/vendor).
 
-[Current review evidence](xcal/results/review), [V5 controls](xcal/results/v5), [V4 controls](xcal/results/ecosystem) and
-[controlled performance/physical evidence](xcal/results/optimized) contain the
-complete outputs and receipts. Earlier documents retain historical experiments
-and link back to the current report. `xcal/MANIFEST.sha256` identifies the
-original ZIP snapshot, not this modified tree. The
-[instructor email](docs/INSTRUCTOR_EMAIL_DRAFT.md) is a draft; it has not been sent.
+The [HackMD page](https://hackmd.io/@dots0101/SydAbk7lXg) is an earlier snapshot.
+The [instructor email](docs/INSTRUCTOR_EMAIL_DRAFT.md) remains an unsent draft.

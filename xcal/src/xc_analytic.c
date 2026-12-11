@@ -1,0 +1,510 @@
+/* SPDX-License-Identifier: MIT
+ * Complex disks with real centers prove analyticity without evaluating a
+ * dense derivative series. Inscribed Bernstein ellipses bound the Gauss remainder.
+ * Every radius is rounded upward; an unproved branch returns an error.
+ */
+#include "xc_expression_internal.h"
+#include "xc_interval_internal.h"
+#include <stdlib.h>
+
+typedef struct {
+    xi center, radius;
+} disk;
+static void disk_init(disk *d, xc_mp_context *c) {
+    xc_mp_interval_init(c, &d->center);
+    xc_mp_interval_init(c, &d->radius);
+}
+static void disk_clear(disk *d) {
+    xc_mp_interval_clear(&d->center);
+    xc_mp_interval_clear(&d->radius);
+}
+static int magnitude(xi *r, const xi *a) {
+    int s = xi_magnitude(&r->upper, a);
+    return s ? s : bf_set(&r->lower, &r->upper);
+}
+static int radius_up(disk *d) {
+    if (!xi_valid(&d->radius) || d->radius.upper.sign)
+        return BF_ST_INVALID_OP;
+    return bf_set(&d->radius.lower, &d->radius.upper);
+}
+static int disk_copy(disk *r, const disk *a) {
+    return xi_set(&r->center, &a->center) | xi_set(&r->radius, &a->radius);
+}
+static int disk_constant(disk *r, int n) {
+    return xi_integer(&r->center, n) | xi_integer(&r->radius, 0);
+}
+static int disk_operation(disk *r, const disk *a, const disk *b, int operation, xi_precision p);
+static int disk_product(disk *r, const disk *a, const disk *b, int divide, xi_precision p) {
+    xi ac, bc, term, denominator;
+    xi *v[] = {&ac, &bc, &term, &denominator};
+    for (unsigned i = 0; i < 4; ++i)
+        xc_mp_interval_init(p.context, v[i]);
+    int s = 0;
+    if (divide) {
+        if (xi_zero_in(&b->center))
+            s = BF_ST_INVALID_OP;
+        if (!s)
+            s = xi_point(&bc, b->center.lower.sign ? &b->center.upper : &b->center.lower);
+        if (!s && bc.lower.sign)
+            s = xi_neg(&bc, &bc);
+        if (!s)
+            s = xi_sub(&denominator, &bc, &b->radius, p);
+        if (!s && (denominator.lower.sign || bf_is_zero(&denominator.lower)))
+            s = BF_ST_INVALID_OP;
+        if (!s)
+            s = xi_div(&r->center, &a->center, &b->center, p);
+        if (!s)
+            s = magnitude(&ac, &r->center);
+        if (!s)
+            s = xi_mul(&term, &ac, &b->radius, p);
+        if (!s)
+            s = xi_add(&term, &term, &a->radius, p);
+        if (!s)
+            s = xi_div(&r->radius, &term, &denominator, p);
+    } else {
+        s = magnitude(&ac, &a->center) | magnitude(&bc, &b->center);
+        if (!s)
+            s = xi_add(&ac, &ac, &a->radius, p);
+        if (!s)
+            s = xi_mul(&term, &ac, &b->radius, p);
+        if (!s)
+            s = xi_mul(&r->radius, &bc, &a->radius, p);
+        if (!s)
+            s = xi_add(&r->radius, &r->radius, &term, p);
+        if (!s)
+            s = xi_mul(&r->center, &a->center, &b->center, p);
+    }
+    for (unsigned i = 0; i < 4; ++i)
+        xc_mp_interval_clear(v[i]);
+    return s;
+}
+static int disk_exp_log(disk *r, const disk *a, int logarithm, xi_precision p) {
+    xi one, term;
+    xc_mp_interval_init(p.context, &one);
+    xc_mp_interval_init(p.context, &term);
+    int s = xi_integer(&one, 1);
+    if (logarithm) {
+        if (a->center.lower.sign || bf_is_zero(&a->center.lower))
+            s = BF_ST_INVALID_OP;
+        if (!s)
+            s = xi_point(&term, &a->center.lower);
+        if (!s)
+            s = xi_div(&term, &a->radius, &term, p);
+        if (!s)
+            s = xi_sub(&term, &one, &term, p);
+        if (!s)
+            s = xi_log(&term, &term, p);
+        if (!s)
+            s = xi_neg(&r->radius, &term);
+        if (!s)
+            s = xi_log(&r->center, &a->center, p);
+    } else {
+        if (!s)
+            s = xi_exp(&term, &a->radius, p);
+        if (!s)
+            s = xi_sub(&term, &term, &one, p);
+        if (!s)
+            s = xi_exp(&r->center, &a->center, p);
+        if (!s)
+            s = xi_mul(&r->radius, &r->center, &term, p);
+    }
+    xc_mp_interval_clear(&one);
+    xc_mp_interval_clear(&term);
+    return s;
+}
+static int disk_trig(disk *r, const disk *a, int cosine, xi_precision p) {
+    xi sine, cos, term, one;
+    xi *v[] = {&sine, &cos, &term, &one};
+    for (unsigned i = 0; i < 4; ++i)
+        xc_mp_interval_init(p.context, v[i]);
+    int s = xi_sin_cos(&sine, &a->center, 0, p) | xi_sin_cos(&cos, &a->center, 1, p);
+    if (!s)
+        s = xi_set(&r->center, cosine ? &cos : &sine);
+    if (!s)
+        s = magnitude(&sine, &sine) | magnitude(&cos, &cos);
+    if (!s)
+        s = xi_add(&term, &sine, &cos, p);
+    if (!s)
+        s = xi_exp(&r->radius, &a->radius, p) | xi_integer(&one, 1);
+    if (!s)
+        s = xi_sub(&r->radius, &r->radius, &one, p);
+    if (!s)
+        s = xi_mul(&r->radius, &r->radius, &term, p);
+    for (unsigned i = 0; i < 4; ++i)
+        xc_mp_interval_clear(v[i]);
+    return s;
+}
+static int disk_power(disk *r, const disk *a, const disk *b, xi_precision p) {
+    disk base, value, temporary, one;
+    disk *v[] = {&base, &value, &temporary, &one};
+    for (unsigned i = 0; i < 4; ++i)
+        disk_init(v[i], p.context);
+    int exponent = 0,
+        integer = bf_is_zero(&b->radius.upper) && bf_cmp(&b->center.lower, &b->center.upper) == 0;
+    if (integer) {
+        int status = bf_get_int32(&exponent, &b->center.lower, 0);
+        xi_integer(&one.center, exponent);
+        integer = !status && !bf_cmp(&one.center.lower, &b->center.lower) && exponent >= -1000000 &&
+                  exponent <= 1000000;
+    }
+    int s = 0;
+    if (integer) {
+        s = disk_copy(&base, a) | disk_constant(&value, 1) | disk_constant(&one, 1);
+        unsigned n = exponent < 0 ? (unsigned)-exponent : (unsigned)exponent;
+        while (n && !s) {
+            if (n & 1) {
+                s = disk_operation(&temporary, &value, &base, XCMP_MUL, p);
+                if (!s)
+                    s = disk_copy(&value, &temporary);
+            }
+            n >>= 1;
+            if (n && !s) {
+                s = disk_operation(&temporary, &base, &base, XCMP_MUL, p);
+                if (!s)
+                    s = disk_copy(&base, &temporary);
+            }
+        }
+        if (!s)
+            s = exponent < 0 ? disk_operation(r, &one, &value, XCMP_DIV, p) : disk_copy(r, &value);
+    } else {
+        s = disk_operation(&base, a, NULL, XCMP_LOG, p);
+        if (!s)
+            s = disk_operation(&value, &base, b, XCMP_MUL, p);
+        if (!s)
+            s = disk_operation(r, &value, NULL, XCMP_EXP, p);
+    }
+    for (unsigned i = 0; i < 4; ++i)
+        disk_clear(v[i]);
+    return s;
+}
+/* Inputs and output do not alias. Internal compositions use distinct disks. */
+static int disk_operation(disk *r, const disk *a, const disk *b, int operation, xi_precision p) {
+    int s = 0;
+    switch (operation) {
+    case EX_NEGATE:
+        s = xi_neg(&r->center, &a->center) | xi_set(&r->radius, &a->radius);
+        break;
+    case XCMP_ADD:
+    case XCMP_SUB:
+        s = operation == XCMP_ADD ? xi_add(&r->center, &a->center, &b->center, p)
+                                  : xi_sub(&r->center, &a->center, &b->center, p);
+        if (!s)
+            s = xi_add(&r->radius, &a->radius, &b->radius, p);
+        break;
+    case XCMP_MUL:
+    case XCMP_DIV:
+        s = disk_product(r, a, b, operation == XCMP_DIV, p);
+        break;
+    case XCMP_EXP:
+    case XCMP_LOG:
+        s = disk_exp_log(r, a, operation == XCMP_LOG, p);
+        break;
+    case XCMP_SIN:
+    case XCMP_COS:
+        s = disk_trig(r, a, operation == XCMP_COS, p);
+        break;
+    case XCMP_POW:
+        s = disk_power(r, a, b, p);
+        break;
+    default: {
+        disk u, v, w, one;
+        disk *temporary[] = {&u, &v, &w, &one};
+        for (unsigned i = 0; i < 4; ++i)
+            disk_init(temporary[i], p.context);
+        s = disk_constant(&one, 1);
+        if (!s)
+            switch (operation) {
+            case XCMP_EXPM1:
+                s = disk_operation(&u, a, NULL, XCMP_EXP, p);
+                if (!s)
+                    s = disk_operation(r, &u, &one, XCMP_SUB, p);
+                break;
+            case XCMP_LOG1P:
+                s = disk_operation(&u, a, &one, XCMP_ADD, p);
+                if (!s)
+                    s = disk_operation(r, &u, NULL, XCMP_LOG, p);
+                break;
+            case XCMP_SQRT:
+            case EX_CBRT:
+            case EX_ROOTN: {
+                int n = operation == XCMP_SQRT ? 2 : 3;
+                if (operation == EX_ROOTN) {
+                    int status = bf_get_int32(&n, &b->center.lower, 0);
+                    xi_integer(&u.center, n);
+                    if (status || !bf_is_zero(&b->radius.upper) ||
+                        bf_cmp(&b->center.lower, &b->center.upper) ||
+                        bf_cmp(&u.center.lower, &b->center.lower))
+                        s = BF_ST_INVALID_OP;
+                }
+                if (!s && !n)
+                    s = BF_ST_INVALID_OP;
+                if (!s)
+                    s = disk_constant(&u, n);
+                if (!s)
+                    s = disk_operation(&v, &one, &u, XCMP_DIV, p);
+                if (!s)
+                    s = disk_power(r, a, &v, p);
+                break;
+            }
+            case XCMP_TAN:
+                s = disk_operation(&u, a, NULL, XCMP_SIN, p) |
+                    disk_operation(&v, a, NULL, XCMP_COS, p);
+                if (!s)
+                    s = disk_operation(r, &u, &v, XCMP_DIV, p);
+                break;
+            case XCMP_SINH:
+            case XCMP_COSH:
+            case XCMP_TANH:
+                s = disk_operation(&u, a, NULL, XCMP_EXP, p) |
+                    disk_operation(&w, a, NULL, EX_NEGATE, p);
+                if (!s)
+                    s = disk_operation(&v, &w, NULL, XCMP_EXP, p);
+                if (!s)
+                    s = disk_operation(&w, &u, &v, operation == XCMP_COSH ? XCMP_ADD : XCMP_SUB, p);
+                if (!s && operation == XCMP_TANH) {
+                    s = disk_operation(&one, &u, &v, XCMP_ADD, p);
+                    if (!s)
+                        s = disk_operation(r, &w, &one, XCMP_DIV, p);
+                } else if (!s)
+                    s = xi_scale(&r->center, &w.center, 1, 2, p) |
+                        xi_scale(&r->radius, &w.radius, 1, 2, p);
+                break;
+            case EX_SINC:
+            case EX_EXPREL:
+                s = xi_entire_coefficients(p.context, &r->center, &a->center, 0, p.bits,
+                                           operation == EX_SINC ? (void *)1 : NULL);
+                if (!s)
+                    s = xi_set(&u.center, &a->radius);
+                if (!s && operation == EX_EXPREL && !a->center.upper.sign)
+                    s = xi_add(&u.center, &u.center, &a->center, p);
+                if (!s)
+                    s = xi_exp(&v.center, &u.center, p);
+                if (!s)
+                    s = xi_mul(&u.center, &v.center, &a->radius, p);
+                if (!s)
+                    s = xi_scale(&r->radius, &u.center, 1, 2, p);
+                break;
+            default:
+                s = BF_ST_INVALID_OP;
+                break;
+            }
+        for (unsigned i = 0; i < 4; ++i)
+            disk_clear(temporary[i]);
+        break;
+    }
+    }
+    return s ? s : radius_up(r);
+}
+static int analytic_disk(disk *result, const xi *midpoint, const xi *radius, xi_precision p,
+                         xc_expression *e) {
+    disk *values = calloc(e->count, sizeof(*values));
+    if (!values)
+        return BF_ST_MEM_ERROR;
+    for (size_t i = 0; i < e->count; ++i)
+        disk_init(values + i, p.context);
+    int s = 0;
+    for (size_t i = 0; i < e->count && !s; ++i) {
+        expression_node *n = e->nodes + i;
+        disk *r = values + i;
+        const disk *a = n->left < 0 ? NULL : values + n->left,
+                   *b = n->right < 0 ? NULL : values + n->right;
+        if (n->operation == EX_X)
+            s = xi_set(&r->center, midpoint) | xi_set(&r->radius, radius);
+        else if (n->operation == EX_NUMBER)
+            s = xc_mp_interval_parse(&r->center, n->literal, p.bits) | xi_integer(&r->radius, 0);
+        else if (n->operation == EX_PI)
+            s = ((bf_const_pi(&r->center.lower, p.bits, BF_RNDD) |
+                  bf_const_pi(&r->center.upper, p.bits, BF_RNDU)) &
+                 ~BF_ST_INEXACT) |
+                xi_integer(&r->radius, 0);
+        else if (n->operation == EX_GAMMA)
+            s = xi_gamma(&r->center, p) | xi_integer(&r->radius, 0);
+        else if (n->operation == EX_E) {
+            s = disk_constant(r, 1);
+            if (!s)
+                s = xi_exp(&r->center, &r->center, p);
+        } else
+            s = disk_operation(r, a, b, n->operation, p);
+    }
+    if (!s)
+        s = disk_copy(result, values + e->count - 1);
+    for (size_t i = 0; i < e->count; ++i)
+        disk_clear(values + i);
+    free(values);
+    return s;
+}
+static int polynomial_degree(xc_expression *e, unsigned limit) {
+    int *degrees = malloc(e->count * sizeof(*degrees));
+    if (!degrees)
+        return -1;
+    for (size_t i = 0; i < e->count; ++i) {
+        expression_node *n = e->nodes + i;
+        int a = n->left < 0 ? -1 : degrees[n->left], b = n->right < 0 ? -1 : degrees[n->right],
+            d = -1;
+        switch (n->operation) {
+        case EX_NUMBER:
+        case EX_PI:
+        case EX_E:
+        case EX_GAMMA:
+            d = 0;
+            break;
+        case EX_X:
+            d = 1;
+            break;
+        case EX_NEGATE:
+            d = a;
+            break;
+        case XCMP_ADD:
+        case XCMP_SUB:
+            if (a >= 0 && b >= 0)
+                d = a > b ? a : b;
+            break;
+        case XCMP_MUL:
+            if (a >= 0 && b >= 0)
+                d = a + b;
+            break;
+        case XCMP_DIV:
+            if (a >= 0 && b == 0)
+                d = a;
+            break;
+        default:
+            break;
+        }
+        degrees[i] = d >= (int)limit ? -1 : d;
+    }
+    int degree = degrees[e->count - 1];
+    free(degrees);
+    return degree;
+}
+int xc_expression_gauss_remainder(xi *bound, unsigned *points, const xi *domain, unsigned order,
+                                  limb_t target_bits, const bf_t *budget, size_t budget_parts,
+                                  xi_precision p, xc_expression *expression) {
+    /* Only an upper bound is needed here, not an accurate function value.
+     * Directed 64-bit arithmetic preserves the proof at every answer precision. */
+    p.bits = 64;
+    if (polynomial_degree(expression, order) >= 0) {
+        /* The Taylor path still checks all intermediate domains. */
+        return XI_ANALYTIC_UNSUPPORTED;
+    }
+    for (size_t i = 0; i < expression->count; ++i)
+        switch (expression->nodes[i].operation) {
+        case EX_X:
+        case EX_NUMBER:
+        case EX_PI:
+        case EX_GAMMA:
+        case EX_E:
+        case EX_NEGATE:
+        case XCMP_ADD:
+        case XCMP_SUB:
+        case XCMP_MUL:
+        case XCMP_DIV:
+        case XCMP_POW:
+        case XCMP_EXP:
+        case XCMP_LOG:
+        case XCMP_SIN:
+        case XCMP_COS:
+        case XCMP_SQRT:
+        case XCMP_EXPM1:
+        case XCMP_LOG1P:
+        case XCMP_TAN:
+        case XCMP_SINH:
+        case XCMP_COSH:
+        case XCMP_TANH:
+        case EX_SINC:
+        case EX_EXPREL:
+            break;
+        default:
+            return XI_ANALYTIC_UNSUPPORTED;
+        }
+    disk image;
+    disk_init(&image, p.context);
+    xi mid, half, radius, rho, power, mass, candidate, ratio, denominator, one, target;
+    xi *v[] = {&mid,       &half,  &radius,      &rho, &power, &mass,
+               &candidate, &ratio, &denominator, &one, &target};
+    for (unsigned i = 0; i < sizeof(v) / sizeof(*v); ++i)
+        xc_mp_interval_init(p.context, v[i]);
+    int s = bf_add(&mid.lower, &domain->lower, &domain->upper, BF_PREC_INF, BF_RNDN);
+    if (!s)
+        s = bf_mul_2exp(&mid.lower, -1, BF_PREC_INF, BF_RNDN);
+    if (!s)
+        s = bf_set(&mid.upper, &mid.lower);
+    if (!s)
+        s = bf_sub(&half.lower, &domain->upper, &domain->lower, BF_PREC_INF, BF_RNDN);
+    if (!s)
+        s = bf_mul_2exp(&half.lower, -1, BF_PREC_INF, BF_RNDN);
+    if (!s)
+        s = bf_set(&half.upper, &half.lower);
+    if (!s)
+        s = xi_integer(&one, 1);
+    if (!s)
+        s = bf_set_ui(&target.upper, budget_parts);
+    if (!s)
+        s = bf_div(&target.lower, budget, &target.upper, p.bits, BF_RNDD) & ~BF_ST_INEXACT;
+    if (!s)
+        s = bf_set(&target.upper, &target.lower);
+    /* Intermediate radii matter when a nearby singularity excludes R=2h. */
+    const unsigned radii_eighths[] = {9, 10, 12, 13, 15, 16, 32, 64, 128, 256, 512};
+    const unsigned node_counts[] = {16, 24, 32, 48, 64, 96, 128};
+    unsigned best = 0, limit = target_bits <= 160 ? 64 : 128;
+    for (unsigned i = 0; i < sizeof(radii_eighths) / sizeof(*radii_eighths) && !s; ++i) {
+        s = xi_scale(&ratio, &one, radii_eighths[i], 8, p);
+        if (!s)
+            s = xi_mul(&radius, &half, &ratio, p);
+        if (!s)
+            s = analytic_disk(&image, &mid, &radius, p, expression);
+        if (s & BF_ST_MEM_ERROR)
+            break;
+        if (s) {
+            s = 0;
+            break;
+        }
+        s = magnitude(&mass, &image.center);
+        if (!s)
+            s = xi_add(&mass, &mass, &image.radius, p);
+        if (!s)
+            s = xi_mul(&mass, &mass, &half, p);
+        if (!s)
+            s = xi_mul(&rho, &ratio, &ratio, p);
+        if (!s)
+            s = xi_sub(&rho, &rho, &one, p);
+        if (!s)
+            s = xi_sqrt(&rho, &rho, p);
+        if (!s)
+            s = xi_add(&rho, &rho, &ratio, p);
+        /* The ellipse with rho = R/h + sqrt((R/h)^2-1) lies in the
+         * proved disk. Trefethen's Gauss bound (n nodes) is
+         * 64*h*M / (15*(rho^2-1)*rho^(2*n-2)). All operations are outward.
+         * See FLINT's integration algorithm notes, theorem "thm-gl". */
+        for (unsigned j = 0; j < sizeof(node_counts) / sizeof(*node_counts) && !s; ++j) {
+            unsigned n = node_counts[j];
+            if (n > limit || (best && n > best))
+                break;
+            s = xi_pow_ui(&power, &rho, 2 * n - 2, p);
+            if (!s)
+                s = xi_mul(&denominator, &rho, &rho, p);
+            if (!s)
+                s = xi_sub(&denominator, &denominator, &one, p);
+            if (!s)
+                s = xi_mul(&denominator, &denominator, &power, p);
+            if (!s)
+                s = xi_div(&candidate, &mass, &denominator, p);
+            if (!s)
+                s = xi_scale(&candidate, &candidate, 64, 15, p);
+            if (!s && bf_cmp(&candidate.upper, &target.lower) <= 0 &&
+                (!best || n < best || bf_cmp(&candidate.upper, &bound->upper) < 0)) {
+                s = bf_set(&bound->upper, &candidate.upper) |
+                    bf_set(&bound->lower, &candidate.upper);
+                bf_neg(&bound->lower);
+                best = n;
+                break;
+            }
+        }
+        if (best == 16)
+            break;
+    }
+    *points = best;
+    disk_clear(&image);
+    for (unsigned i = 0; i < sizeof(v) / sizeof(*v); ++i)
+        xc_mp_interval_clear(v[i]);
+    return s ? s : best ? 0 : (int)XC_MP_NO_CONVERGENCE;
+}

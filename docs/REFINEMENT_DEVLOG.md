@@ -1,4 +1,4 @@
-> Historical experiment record. The [current English report](REPORT.md) and [中文入門](CURRENT_GUIDE_ZH_TW.md) provide the unified current result. Numerical tables below preserve their original experiment scope.
+> Development history. The [current English report](REPORT.md) and [中文入門](CURRENT_GUIDE_ZH_TW.md) provide the unified result. Earlier numerical tables retain their measured revision and scope; the native-calculus continuation is recorded at the end.
 
 # Refinement development and review log
 
@@ -159,3 +159,69 @@ paired with the new scalar-FPU cycle measurements.
 All four lazy expansion lengths were then run on the complete application. Length 2 is fastest at 2,567,457,939 cycles; V4 is 7.20× faster than this strongest measured baseline (8.28× versus the separate guarded-xsum baseline). All three V4 route seeds passed, with 27,828 LUT resources, 4,583 FF, 21 DSP and 73 RAMW. The final checker verifies 50 archived execution records, 14 complete engineering solves and three physical configurations with three seeds each.
 
 A separate 701-file source-only copy, excluding the entire local build directory, passed all four receipt checkers. This verifies that the published artifacts suffice for verification without relying on the development build products.
+
+## December 11, 2026: restore native calculus as the main application
+
+The independent review found a scope problem: exact sparse solves did not
+finish the original calculus interface, and a host FLINT frontend did not
+demonstrate native RISC-V numerical execution. The continuation therefore
+built the enclosed expression, derivative, integration, PV and root APIs into
+the same installed `libxcal.a`, with one shared CLI. Host FLINT/SymPy now serve
+as test references and a separately compiled competitor.
+
+The proof path uses directed intervals, interval Taylor coefficients,
+analytically bounded Gauss panels, structural endpoint/tail bounds, and
+bracketed interval Newton/bisection. Decimal inputs and outputs retain their
+enclosures. Exact integer certificates accompany the compact binary Gauss
+tables. Existing binary64 scalar/vector false-success cancellation cases were
+also repaired, with the common quadrature rule consolidated.
+
+Adversarial checks exposed several concrete defects during development:
+
+- `abs` at a corner could be mistaken for a right derivative. Derivative
+  queries now validate an open neighborhood.
+- Ordinary whole-line convergence cannot follow from cancelling divergent
+  tails. Ordinary and symmetric-PV paths now have distinct proof obligations.
+- Dependent C calls joined by bitwise OR had unspecified evaluation order.
+  These calls were sequenced before recording the final evidence.
+- A zero-containing enclosure could satisfy absolute width while failing any
+  useful relative requirement. Explicit absolute, relative, both and mixed
+  policies now expose the contract. Tiny nonzero and huge absolute-accuracy
+  cases independently check it, including printed decimals.
+- A constant per-panel quadrature allowance could stop global error from
+  shrinking. Length-proportional allowance then overconstrained endpoint
+  singularities. The final controller shares the global allowance, refreshes
+  budget-sensitive panels when needed, and always checks the summed interval.
+- Refreshing every Taylor panel after each split added unnecessary quadratic
+  work. Budget-only refreshes now target analytic panels and are amortized.
+
+The rigorous RV32IM comparator uses actual FLINT 3.6.0/GMP/MPFR target code.
+Early measurements were unfavorable, particularly with warm caches. Changes
+included certified precomputed rules, adaptive ellipse/node selection,
+single-round elementary bounds, reduced logarithm series, small allocation
+reuse and point-product specialization. The resulting cold and warm tables
+are both retained in the current report; no result memoization was used.
+Heap instrumentation is identical for both programs and records program-break
+high-water growth rather than claiming a live-allocation or stack measurement.
+
+The same XACC hardware was connected to libbf integer products through 53-bit
+decomposition and full-width accumulator readback. Every 1–63-word rectangular
+shape was tested with four input families on the actual AXI RTL. Complete CPU
+programs cover a 1024-bit root, a 512-bit finite integral, a principal value and
+an improper integral. A final dispatch refinement keeps ineligible small
+products from making an out-of-line hardware-adapter call.
+
+Current validation includes 299 host cases, the complete 113-case 128-bit
+RV32IM suite, 5,600 elementary contract checks, 408 integer-verified Gauss
+nodes/weights, installed-package consumers and 15,876 AXI integer products.
+The maintained scripts save complete outputs, exact references, executable
+and source identities, compiler commands and simulator counters. CI adds
+GCC/Clang builds and memory/undefined-behavior checks.
+
+Historical tests now export the exact matrix-era commit `b4032e7` and run that
+commit's original checkers. Its three controls and independent review passed
+again. This preserves their strict source checks without making current
+calculus code inherit old performance claims. Legacy multiprecision experiment
+entry points explicitly replay their historical revision; current programs
+all build through CMake. The README, English report, Chinese guide and defense
+outline now follow the same calculus-to-RISC-V explanation.

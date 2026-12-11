@@ -1,33 +1,23 @@
 # Instructor email draft — not sent
 
-Subject: Xcal: exact binary64 engineering computation on RISC-V, with complete application and hardware comparisons
+Subject: Xcal: compact certified calculus on RV32IM with measured XACC acceleration
 
-<!-- EMAIL_RESULT_BEGIN -->
+Dear Professor Huang,
 
-My RISC-V exact binary64 implementation completes a 1,138-variable engineering solve in 350,377,775 CPU cycles, 7.29× faster than the fastest measured exact-software alternative with identical scalar floating-point hardware and every solution value bit-identical. Compared with optimized ordinary FMA, it costs 1.27% more cycles and 4,523 additional full-CPU LUTs; all three physical seeds pass 25 MHz.
+My native RV32IM calculus library uses 342,864 bytes of linked code and static data and completes six tested 512-bit certified integrals with 1.35–15.81× fewer cold-process instructions than a native FLINT 3.6.0 integration port, which uses 6,892,584 bytes. Both programs run on the same official rv32emu and meet the same absolute and relative enclosure targets. The report also retains FLINT's repeated-call wins and the two 128-bit cold cases where it is faster.
 
-The reusable file interface also completes an 82,654-variable original-RHS thermal FEM solve as standard RV32IM through the current official rv32emu and actual Chisel/AXI RTL. One refinement reduces its certified componentwise backward-error bound to 3.40774e-09, below 1e-8. Three engineering domains, ordinary-FMA controls, multiple exact-software alternatives, unfavorable comparator results and three physical seeds are included.
+The library evaluates expressions, computes derivatives, finite and improper integrals, finite and infinite Cauchy principal values, and bracketed roots. It returns checked lower and upper bounds through one C API and one CLI. Python and FLINT are independent development references; all target numerical work executes on RISC-V.
 
-<!-- EMAIL_RESULT_END -->
+I extended the existing exact-accumulator integration to compute complete multiprecision integer products by decomposing operands into exactly representable 53-bit pieces. This reuses the same CUSTOM-1 and Chisel/AXI hardware. All 15,876 tested operand-size/pattern combinations match independent integer multiplication. Complete clocked-CPU tests additionally compare software and hardware results byte for byte; their CPU cycles are reported separately from emulator instruction counts.
 
-The implementation combines cached readout, exponent-bounded scans, a fused
-parallel-multiplier stage and established implicit sign-extension state with a usable C library and external-file solve/verify
-interface. The verifier computes conservative componentwise backward-error
-bounds, and the solver applies exact-residual iterative refinement when an
-initial answer misses that bound. Established numerical methods and upstream
-hardware/software are explicitly attributed.
+The report includes source and executable hashes, complete outputs, strong competitors, cold/warm and memory measurements, mathematical error contracts, failure cases, and reproduction commands. It separates the established numerical methods from my implementation and integration changes, and discloses AI assistance. The earlier power-system and thermal experiments remain available at their measured revision.
 
-The complete library executes standard RV32IM instructions, with F/D disabled, in the pinned,
-unmodified current official rv32emu, using actual Chisel/AXI accumulator RTL
-and the 2026 MyCPU interface. A separate matched clocked CPU/scalar-FPU platform
-provides the performance figures; the report keeps those measurement layers
-distinct. Full output vectors, independent rational checks, failure controls,
-source versions and reproduction commands are public.
+Source and report:
 
-Source: https://github.com/dots0101/xcal-riscv/tree/review/independent-20261211
+- https://github.com/dots0101/xcal-riscv/tree/review/independent-20261211
+- https://github.com/dots0101/xcal-riscv/blob/review/independent-20261211/docs/REPORT.md
+- https://github.com/dots0101/xcal-riscv/blob/review/independent-20261211/docs/CURRENT_GUIDE_ZH_TW.md
 
-Report: https://github.com/dots0101/xcal-riscv/blob/review/independent-20261211/docs/REPORT.md
+I would like to confirm the project scope and the comparative evidence expected for the final presentation and defense.
 
-Chinese explanation: https://github.com/dots0101/xcal-riscv/blob/review/independent-20261211/docs/CURRENT_GUIDE_ZH_TW.md
-
-This is a reviewable draft. No email has been sent.
+This is an unsent draft. It does not claim that the required personal presentation or defense recordings have already been made.

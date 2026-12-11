@@ -1,77 +1,50 @@
-> Historical experiment record. The [current English report](REPORT.md) and [中文入門](CURRENT_GUIDE_ZH_TW.md) provide the unified current result. Numerical tables below preserve their original experiment scope.
+# Xcal presentation and defense preparation
 
-# Xcal: presentation and live defense outline
+Use the current [English report](REPORT.md) and [Chinese explanation](CURRENT_GUIDE_ZH_TW.md).
+The course requires a personally voiced illustrated presentation of at least
+25 minutes and a separate AI-agent defense recording of at least 20 minutes.
+Every group member must appear and explain their actual contribution. This
+outline is preparation material, not a recording or a fabricated transcript.
 
-This outline uses the actual implementation and retained results. It supports
-the [December 10 course requirements](https://hackmd.io/@sysprog/arch2026-projects):
-an illustrated, personally narrated video of at least 25 minutes and a separate
-recording of a full AI-agent defense of at least 20 minutes. It is neither a
-recording nor a fabricated transcript. Group members must appear and identify
-their contributions. Use your own recorded voice.
+## A 28-minute presentation
 
-## A 27-minute illustrated presentation
+| Time | Explain and demonstrate |
+|---|---|
+| 0–3 min | State the problem: a native RISC-V program needs a numerical answer with a checkable error bound. Run a Gaussian integral and the cube-root example. |
+| 3–6 min | Explain [L,U], absolute versus relative width, and why an interval crossing zero cannot establish relative accuracy for a tiny nonzero answer. Run `x-0.1+1e-100` at x=0.1. |
+| 6–9 min | Run endpoint and infinite integrals. Contrast the ordinary integral of x/(1+x²) over the real line with its symmetric principal value. |
+| 9–12 min | Draw the single-library architecture. Locate the parser, interval arithmetic, panel controller, tail proof and hardware product adapter. |
+| 12–16 min | Explain how a Gauss panel gets a remainder bound, how the global error budget is checked, and why more samples alone do not prove an infinite tail. Show the exact-integer table certificate. |
+| 16–20 min | Derive the 53-bit decomposition of a multiprecision integer. Explain why the XACC output retains every product bit, the 2,016-bit input limit, and the software fallback. Trace one CUSTOM-1 or AXI operation. |
+| 20–24 min | Open all FLINT rows, including warm defeats. Explain code/data size, heap high-water measurement, cold versus repeated calls, and why CPU cycles are a separate experiment. |
+| 24–26 min | Run the source/evidence checker. Show one full integer-product output, one clocked-CPU log and the matching software/hardware output. |
+| 26–28 min | Attribute established algorithms and upstream software. Explain the actual implementation contribution, intended users, supported contracts and each member's contribution. |
 
-| Time | Explain and show | Evidence to open |
-|---|---|---|
-| 0:00–3:00 | The real computation: the external 1,138-unknown power-system matrix. Explain A*x=b, benchmark b=ones, complete returned solution and the measured 7.20× best-exact-baseline result. | [Numerical report](REFINEMENT_REPORT.md), [current complete-solve receipt](../xcal/results/optimized/1138_bus_signfill_wait0.json) |
-| 3:00–6:00 | Show a cancellation example. Distinguish exact products and accumulation from repeatedly rounded FMA, and distinguish exact accumulation from an exact final PDE solution. | [Beginner guide](REFINEMENT_ZH_TW.md), [oracle](../xcal/tests/test_acc.py) |
-| 6:00–10:00 | Draw the operand-to-product-to-accumulator-to-rounding path. Explain 4,288 bits, four partial products, the rounding modes, exceptional inputs and saved context. | [XACC V4 RTL](../xcal/rtl/xc_acc_v4_unit.sv), [software reference](../xcal/src/xc_acc.c) |
-| 10:00–13:00 | Trace one custom instruction through decode, wait and writeback. Explain why application cycles include loads, setup, rounding and stores. | [CPU RTL](../xcal/rtl/rv32_xcal_core.sv), [target applications](../xcal/examples/refine_bench.c) |
-| 13:00–16:00 | Explain the reusable numerical API: matrix products, derivatives, finite/infinite integrals and finite-interval principal values. Demonstrate the difference between a divergent ordinary integral and a defined principal value. | [Numerical contracts](REFINEMENT_REPORT.md), [Chinese examples](REFINEMENT_ZH_TW.md) |
-| 16:00–19:00 | Show independent expected results and failure controls. Run the receipt checkers, explain what they verify, then show raw oracle/RTL/application evidence. | [Reproduction](REFINEMENT_REPRODUCE.md), [results](REFINEMENT_RESULTS.md) |
-| 19:00–22:00 | Show AXI handshakes, generated Chisel RTL testing and an MMIO application. Separate course-interface compatibility from executing a completed course CPU. | [Integration](../xcal/integrations/mycpu/README.md), [hardware evidence](HARDWARE_INTEGRATION.md) |
-| 22:00–25:00 | Compare all backends and costs, including ordinary FMA and Polkadot wins. Explain internal Fmax, memory timing, LUT/DSP/FF/RAM and why different numerical contracts matter. | [Hardware table](HARDWARE_INTEGRATION.md), raw archives linked there |
-| 25:00–27:00 | Credit established algorithms and prior exact-accumulator work. State precisely which measured claim the evidence supports, which comparison it does not establish, and each member's actual contribution. | [Requirements comparison](REFINEMENT_REQUIREMENTS.md), source manifests and licenses |
+For long simulations, identify the command and its saved receipt. Distinguish
+showing a recorded result from executing a live run. Do not read every digit
+or test count to fill time; explain what the evidence establishes.
 
-The timestamps are a speaking guide, not evidence that a recording lasts that
-long. Explain the diagrams and code in your own words instead of filling time
-by reading every test count. For a long synthesis run, show its command and
-retained result; do not substitute a prerecorded result for a claimed live run.
+## Defense questions
 
-## Live defense prompts (at least 20 minutes in the actual recording)
+The interviewer should ask one question at a time, listen to the answer, and
+follow the answer into code or experiments. Useful questions include:
 
-The questioning agent should ask one question at a time, wait for the answer,
-and adapt follow-up questions to the answer. A real defense can return to code
-or measurements when an explanation is incomplete. Suggested starting points:
+1. What does a successful `--both` result guarantee? Why is the full interval width used?
+2. Why can an absolute-accuracy result still have no useful relative digits near zero?
+3. How are decimal inputs and decimal outputs rounded? Which side of the enclosure would an incorrect rounding direction break?
+4. Derive the difference between an ordinary improper integral and a Cauchy principal value using x/(1+x²).
+5. Which assumption permits the Gauss remainder bound? What happens if the proposed complex disk crosses a pole or branch cut?
+6. How does the code prove an omitted tail is small? Why does sampling a few distant points fail as a proof?
+7. Explain the regression caused by assigning the same panel budget forever, and the different problem caused by allocating solely by interval length.
+8. Derive the exact integer-product reconstruction from 53-bit pieces and the 2⁻¹⁰²² scaling. Where does the output start in the accumulator?
+9. Why does hardware dispatch use a size threshold? Show a workload where the additional adapter cost matters.
+10. Why does FLINT win the warm comparison? How would you challenge Xcal's cold-start claim fairly?
+11. What is included in the executable-size and heap measurements? Which memory costs are not measured by the program-break high-water counter?
+12. Which exact CPU and peripheral executed each experiment? How would changing memory wait states affect the interpretation?
+13. How do the frozen executables, source hashes, complete outputs and independent references connect? What does a hash alone fail to prove?
+14. What distinguishes a root enclosure from a uniqueness proof or an all-roots algorithm?
+15. Which parts are established mathematics or upstream code, and which implementation decisions did this project change?
 
-1. What application requires the numerical guarantee, and what does the heat
-   experiment demonstrate about correctness and discretization error?
-2. Derive the smallest possible binary64 product and explain why the accumulator
-   needs thousands of bits. What bounds the permitted number of terms?
-3. Why can FMA lose a small contribution even though multiplication and addition
-   are fused? Show a retained failing input and explain its expected answer.
-4. Walk through one multiply-accumulate operation in the RTL. Which work is
-   serial, and how do cached readout, bounded scanning and implicit sign words
-   preserve the exact value while reducing CPU waiting?
-5. What is rounded, when, and under which mode? Explain overflow, subnormal
-   output, signed zero and signaling NaN behavior using a concrete test.
-6. What does the guarded TwoProduct+xsum baseline guarantee, and where is its
-   numerical/status contract different? Why is a plain FMA comparison alone
-   insufficient to support an exact-dot performance claim?
-7. Why must the two tails of an improper ordinary integral converge separately?
-   How does the principal-value API represent its singular part?
-8. What happens if AXI write data arrives before its address, or a response is
-   stalled? Identify the state that preserves the transaction.
-9. Which actual CPU executed the MMIO application? What does the generated
-   Chisel test prove about compatibility with the public course bundle?
-10. Why do fewer cycles not automatically mean less elapsed time? Explain the
-    25 MHz routing result and the external-memory timing boundary.
-11. Where does Polkadot outperform this implementation? Which observed flag
-    differences matter, and why must area/frequency be measured as well?
-12. Which ideas predate this work? Define the exact numerical and platform
-    scope of the current ranking. Explain why both sides need scalar-FPU
-    acceleration and why the ordinary-FMA baseline was optimized separately.
-
-For each substantive answer, point to a source location, a specification or an
-experiment. Do not claim a recording, board run, instructor approval or personal
-understanding solely because this outline exists.
-
-## Updated demonstration entry points
-
-Open [the beginner explanation](CURRENT_GUIDE_ZH_TW.md), then run
-`python tools/check_optimized.py` from `xcal/`. Explain that this checks
-archived complete outputs and exact residuals; show the separate live-RTL
-replay command in the reproduction guide. Use the full 1,138-element output,
-not a few favorable samples. Show the V1/V2/V3/V4 ablation and the two extra
-memory-wait runs. Connect each hardware change to a measured whole-application
-effect and its exactness invariant.
+Practice by changing an input or predicting a small code change, then checking
+the prediction. A useful defense demonstrates understanding of behavior and
+evidence, rather than memorization of this question list.
