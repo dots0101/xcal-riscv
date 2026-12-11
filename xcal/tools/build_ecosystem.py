@@ -76,7 +76,13 @@ def main():
     tool = os.environ.get('VERILATOR', 'verilator_bin.exe' if os.name == 'nt' else 'verilator')
     # The parallel parameter removes serial partial-product registers. Keep
     # other lint warnings fatal, but permit signals unused by that parameter.
-    run([tool, '--cc', '-Wall', '-Wno-EOFNEWLINE', '-Wno-UNUSEDSIGNAL', '--top-module', 'xc_acc_chisel_test', '--prefix', 'Vaxi', '--Mdir', model, *sources], ROOT, BUILD/'verilator.log')
+    lint = ['-Wno-EOFNEWLINE', '-Wno-UNUSEDSIGNAL']
+    if a.accumulator == 'v10':
+        # Existing bank RTL has an unnamed generate and a genvar comparison
+        # that becomes constant in bank zero. Keep its measured bytes intact;
+        # all other warnings remain fatal in this integration.
+        lint += ['-Wno-GENUNNAMED', '-Wno-CMPCONST']
+    run([tool, '--cc', '-Wall', *lint, '--top-module', 'xc_acc_chisel_test', '--prefix', 'Vaxi', '--Mdir', model, *sources], ROOT, BUILD/'verilator.log')
     # Obtain the *effective* upstream flags through its Makefile, including
     # feature overrides; using rv32emu_config.h alone loses those overrides.
     makefile = BUILD/'runner.mk'
