@@ -90,13 +90,17 @@ int xi_neg(xi *r, const xi *a) {
     }
     bf_neg(&r->lower);
     bf_neg(&r->upper);
-    return (status & FATAL) ? status & FATAL : xi_valid(r) ? 0 : BF_ST_INVALID_OP;
+    if (status & FATAL)
+        return status & FATAL;
+    return xi_valid(r) ? 0 : BF_ST_INVALID_OP;
 }
 int xi_add(xi *r, const xi *a, const xi *b, xi_precision p) {
     /* Endpoints are independent; libbf handles aliasing within each sum. */
     int status = bf_add(&r->lower, &a->lower, &b->lower, p.bits, DOWN);
     status |= bf_add(&r->upper, &a->upper, &b->upper, p.bits, UP);
-    return (status & FATAL) ? status & FATAL : xi_valid(r) ? 0 : BF_ST_INVALID_OP;
+    if (status & FATAL)
+        return status & FATAL;
+    return xi_valid(r) ? 0 : BF_ST_INVALID_OP;
 }
 int xi_sub(xi *r, const xi *a, const xi *b, xi_precision p) {
     xi t;
@@ -186,21 +190,20 @@ int xi_mul(xi *r, const xi *a, const xi *b, xi_precision p) {
     return finish(r, &t, status);
 }
 int xi_pow_ui(xi *r, const xi *a, unsigned exponent, xi_precision p) {
-    xi base, result;
+    xi base;
     xc_mp_interval_init(p.context, &base);
-    xc_mp_interval_init(p.context, &result);
-    int s = xi_set(&base, a) | xi_integer(&result, 1);
+    /* Copy before writing r, so in-place powers retain the original base. */
+    int s = xi_set(&base, a);
+    if (!s)
+        s = xi_integer(r, 1);
     while (exponent && !s) {
         if (exponent & 1)
-            s = xi_mul(&result, &result, &base, p);
+            s = xi_mul(r, r, &base, p);
         exponent >>= 1;
         if (exponent && !s)
             s = xi_mul(&base, &base, &base, p);
     }
-    if (!s)
-        s = xi_set(r, &result);
     xc_mp_interval_clear(&base);
-    xc_mp_interval_clear(&result);
     return s;
 }
 int xi_div(xi *r, const xi *a, const xi *b, xi_precision p) {

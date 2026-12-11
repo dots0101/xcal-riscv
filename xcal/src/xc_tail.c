@@ -28,7 +28,7 @@ static int zero(const xi *x) { return bf_is_zero(&x->lower) && bf_is_zero(&x->up
 static int positive(const xi *x) { return !x->lower.sign && !bf_is_zero(&x->lower); }
 static int negative(const xi *x) { return x->upper.sign && !bf_is_zero(&x->upper); }
 static polynomial *poly_new(xc_mp_context *context) {
-    polynomial *p = calloc(1, sizeof(*p));
+    polynomial *p = malloc(sizeof(*p));
     if (p)
         for (unsigned i = 0; i < POLY_SIZE; ++i)
             xc_mp_interval_init(context, p->coefficient + i);
@@ -206,20 +206,6 @@ static int poly_extract(polynomial *r, int index, tail_context c) {
     poly_free(b);
     return s;
 }
-static int power_unsigned(xi *r, const xi *a, unsigned n, xi_precision p) {
-    xi base;
-    xc_mp_interval_init(p.context, &base);
-    int s = xi_set(&base, a) | xi_integer(r, 1);
-    while (n && !s) {
-        if (n & 1)
-            s = xi_mul(r, r, &base, p);
-        n >>= 1;
-        if (n && !s)
-            s = xi_mul(&base, &base, &base, p);
-    }
-    xc_mp_interval_clear(&base);
-    return s;
-}
 static int power_real(xi *r, const xi *a, const bf_t *exponent, xi_precision p) {
     xi power;
     xc_mp_interval_init(p.context, &power);
@@ -251,7 +237,7 @@ static int bounded_polynomial(xi *r, int index, const xi *radius, tail_context c
         s = xi_set(r, poly->coefficient + POLY_DEGREE) | xi_integer(&one, 1);
     for (int k = -POLY_DEGREE; k < 0 && !s; ++k)
         if (!zero(poly->coefficient + POLY_DEGREE + k)) {
-            s = power_unsigned(&factor, radius, (unsigned)-k, p);
+            s = xi_pow_ui(&factor, radius, (unsigned)-k, p);
             if (!s)
                 s = xi_div(&factor, &one, &factor, p);
             if (!s)
@@ -287,7 +273,7 @@ static int poly_bounds(const polynomial *poly, const xi *radius, xi *upper, xi *
         if (!s)
             s = bf_set(&absolute.lower, &absolute.upper);
         if (!s)
-            s = power_unsigned(&denominator, radius, (unsigned)(m - i), p);
+            s = xi_pow_ui(&denominator, radius, (unsigned)(m - i), p);
         if (!s)
             s = xi_div(&term, &absolute, &denominator, p);
         if (!s)
@@ -581,7 +567,7 @@ static int envelope_exponential(envelope *r, const polynomial *poly, const xi *r
             r->degree = (unsigned)degree;
         }
     } else if (!s) {
-        s = power_unsigned(&factor, radius, (unsigned)-degree, p);
+        s = xi_pow_ui(&factor, radius, (unsigned)-degree, p);
         if (!s)
             s = xi_div(&upper, &upper, &factor, p);
         if (!s)
@@ -770,7 +756,7 @@ static int envelope_combine(envelope *r, const envelope *a, const envelope *b, i
             if (!terms[i]->degree)
                 s = xi_integer(rates[i], 0);
             else {
-                s = power_unsigned(&factor, radius, terms[i]->degree - d, p);
+                s = xi_pow_ui(&factor, radius, terms[i]->degree - d, p);
                 if (!s)
                     s = xi_mul(rates[i], &terms[i]->rate, &factor, p);
             }
@@ -1000,7 +986,7 @@ static int envelope_integral(xi *bound, const envelope *e, const xi *radius, xi_
     } else {
         /* x^d >= R^d+dR^(d-1)(x-R); log(x/R) <= (x-R)/R.
          * These give a geometric exponential envelope for the whole tail. */
-        s = power_unsigned(&factor, radius, e->degree - 1, p);
+        s = xi_pow_ui(&factor, radius, e->degree - 1, p);
         if (!s)
             s = xi_mul(&denominator, &factor, &e->rate, p);
         if (!s)
@@ -1155,7 +1141,7 @@ static int oscillatory_tail(xi *result, const xi *radius, limb_t bits, tail_cont
     if (!s && !positive(&exponent))
         s = XC_MP_NO_TAIL_BOUND;
     if (!s)
-        s = power_unsigned(&u, radius, o.degree, p);
+        s = xi_pow_ui(&u, radius, o.degree, p);
     if (!s)
         s = xi_mul(&phase, &u, &o.frequency, p);
     if (!s)

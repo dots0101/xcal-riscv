@@ -9,8 +9,7 @@
 #include "xc_fma.h"
 #endif
 static int finite_value(double x) {
-    return (xc_double_bits(x) & UINT64_C(0x7ff0000000000000)) !=
-           UINT64_C(0x7ff0000000000000);
+    return (xc_double_bits(x) & UINT64_C(0x7ff0000000000000)) != UINT64_C(0x7ff0000000000000);
 }
 static double absolute_value(double x) {
     return xc_bits_double(xc_double_bits(x) & UINT64_C(0x7fffffffffffffff));
@@ -37,8 +36,8 @@ static double upward(double x) {
     uint64_t u = xc_double_bits(x);
     return xc_bits_double(u + 1);
 }
-static double row_sum(const xc_csr_matrix *a, const double *b, const double *x,
-                      size_t i, int positive) {
+static double row_sum(const xc_csr_matrix *a, const double *b, const double *x, size_t i,
+                      int positive) {
     double sum = positive ? absolute_value(b[i]) : b[i];
 #if defined(XCAL_CVFPU_STREAM)
     xc_fma_set(xc_double_bits(sum));
@@ -58,9 +57,8 @@ static double row_sum(const xc_csr_matrix *a, const double *b, const double *x,
     return sum;
 #endif
 }
-enum xc_status xc_verify_solution_adaptive(const xc_csr_matrix *a, const double *b,
-                                           const double *x, double threshold,
-                                           xc_solution_certificate *out,
+enum xc_status xc_verify_solution_adaptive(const xc_csr_matrix *a, const double *b, const double *x,
+                                           double threshold, xc_solution_certificate *out,
                                            unsigned *exact_fallback) {
     if (!out || !exact_fallback)
         return XC_BAD_ARGUMENT;

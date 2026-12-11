@@ -83,3 +83,9 @@ comparison. The initial 300-second process budget was extended uniformly to
 complete cold/repeated measurements of the slow cases instead of dropping them
 from speed ratios. Both libraries and every invocation use the same final cap;
 host seconds are a run limit, while ranking still uses target instructions.
+
+Genz callbacks retain their position, phase and denominator constants across
+quadrature nodes and repeated integrations in both implementations. FLINT
+rebuilds its cached constants only when a callback requests higher precision.
+The nine upstream FLINT callbacks remain unchanged. Final guard selection and
+instruction measurements use this cached-constant comparator throughout.

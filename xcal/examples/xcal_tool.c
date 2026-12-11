@@ -56,10 +56,10 @@ static int load_problem(const char *path, problem *p) {
     if (!fits((uint64_t)n + 1, sizeof(size_t)) || !fits(nnz, sizeof(size_t)) ||
         !fits(n, sizeof(double)) || !fits(nnz, sizeof(double)))
         goto done;
-    p->row = calloc((size_t)n + 1, sizeof(size_t));
-    p->column = calloc(nnz ? nnz : 1, sizeof(size_t));
-    p->value = calloc(nnz ? nnz : 1, sizeof(double));
-    p->rhs = calloc(n, sizeof(double));
+    p->row = malloc(((size_t)n + 1) * sizeof(size_t));
+    p->column = malloc((nnz ? nnz : 1) * sizeof(size_t));
+    p->value = malloc((nnz ? nnz : 1) * sizeof(double));
+    p->rhs = malloc(n * sizeof(double));
     p->solution = calloc(n, sizeof(double));
     if (!p->row || !p->column || !p->value || !p->rhs || !p->solution)
         goto done;

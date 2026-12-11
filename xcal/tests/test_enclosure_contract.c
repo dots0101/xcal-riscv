@@ -3,6 +3,10 @@
 #include <stdio.h>
 
 static int failures;
+static bf_realloc_func_t *normal_allocator;
+static void *deny_allocation(void *context, void *pointer, size_t size) {
+    return size ? NULL : normal_allocator(context, pointer, size);
+}
 #define CHECK(condition)                                                                           \
     do {                                                                                           \
         if (!(condition)) {                                                                        \
@@ -30,6 +34,20 @@ static void run_contracts(void) {
     xc_mp_interval_init(&c, &a);
     xc_mp_interval_init(&c, &b);
     xc_enclosure_work work;
+    /* A failed precision upgrade must invalidate a previously cached literal.
+     * Retry the original precision after restoring the allocator. */
+    xc_expression *literal = xc_expression_create(&c, "0.1", NULL);
+    CHECK(literal != NULL);
+    CHECK(!(xc_expression_eval(&c, &result.lower, &x.lower, 128, literal) & ~BF_ST_INEXACT));
+    normal_allocator = c.bf.realloc_func;
+    c.bf.realloc_func = deny_allocation;
+    CHECK(xc_expression_eval(&c, &result.lower, &x.lower, 256, literal) & BF_ST_MEM_ERROR);
+    c.bf.realloc_func = normal_allocator;
+    CHECK(!(xc_expression_eval(&c, &result.lower, &x.lower, 128, literal) & ~BF_ST_INEXACT));
+    const char *decimal_end;
+    CHECK(!(bf_atof(&a.lower, "0.1", &decimal_end, 10, 128, BF_RNDN) & ~BF_ST_INEXACT));
+    CHECK(bf_cmp(&result.lower, &a.lower) == 0);
+    xc_expression_destroy(literal);
     /* Empty libbf values own no limbs. Copying them must not pass null
      * pointers to memcpy, including a zero-length copy under sanitizers. */
     bf_set_zero(&x.lower, 1);
@@ -73,6 +91,11 @@ static void run_contracts(void) {
     CHECK(work.unique_root && bf_cmp(&result.lower, &a.lower) > 0 &&
           bf_cmp(&result.upper, &b.upper) < 0);
     CHECK(xc_expression_integrate_enclosed(&c, &result, e, &a, &b, 64, 0, &work) != 0);
+    /* Guard precision must not wrap an invalid request into a small valid one. */
+    CHECK(xc_integrate_enclosed_bounds(&c, &result, xc_expression_taylor, e, &a, &b, UINT32_MAX, 8,
+                                       &work) == BF_ST_INVALID_OP);
+    CHECK(xc_integrate_enclosed_bounds(&c, &result, xc_expression_taylor, e, &a, &b, 0, 8, &work) ==
+          BF_ST_INVALID_OP);
     CHECK(
         xc_integrate_enclosed(&c, &result, memory_failure, NULL, &a.lower, &b.upper, 64, 8, &work) &
         BF_ST_MEM_ERROR);

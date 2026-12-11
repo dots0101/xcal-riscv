@@ -29,6 +29,8 @@ typedef struct {
     const problem *problem;
     int piece;
     unsigned long evaluations;
+    acb_t position, constant;
+    slong constant_bits;
 } integrand;
 static int function(acb_ptr out, const acb_t x, void *argument, slong order, slong bits) {
     integrand *f = argument;
@@ -38,25 +40,31 @@ static int function(acb_ptr out, const acb_t x, void *argument, slong order, slo
         return p->callback(out, x, NULL, order, bits);
     if (order > 1)
         return 1;
-    acb_t t, w;
-    acb_init(t);
-    acb_init(w);
-    arb_set_str(acb_realref(w), p->w, bits);
+    /* Both libraries retain expression constants across quadrature nodes and
+     * repeated integrations. Rebuild only when a higher precision is needed. */
+    if (bits > f->constant_bits) {
+        if (p->family != 3 && p->family != 6)
+            arb_set_str(acb_realref(f->position), p->w, bits);
+        if (p->family == 1) {
+            acb_const_pi(f->constant, bits);
+            acb_mul(f->constant, f->constant, f->position, bits);
+            acb_mul_2exp_si(f->constant, f->constant, 1);
+        } else if (p->family == 2) {
+            acb_one(f->constant);
+            acb_div_ui(f->constant, f->constant, p->c * p->c, bits);
+        }
+        f->constant_bits = bits;
+    }
     switch (p->family) {
     case 1:
-        acb_const_pi(t, bits);
-        acb_mul(t, t, w, bits);
-        acb_mul_2exp_si(t, t, 1);
         acb_mul_ui(out, x, p->c, bits);
-        acb_add(out, out, t, bits);
+        acb_add(out, out, f->constant, bits);
         acb_cos(out, out, bits);
         break;
     case 2:
-        acb_sub(out, x, w, bits);
+        acb_sub(out, x, f->position, bits);
         acb_mul(out, out, out, bits);
-        acb_one(t);
-        acb_div_ui(t, t, p->c * p->c, bits);
-        acb_add(out, out, t, bits);
+        acb_add(out, out, f->constant, bits);
         acb_inv(out, out, bits);
         break;
     case 3:
@@ -66,14 +74,14 @@ static int function(acb_ptr out, const acb_t x, void *argument, slong order, slo
         acb_inv(out, out, bits);
         break;
     case 4:
-        acb_sub(out, x, w, bits);
+        acb_sub(out, x, f->position, bits);
         acb_mul(out, out, out, bits);
         acb_mul_ui(out, out, p->c * p->c, bits);
         acb_neg(out, out);
         acb_exp(out, out, bits);
         break;
     case 5:
-        acb_sub(out, x, w, bits);
+        acb_sub(out, x, f->position, bits);
         acb_mul_ui(out, out, p->c, bits);
         if (f->piece)
             acb_neg(out, out);
@@ -88,8 +96,6 @@ static int function(acb_ptr out, const acb_t x, void *argument, slong order, slo
         }
         break;
     }
-    acb_clear(t);
-    acb_clear(w);
     return 0;
 }
 static void endpoint(acb_t value, const char *text, slong bits) {
@@ -137,7 +143,9 @@ int main(int argc, char **argv) {
     acb_calc_integrate_opt_t options;
     acb_calc_integrate_opt_init(options);
     options->use_heap = 1;
-    integrand f = {p, 0, 0};
+    integrand f = {.problem = p};
+    acb_init(f.position);
+    acb_init(f.constant);
     for (unsigned i = 0; i < repeats && !status; ++i) {
         acb_zero(result);
         for (int k = 0; k < p->count && !status; ++k) {
@@ -173,6 +181,8 @@ int main(int argc, char **argv) {
     }
     acb_clear(part);
     acb_clear(result);
+    acb_clear(f.position);
+    acb_clear(f.constant);
     flint_cleanup();
 #else
     (void)guard;

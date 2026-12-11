@@ -1,36 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 #include "xc_verify.h"
-#include "xc_acc.h"
+#include "xc_reduction_internal.h"
+#include "xc_sparse_internal.h"
 #include <float.h>
 
-/* A single reduction lives entirely inside one call, with no callbacks. */
-typedef struct {
-    xc_acc software;
-} reduction;
-static void begin(reduction *r) {
-#if defined(__riscv) && defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
-    (void)r;
-    xc_acc_hw_clear();
-#else
-    xc_acc_clear(&r->software);
-#endif
-}
-static void product(reduction *r, double a, double b) {
-#if defined(__riscv) && defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
-    (void)r;
-    xc_acc_hw_product(xc_double_bits(a), xc_double_bits(b));
-#else
-    xc_acc_product_bits(&r->software, xc_double_bits(a), xc_double_bits(b));
-#endif
-}
-static double finish(reduction *r) {
-#if defined(__riscv) && defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
-    (void)r;
-    return xc_bits_double(xc_acc_hw_round());
-#else
-    return xc_bits_double(xc_acc_round_bits(&r->software, XC_RNE));
-#endif
-}
 static int finite(double v) {
     return (xc_double_bits(v) & UINT64_C(0x7ff0000000000000)) != UINT64_C(0x7ff0000000000000);
 }
@@ -56,7 +29,7 @@ static int valid_csr(const xc_csr_matrix *a) {
         return 0;
     for (size_t i = 0; i < a->n; ++i) {
         if (a->row[i] > a->row[i + 1] || a->row[i + 1] > a->nnz ||
-            a->row[i + 1] - a->row[i] > UINT32_MAX)
+            a->row[i + 1] - a->row[i] >= UINT32_MAX)
             return 0;
         for (size_t k = a->row[i]; k < a->row[i + 1]; ++k)
             if (a->column[k] >= a->n || !finite(a->value[k]))
@@ -66,11 +39,11 @@ static int valid_csr(const xc_csr_matrix *a) {
 }
 static void multiply(const xc_csr_matrix *a, const double *x, double *y) {
     for (size_t i = 0; i < a->n; ++i) {
-        reduction sum;
-        begin(&sum);
+        xc_reduction sum;
+        xc_reduction_begin(&sum);
         for (size_t k = a->row[i]; k < a->row[i + 1]; ++k)
-            product(&sum, a->value[k], x[a->column[k]]);
-        y[i] = finish(&sum);
+            xc_reduction_product(&sum, a->value[k], x[a->column[k]]);
+        y[i] = xc_reduction_round(&sum, XC_RNE);
     }
 }
 enum xc_status xc_spmv_exact(const xc_csr_matrix *a, const double *x, double *y) {
@@ -84,13 +57,13 @@ static int ic0(const xc_csr_matrix *a, double *factor, double *diag) {
         size_t end = a->row[i + 1];
         for (size_t k = a->row[i]; k < end && a->column[k] < i; ++k) {
             size_t j = a->column[k], p = a->row[i], q = a->row[j];
-            reduction s;
-            begin(&s);
-            product(&s, a->value[k], 1);
+            xc_reduction s;
+            xc_reduction_begin(&s);
+            xc_reduction_product(&s, a->value[k], 1);
             while (p < k && q < a->row[j + 1] && a->column[q] < j) {
                 size_t ip = a->column[p], iq = a->column[q];
                 if (ip == iq) {
-                    product(&s, -factor[p], factor[q]);
+                    xc_reduction_product(&s, -factor[p], factor[q]);
                     ++p;
                     ++q;
                 } else if (ip < iq)
@@ -98,16 +71,16 @@ static int ic0(const xc_csr_matrix *a, double *factor, double *diag) {
                 else
                     ++q;
             }
-            factor[k] = finish(&s) / diag[j];
+            factor[k] = xc_reduction_round(&s, XC_RNE) / diag[j];
             if (!finite(factor[k]))
                 return 0;
         }
-        reduction s;
-        begin(&s);
-        product(&s, diag[i], 1);
+        xc_reduction s;
+        xc_reduction_begin(&s);
+        xc_reduction_product(&s, diag[i], 1);
         for (size_t k = a->row[i]; k < end && a->column[k] < i; ++k)
-            product(&s, -factor[k], factor[k]);
-        double pivot = finish(&s);
+            xc_reduction_product(&s, -factor[k], factor[k]);
+        double pivot = xc_reduction_round(&s, XC_RNE);
         if (!(pivot > 0) || !finite(pivot))
             return 0;
         diag[i] = xc_sqrt(pivot);
@@ -122,12 +95,12 @@ static void apply(const xc_csr_matrix *a, const double *factor, const double *di
         return;
     }
     for (size_t i = 0; i < a->n; ++i) {
-        reduction s;
-        begin(&s);
-        product(&s, r[i], 1);
+        xc_reduction s;
+        xc_reduction_begin(&s);
+        xc_reduction_product(&s, r[i], 1);
         for (size_t k = a->row[i]; k < a->row[i + 1] && a->column[k] < i; ++k)
-            product(&s, -factor[k], z[a->column[k]]);
-        z[i] = finish(&s) / diag[i];
+            xc_reduction_product(&s, -factor[k], z[a->column[k]]);
+        z[i] = xc_reduction_round(&s, XC_RNE) / diag[i];
     }
     /* L^T solve by backwards scatter. Updates are ordinary binary64; this is
      * a preconditioner, not a promise of exact triangular-system solutions. */
@@ -144,9 +117,11 @@ static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
     if (!result)
         return XC_BAD_ARGUMENT;
     *result = (xc_solver_result){0, 0, XC_BAD_ARGUMENT};
-    if (!valid_csr(a) || !b || !x || !w || a->n > UINT32_MAX || a->n > (SIZE_MAX - a->nnz) / 6 ||
-        count < 6 * a->n + a->nnz || (mode != XC_JACOBI && mode != XC_IC0) || !limit ||
-        !finite(at) || !finite(rt) || at < 0 || rt < 0 || (!at && !rt))
+    size_t factor_count = a && mode == XC_IC0 ? a->nnz : 0;
+    if (!valid_csr(a) || !b || !x || !w || a->n > UINT32_MAX ||
+        a->n > (SIZE_MAX - factor_count) / 6 || count < 6 * a->n + factor_count ||
+        (mode != XC_JACOBI && mode != XC_IC0) || !limit || !finite(at) || !finite(rt) || at < 0 ||
+        rt < 0 || (!at && !rt))
         return result->status;
     size_t n = a->n;
     double *r = w, *z = r + n, *p = z + n, *ap = p + n, *diag = ap + n, *true_r = diag + n,
@@ -156,14 +131,17 @@ static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
         if (!finite(b[i]) || !finite(x[i]))
             return result->status;
         for (size_t k = a->row[i]; k < a->row[i + 1]; ++k) {
-            if (k > a->row[i] && a->column[k - 1] >= a->column[k])
+            if (mode == XC_IC0 && k > a->row[i] && a->column[k - 1] >= a->column[k])
                 return result->status;
             if (a->column[k] == i) {
-                diag[i] = a->value[k];
+                if (found)
+                    diag[i] += a->value[k];
+                else
+                    diag[i] = a->value[k];
                 found = 1;
             }
         }
-        if (!found || !(diag[i] > 0))
+        if (!found || !(diag[i] > 0) || !finite(diag[i]))
             return result->status = XC_DOMAIN;
     }
     if (mode == XC_IC0 && !ic0(a, factor, diag))
@@ -177,9 +155,7 @@ static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
     for (size_t i = 0; i < n; ++i)
         r[i] = b[i] - ap[i];
     if (certificate) {
-        enum xc_status status = xc_verify_solution(a, b, x, certificate);
-        if (status != XC_OK)
-            return result->status = status;
+        xc_verify_solution_validated(a, b, x, certificate);
         if (certificate->componentwise_backward_error_upper <= backward_tolerance)
             return result->status = XC_OK;
     }
@@ -207,9 +183,10 @@ static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
          * normwise residual relative to b. Check that actual contract before
          * roundoff can force unnecessary restarts or exhaust the budget. */
         if (certificate) {
-            enum xc_status status = xc_verify_solution(a, b, x, certificate);
-            if (status != XC_OK)
-                return result->status = status;
+            for (size_t i = 0; i < n; ++i)
+                if (!finite(x[i]))
+                    return result->status = XC_DOMAIN;
+            xc_verify_solution_validated(a, b, x, certificate);
             if (certificate->componentwise_backward_error_upper <= backward_tolerance)
                 return result->status = XC_OK;
         }
@@ -268,9 +245,6 @@ enum xc_status xc_sparse_solve_certified(const xc_csr_matrix *a, const double *b
     if (status != XC_OK)
         return status;
     for (size_t step = 0;; ++step) {
-        status = xc_verify_solution(a, b, x, &out->certificate);
-        if (status != XC_OK)
-            return out->status = status;
         if (out->certificate.componentwise_backward_error_upper <= tolerance)
             return out->status = XC_OK;
         if (step >= max_refinements || out->iterations >= limit)
@@ -288,11 +262,14 @@ enum xc_status xc_sparse_solve_certified(const xc_csr_matrix *a, const double *b
         int changed = 0;
         for (size_t i = 0; i < a->n; ++i) {
             double next = x[i] + delta[i];
+            if (!finite(next))
+                return out->status = XC_DOMAIN;
             changed |= next != x[i];
             x[i] = next;
         }
         ++out->refinement_steps;
         if (!changed)
             return out->status = XC_PRECISION;
+        xc_verify_solution_validated(a, b, x, &out->certificate);
     }
 }

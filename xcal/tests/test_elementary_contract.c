@@ -249,6 +249,20 @@ int main(void) {
                 }
                 ++checks;
             }
+    /* Copy the base before overwriting an aliased output. */
+    for (unsigned n = 0; n <= 9; ++n) {
+        int s = xc_mp_interval_parse(&input, "-2", 128);
+        s |= xc_mp_interval_parse(&result, "-2", 128);
+        s |= xi_pow_ui(&input, &input, n, (xi_precision){&context, 128});
+        s |= bf_set_ui(&width, n);
+        s |= bf_pow(&lower, &result.lower, &width, 256, BF_RNDD);
+        s |= bf_pow(&upper, &result.upper, &width, 256, BF_RNDU);
+        if ((s & ~BF_ST_INEXACT) || bf_cmp(&input.lower, &lower) || bf_cmp(&input.upper, &upper)) {
+            fprintf(stderr, "INPLACE_POWER_FAIL exponent=%u status=%d\n", n, s);
+            return 1;
+        }
+        ++checks;
+    }
     bf_delete(&lower);
     bf_delete(&upper);
     bf_delete(&width);

@@ -3,9 +3,8 @@
 #include "target_io.h"
 #include "certificate_data.h"
 
-int main(void)
-{
-    xc_csr_matrix a = {DIMENSION, sizeof(column)/sizeof(*column), row, column, value};
+int main(void) {
+    xc_csr_matrix a = {DIMENSION, sizeof(column) / sizeof(*column), row, column, value};
     xc_solution_certificate certificate;
     uint32_t status = xc_verify_solution(&a, rhs, solution, &certificate);
     uint32_t n = DIMENSION, worst = (uint32_t)certificate.worst_row;

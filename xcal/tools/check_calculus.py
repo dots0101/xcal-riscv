@@ -10,6 +10,7 @@ import io
 import json
 from pathlib import Path
 import re
+import struct
 import zipfile
 
 from test_calculus_hardware import products, verify_core_receipt
@@ -20,6 +21,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def elf_sizes(data):
+    """Recompute GNU size's text/data/BSS totals from RV32 ELF sections."""
+    assert data[:6] == b"\x7fELF\x01\x01"
+    header = struct.unpack_from("<16sHHIIIIIHHHHHH", data)
+    section_offset, entry_size, count = header[6], header[11], header[12]
+    assert entry_size == 40
+    sizes = dict(text=0, data=0, bss=0)
+    for index in range(count):
+        section = struct.unpack_from("<10I", data, section_offset + index * entry_size)
+        kind, flags, length = section[1], section[2], section[5]
+        if flags & 2:  # SHF_ALLOC
+            label = "bss" if kind == 8 else "data" if flags & 1 else "text"
+            sizes[label] += length
+    return sizes
 
 
 def accuracy(value, bits, goal="both"):
@@ -108,7 +125,9 @@ def check_public(archive, runner_sha256, label="public"):
         )
     assert {row["method"] for row in built["builds"]} == {"xcal", "flint"}
     for row in built["builds"]:
-        assert digest(archive.read(prefix + row["method"] + ".elf")) == row["elf_sha256"]
+        executable = archive.read(prefix + row["method"] + ".elf")
+        assert digest(executable) == row["elf_sha256"]
+        assert elf_sizes(executable) == row["size"]
         assert ("-flto" in row["command"]) == (label == "public-lto")
         if row["method"] == "xcal":
             library = "software-lto" if label == "public-lto" else "software"

@@ -18,8 +18,7 @@
  * Neither target path calls host arithmetic.
  * Inputs, out and used_exact must not overlap. No allocation is performed.
  */
-enum xc_status xc_verify_solution_adaptive(const xc_csr_matrix *a, const double *b,
-                                           const double *x, double threshold,
-                                           xc_solution_certificate *out,
+enum xc_status xc_verify_solution_adaptive(const xc_csr_matrix *a, const double *b, const double *x,
+                                           double threshold, xc_solution_certificate *out,
                                            unsigned *used_exact);
 #endif

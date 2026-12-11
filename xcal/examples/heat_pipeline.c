@@ -20,9 +20,9 @@ static int run(int argc, char **argv) {
     unsigned k = (unsigned)parsed;
     const char *source = argc > 2 ? argv[2] : "exp(-x*x)";
     size_t n = ((size_t)1 << k) - 1, nnz = 3 * n - 2, work_count = 8 * n + nnz;
-    size_t *row = calloc(n + 1, sizeof(*row)), *column = calloc(nnz, sizeof(*column));
-    double *value = calloc(nnz, sizeof(*value)), *b = calloc(n, sizeof(*b)),
-           *x = calloc(n, sizeof(*x)), *workspace = calloc(work_count, sizeof(*workspace));
+    size_t *row = malloc((n + 1) * sizeof(*row)), *column = malloc(nnz * sizeof(*column));
+    double *value = malloc(nnz * sizeof(*value)), *b = malloc(n * sizeof(*b)),
+           *x = calloc(n, sizeof(*x)), *workspace = malloc(work_count * sizeof(*workspace));
     if (!row || !column || !value || !b || !x || !workspace) {
         free(row);
         free(column);

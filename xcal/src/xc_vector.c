@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-#include "xc_vector.h"
+#include "xc_sparse.h"
 #include "xc_quadrature_internal.h"
 #include <float.h>
 #include <limits.h>
@@ -295,126 +295,9 @@ enum xc_status xc_integrate_vector_pv(xc_vector_function f, void *ctx, size_t m,
     }
     return r->status = st;
 }
-static void csr_multiply(const xc_csr_matrix *a, const double *x, double *y) {
-    /* Gather at most 32 entries so each hardware reduction is independent of
-     * callbacks/interrupts. Partial block sums are added exactly in software. */
-    for (size_t i = 0; i < a->n; ++i) {
-        xc_acc sum;
-        xc_acc_clear(&sum);
-        double values[32], gather[32];
-        size_t used = 0;
-        for (size_t k = a->row[i]; k < a->row[i + 1]; ++k) {
-            values[used] = a->value[k];
-            gather[used++] = x[a->column[k]];
-            if (used == 32 || k + 1 == a->row[i + 1]) {
-                double part = xc_dot64(values, 1, gather, 1, used, 0);
-                used = 0;
-                xc_acc_product_bits(&sum, xc_double_bits(part), xc_double_bits(1));
-            }
-        }
-        y[i] = xc_bits_double(xc_acc_round_bits(&sum, XC_RNE));
-    }
-}
-static double norm2(const double *x, size_t n) {
-    /* Scale before squaring to avoid overflow/underflow in the norm. */
-    double scale = 0;
-    for (size_t i = 0; i < n; ++i) {
-        if (!xc_finite(x[i]))
-            return xc_fabs(x[i]);
-        scale = maximum(scale, xc_fabs(x[i]));
-    }
-    if (!scale)
-        return 0;
-    if (!xc_finite(scale))
-        return scale;
-    double sum = 0;
-    for (size_t i = 0; i < n; ++i) {
-        double z = x[i] / scale;
-        sum += z * z;
-    }
-    return scale * xc_sqrt(sum);
-}
 enum xc_status xc_pcg(const xc_csr_matrix *a, const double *b, double *x, double at, double rt,
                       size_t limit, double *w, size_t count, xc_solver_result *result) {
-    if (!result)
-        return XC_BAD_ARGUMENT;
-    *result = (xc_solver_result){0, 0, XC_BAD_ARGUMENT};
-    if (!a || !b || !x || !w || !a->n || a->n > SIZE_MAX / 6 || count < 6 * a->n || !a->row ||
-        !a->column || !a->value || !xc_finite(at) || !xc_finite(rt) || at < 0 || rt < 0 ||
-        (!at && !rt) || !limit || a->row[0] || a->row[a->n] != a->nnz)
-        return result->status;
-    size_t n = a->n;
-    double *r = w, *z = r + n, *p = z + n, *ap = p + n, *diag = ap + n, *true_r = diag + n;
-    for (size_t i = 0; i < n; ++i) {
-        if (a->row[i] > a->row[i + 1] || a->row[i + 1] > a->nnz || !xc_finite(b[i]) ||
-            !xc_finite(x[i]))
-            return result->status;
-        diag[i] = 0;
-        for (size_t k = a->row[i]; k < a->row[i + 1]; ++k) {
-            if (a->column[k] >= n || !xc_finite(a->value[k]))
-                return result->status;
-            if (a->column[k] == i)
-                diag[i] += a->value[k];
-        }
-        if (!(diag[i] > 0) || !xc_finite(diag[i]))
-            return result->status = XC_DOMAIN;
-    }
-    double tolerance = maximum(at, rt * norm2(b, n));
-    if (!xc_finite(tolerance))
-        return result->status = XC_PRECISION;
-    csr_multiply(a, x, ap);
-    for (size_t i = 0; i < n; ++i) {
-        r[i] = b[i] - ap[i];
-        z[i] = r[i] / diag[i];
-        p[i] = z[i];
-    }
-    double rho = xc_dot64(r, 1, z, 1, n, 0);
-    result->residual = norm2(r, n);
-    if (result->residual <= tolerance)
-        return result->status = XC_OK;
-    for (size_t it = 0; it < limit; ++it) {
-        csr_multiply(a, p, ap);
-        double curvature = xc_dot64(p, 1, ap, 1, n, 0);
-        if (!(curvature > 0) || !xc_finite(curvature) || !xc_finite(rho))
-            return result->status = XC_DOMAIN;
-        double alpha = rho / curvature;
-        for (size_t i = 0; i < n; ++i) {
-            x[i] += alpha * p[i];
-            r[i] -= alpha * ap[i];
-        }
-        result->iterations = it + 1;
-        double residual = norm2(r, n);
-        int restart = ((it + 1) % 32) == 0;
-        if (restart || residual <= tolerance || it + 1 == limit) {
-            csr_multiply(a, x, ap);
-            for (size_t i = 0; i < n; ++i)
-                true_r[i] = b[i] - ap[i];
-            result->residual = norm2(true_r, n);
-            if (!xc_finite(result->residual))
-                return result->status = XC_DOMAIN;
-            if (result->residual <= tolerance)
-                return result->status = XC_OK;
-            /* Inspect every 32 iterations without discarding conjugacy
-             * when the recursive residual remains accurate. Replace and
-             * restart only after significant drift or false convergence. */
-            for (size_t i = 0; i < n; ++i)
-                ap[i] = true_r[i] - r[i];
-            restart = residual <= tolerance || norm2(ap, n) > .1 * result->residual;
-            if (restart)
-                for (size_t i = 0; i < n; ++i)
-                    r[i] = true_r[i];
-        }
-        for (size_t i = 0; i < n; ++i)
-            z[i] = r[i] / diag[i];
-        double next = xc_dot64(r, 1, z, 1, n, 0);
-        if (!(next > 0) || !xc_finite(next))
-            return result->status = XC_PRECISION;
-        double beta = restart ? 0 : next / rho;
-        for (size_t i = 0; i < n; ++i)
-            p[i] = z[i] + beta * p[i];
-        rho = next;
-    }
-    return result->status = XC_CAPACITY;
+    return xc_sparse_pcg(a, b, x, XC_JACOBI, at, rt, limit, w, count, result);
 }
 enum xc_status xc_integrate_tanh_sinh(xc_endpoint_function f, void *ctx, double a, double b,
                                       double at, double rt, unsigned levels, size_t budget,

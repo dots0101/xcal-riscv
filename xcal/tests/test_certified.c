@@ -4,6 +4,37 @@
 #include "xc_verify.h"
 #include <assert.h>
 #include <stdio.h>
+static void shared_jacobi_core(void) {
+    enum { N = 33, NNZ = N * (N + 1) };
+    size_t row[N + 1], column[NNZ], at = 0;
+    double value[NNZ], b[N], x[N] = {0}, other[N] = {0}, work[6 * N + NNZ];
+    /* Dense SPD matrix: diagonal 40, off-diagonal 1. Reverse column order
+     * and split diagonals into duplicate entries, as Jacobi permits. Each
+     * row exceeds the old 32-product intermediate-rounding boundary. */
+    for (size_t i = 0; i < N; ++i) {
+        row[i] = at;
+        b[i] = 40 + N - 1;
+        for (size_t j = N; j-- > 0;) {
+            column[at] = j;
+            value[at++] = i == j ? 20 : 1;
+            if (i == j) {
+                column[at] = j;
+                value[at++] = 20;
+            }
+        }
+    }
+    row[N] = at;
+    xc_csr_matrix matrix = {N, NNZ, row, column, value};
+    xc_solver_result legacy, current;
+    assert(xc_pcg(&matrix, b, x, 1e-12, 1e-12, 4, work, 6 * N, &legacy) == XC_OK);
+    assert(xc_sparse_pcg(&matrix, b, other, XC_JACOBI, 1e-12, 1e-12, 4, work, 6 * N, &current) ==
+           XC_OK);
+    assert(legacy.iterations == current.iterations);
+    for (size_t i = 0; i < N; ++i)
+        assert(x[i] == other[i] && xc_fabs(x[i] - 1) < 1e-12);
+    assert(xc_sparse_pcg(&matrix, b, other, XC_IC0, 1e-12, 1e-12, 4, work, 6 * N + NNZ, &current) ==
+           XC_BAD_ARGUMENT);
+}
 static void attainable_certificate(void) {
     enum { N = 127, NNZ = 3 * N - 2 };
     size_t row[N + 1], column[NNZ], at = 0;
@@ -37,6 +68,7 @@ static void attainable_certificate(void) {
     assert(result.iterations == 0);
 }
 int main(void) {
+    shared_jacobi_core();
     attainable_certificate();
     size_t row[] = {0, 1}, column[] = {0};
     double value[] = {0x1.0000000000001p0};

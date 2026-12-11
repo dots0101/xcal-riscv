@@ -314,10 +314,12 @@ int xc_expression_eval(xc_mp_context *context, bf_t *result, const bf_t *x, limb
         if (n->operation == EX_NUMBER) {
             if (n->cached_precision != precision) {
                 const char *end;
+                n->cached_precision = 0;
                 status |= bf_atof(&n->value, n->literal, &end, 10, precision, BF_RNDN);
                 if (*end)
                     status |= BF_ST_INVALID_OP;
-                n->cached_precision = precision;
+                if (!(status & fatal) && bf_is_finite(&n->value))
+                    n->cached_precision = precision;
             }
         } else if (n->operation == EX_X)
             status |= bf_set(&n->value, x);

@@ -521,7 +521,10 @@ int xc_mp_gamma(xc_mp_context *c, bf_t *r, limb_t p) {
     s |= bf_sub(t + 8, t + 5, t + 7, w, R);
     s |= bf_set(&c->gamma, t + 8);
     s |= bf_round(&c->gamma, p + 16, R);
-    c->gamma_precision = p + 16;
+    if (!(s & BFMASK) && bf_is_finite(&c->gamma))
+        c->gamma_precision = p + 16;
+    else
+        c->gamma_precision = 0;
     s |= bf_set(r, &c->gamma);
     s |= bf_round(r, p, R);
     endv(t, 9);

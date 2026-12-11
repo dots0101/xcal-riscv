@@ -44,12 +44,16 @@ jobs:
       - name: Install development oracles
         run: |
           python3 -m venv /tmp/xcal-oracles
-          /tmp/xcal-oracles/bin/pip install python-flint==0.9.0 sympy==1.14.0 mpmath==1.3.0
+          /tmp/xcal-oracles/bin/pip install python-flint==0.9.0 sympy==1.14.0 mpmath==1.3.0 scipy==1.16.3
       - name: Build native library and run API contracts
         run: |
           cmake -S xcal -B xcal/build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON
           cmake --build xcal/build/ci --parallel 4
           ctest --test-dir xcal/build/ci --verbose
+      - name: Check vector calculus and the shared sparse solver
+        run: |
+          ${{ matrix.compiler }} -shared -Wl,--whole-archive xcal/build/ci/libxcal.a -Wl,--no-whole-archive -lm -o xcal/build/ci/libxcal-test.so
+          /tmp/xcal-oracles/bin/python xcal/tests/test_vector.py --library xcal/build/ci/libxcal-test.so
       - name: Check AVX2 host compatibility with the 32-bit limb ABI
         run: |
           cmake -S xcal -B xcal/build/avx2 -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON -DCMAKE_C_FLAGS="-mavx2 -mfma"

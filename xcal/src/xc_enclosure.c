@@ -473,7 +473,7 @@ int xc_integrate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function
 int xc_integrate_enclosed_bounds(xc_mp_context *context, xi *result, xc_taylor_function f,
                                  void *arg, const xi *a, const xi *b, limb_t bits, size_t capacity,
                                  xc_enclosure_work *work) {
-    if (!a || !b || !xi_valid(a) || !xi_valid(b))
+    if (!a || !b || !xi_valid(a) || !xi_valid(b) || bits < 2 || bits > BF_PREC_MAX / 4)
         return BF_ST_INVALID_OP;
     int s = xc_integrate_enclosed(context, result, f, arg, &a->lower, &b->lower, bits + 8, capacity,
                                   work);

@@ -41,6 +41,15 @@ if(COPY_LIMBS_OFFSET EQUAL -1)
 endif()
 string(REPLACE "${COPY_LIMBS}" "    if (a->len)\n    ${COPY_LIMBS}"
   LIBBF_SOURCE "${LIBBF_SOURCE}")
+# The parser writes its first digit limb immediately after allocation. Route
+# allocation failure through its existing cleanup instead of dereferencing NULL.
+set(PARSE_ALLOC "    bf_resize(a, 1);\n    pos = 0;")
+string(FIND "${LIBBF_SOURCE}" "${PARSE_ALLOC}" PARSE_ALLOC_OFFSET)
+if(PARSE_ALLOC_OFFSET EQUAL -1)
+  message(FATAL_ERROR "Pinned libbf parser allocation no longer matches")
+endif()
+string(REPLACE "${PARSE_ALLOC}" "    if (bf_resize(a, 1))\n        goto mem_error;\n    pos = 0;"
+  LIBBF_SOURCE "${LIBBF_SOURCE}")
 # Upstream's AVX2 NTT uses 50-bit moduli and requires 64-bit limbs. Host
 # compilers may enable AVX2 by default, but Xcal's shared ABI uses 32-bit limbs.
 # Keep the host ISA enabled; select the integer NTT matching the actual limb ABI.
@@ -100,8 +109,6 @@ elseif(XCAL_BACKEND STREQUAL "mmio")
   target_compile_definitions(xcal PRIVATE XCAL_DOT_MMIO=1)
   set_source_files_properties(src/xc_acc.c PROPERTIES COMPILE_DEFINITIONS
      "xc_dot64=xc_dot64_software_backend;xc_sum64=xc_sum64_software_backend")
-  set_source_files_properties(src/xc_sparse.c PROPERTIES COMPILE_OPTIONS
-     "-include;${CMAKE_CURRENT_SOURCE_DIR}/include/xc_mmio_backend.h")
 endif()
 foreach(target xcal xcal_math xcal_mp)
   set_target_properties(${target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES)
