@@ -41,6 +41,13 @@ if(COPY_LIMBS_OFFSET EQUAL -1)
 endif()
 string(REPLACE "${COPY_LIMBS}" "    if (a->len)\n    ${COPY_LIMBS}"
   LIBBF_SOURCE "${LIBBF_SOURCE}")
+# Upstream's AVX2 NTT uses 50-bit moduli and requires 64-bit limbs. Host
+# compilers may enable AVX2 by default, but Xcal's shared ABI uses 32-bit limbs.
+# Keep the host ISA enabled; select the integer NTT matching the actual limb ABI.
+string(REPLACE "#ifdef __AVX2__" "#if defined(__AVX2__) && LIMB_BITS == 64"
+  LIBBF_SOURCE "${LIBBF_SOURCE}")
+string(REPLACE "#if defined(__AVX2__)\n" "#if defined(__AVX2__) && LIMB_BITS == 64\n"
+  LIBBF_SOURCE "${LIBBF_SOURCE}")
 if(NOT XCAL_BACKEND STREQUAL "software")
   set(MUL_ENTRY "    result[op1_size] = mp_mul1(result, op1, op1_size, op2[0], 0);")
   string(FIND "${LIBBF_SOURCE}" "${MUL_ENTRY}" MUL_ENTRY_OFFSET)

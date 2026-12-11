@@ -41,6 +41,17 @@ static void run_contracts(void) {
     bf_set_nan(&x.lower);
     CHECK(!bf_set(&result.lower, &x.lower));
     CHECK(bf_is_nan(&result.lower));
+    /* Force the NTT path: (2^4096-1)(2^4096+1) = 2^8192-1.
+     * AVX2-capable hosts must still use the NTT for our 32-bit limb ABI. */
+    CHECK(!bf_set_ui(&x.lower, 1));
+    CHECK(!bf_mul_2exp(&x.lower, 4096, BF_PREC_INF, BF_RNDN));
+    CHECK(!bf_add_si(&x.upper, &x.lower, 1, BF_PREC_INF, BF_RNDN));
+    CHECK(!bf_add_si(&x.lower, &x.lower, -1, BF_PREC_INF, BF_RNDN));
+    CHECK(!bf_mul(&result.lower, &x.lower, &x.upper, BF_PREC_INF, BF_RNDN));
+    CHECK(!bf_set_ui(&a.lower, 1));
+    CHECK(!bf_mul_2exp(&a.lower, 8192, BF_PREC_INF, BF_RNDN));
+    CHECK(!bf_add_si(&a.lower, &a.lower, -1, BF_PREC_INF, BF_RNDN));
+    CHECK(bf_cmp(&result.lower, &a.lower) == 0);
     xc_expression *e = xc_expression_create(&c, "abs(x)", NULL);
     CHECK(e != NULL);
     CHECK(!xc_mp_interval_parse(&x, "0", 128));

@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: evidence-${{ github.ref }}-${{ github.sha }}
+  group: evidence-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -46,10 +46,12 @@ jobs:
         run: |
           cmake -S xcal -B xcal/build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON
           cmake --build xcal/build/ci --parallel 4
-          if [ '${{ matrix.compiler }}' = gcc ]; then
-            timeout --signal=INT --kill-after=5s 15s gdb --batch -ex run -ex 'thread apply all bt' --args xcal/build/ci/test-elementary-contract || true
-          fi
           ctest --test-dir xcal/build/ci --verbose
+      - name: Check AVX2 host compatibility with the 32-bit limb ABI
+        run: |
+          cmake -S xcal -B xcal/build/avx2 -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON -DCMAKE_C_FLAGS="-mavx2 -mfma"
+          cmake --build xcal/build/avx2 --parallel 4
+          ctest --test-dir xcal/build/avx2 --verbose
       - name: Verify Gauss certificates with exact integer arithmetic
         working-directory: xcal
         run: python3 tools/gauss_tables.py
