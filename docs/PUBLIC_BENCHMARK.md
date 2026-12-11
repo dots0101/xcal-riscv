@@ -1,0 +1,54 @@
+# Public integration benchmark
+
+The corpus is fixed in [`public_calculus.json`](../xcal/data/public_calculus.json)
+before running this comparison. Its 63 cases have two independent origins:
+
+* All six Genz families, restricted to one real variable on [0,1]. Each family
+  uses every combination of c = 1, 8, 64 and w = 1/64, 1/2, 63/64: 54 cases.
+  These cover oscillation, narrow peaks, a corner peak, a Gaussian, a derivative
+  discontinuity and a value discontinuity. Both implementations receive the
+  known breakpoint w for the last two families.
+* All finite, smooth, real, elementary-function cases in FLINT 3.6.0's
+  `examples/integrals.c`: IDs 0, 1, 4, 10, 12, 13, 15, 31 and 32. The manifest
+  also lists all 39 upstream cases and their mathematical categories. Case 32
+  follows the upstream callback, `sin((.001+(1-x)^2)^(-3/2))`; the upstream
+  description has misplaced parentheses.
+
+This is a reproducible one-dimensional high-precision adaptation of public
+problems, not an official Genz score or a multidimensional integration result.
+The nine FLINT cases form a defined category, not the complete FLINT suite.
+Improper integrals, roots, derivatives and principal values have separate
+functional tests; their correctness tests do not establish performance rankings.
+
+Each case runs at 128 and 512 relative bits. Success requires a finite real
+enclosure whose **full width** is at most 2^-bits times the smaller endpoint
+magnitude. Zero-straddling nonzero-width enclosures fail this relative contract.
+Output is checked against an independently computed tighter enclosure. Every
+case, precision, failure and timeout remains in the results.
+
+Both libraries use RV32IM/ILP32, the same compiler, optimization options,
+newlib, heap instrumentation and rv32emu. Each invocation has a 300-second
+timeout; Xcal has at most 4,096 panels. FLINT uses its heap-based adaptive
+integrator and its public default limits. These algorithm-specific limits are
+reported separately; they are not asserted to represent equal amounts of work.
+Timed-out runs have no instruction ranking. Timing ranks use retired target
+instructions, not host wall time or RTL cycles.
+
+Cold cost includes one complete process, expression/context construction,
+integration, decimal output and cleanup. Repeated cost is the difference
+between otherwise identical three-call and one-call processes divided by two.
+FLINT is tuned independently for each case and precision over guard bits
+4 through 16, 32 and 64. The fastest candidate satisfying the output contract
+is selected; tuning cost is excluded. All candidates are retained. This gives
+the competitor the benefit of per-case precision selection.
+
+Report coverage first, then cold instructions, repeated instructions, linked
+code/data and peak heap. Give win counts and geometric means over the common
+successful set, while retaining failures outside that set. Do not combine
+coverage failures with speed ratios or extend a resource advantage into a claim
+of universal speed superiority. Store sources, executable hashes, raw outputs
+and the corpus hash with the results.
+
+Sources: [Genz TESTPACK](https://people.math.sc.edu/Burkardt/c_src/testpack/testpack.html),
+[Genz definitions](https://www.sfu.ca/~ssurjano/integration.html),
+[FLINT 3.6.0 examples](https://github.com/flintlib/flint/blob/v3.6.0/examples/integrals.c).
