@@ -207,7 +207,9 @@ static int evaluate_panel(panel *r, xc_taylor_function f, void *arg, unsigned or
             /* Mirrored nodes share an offset and weight. Add their function
              * enclosures before multiplying, halving the weighted products. */
             for (unsigned i = 0; i < gauss->points / 2 && !s; ++i) {
-                s = xi_mul(&power, &half, gauss->node + i, p);
+                s = xc_ball_export(&power, gauss->node + i, p);
+                if (!s)
+                    s = xi_mul(&power, &half, &power, p);
                 if (!s)
                     s = xi_add(&point, &midpoint, &power, p);
                 if (!s) {
@@ -223,7 +225,9 @@ static int evaluate_panel(panel *r, xc_taylor_function f, void *arg, unsigned or
                 if (!s)
                     s = xi_add(&value, &value, &term, p);
                 if (!s)
-                    s = xi_mul(&term, &value, gauss->weight + i, p);
+                    s = xc_ball_export(&term, gauss->weight + i, p);
+                if (!s)
+                    s = xi_mul(&term, &value, &term, p);
                 if (!s)
                     s = xi_add(&total, &total, &term, p);
             }

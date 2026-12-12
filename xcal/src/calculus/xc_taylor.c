@@ -725,8 +725,8 @@ int xc_interval_operation(xi *r, const xi *a, const xi *b, int operation, xi_pre
 int xc_expression_taylor(xc_mp_context *context, xi *coefficients, const xi *x, unsigned order,
                          limb_t bits, void *opaque) {
     xc_expression *e = opaque;
-    if (!e || e->owner != context || !coefficients || !xi_valid(x) || order > 256 || bits < 2 ||
-        bits > BF_PREC_MAX - 128)
+    if (!e || e->owner != context || !coefficients || !x || !xi_valid(x) || order > 256 ||
+        bits < 2 || bits > BF_PREC_MAX - 128)
         return BF_ST_INVALID_OP;
     if (!order) {
         int status = xc_expression_point(context, coefficients, x, bits, e);

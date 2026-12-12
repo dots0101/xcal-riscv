@@ -40,6 +40,10 @@ def main():
         type=Path,
         default=ROOT / "build/ecosystem" / ("xcal-rv32.exe" if os.name == "nt" else "xcal-rv32"),
     )
+    parser.add_argument(
+        "--core", type=Path,
+        default=ROOT / "build/cpu" / ("core.exe" if os.name == "nt" else "core"),
+    )
     args = parser.parse_args()
     files = {}
     for directory in (
@@ -96,12 +100,7 @@ def main():
             files["validation/accumulator/" + name + suffix] = (
                 ROOT / "build/accumulator" / (name + suffix)
             )
-    if (ROOT / "build/cpu/rebuilt-root.log").exists():
-        for name in ("build.json", "rebuilt-root.log", "rebuilt-root.out"):
-            files["validation/cpu-rebuild/" + name] = ROOT / "build/cpu" / name
-        files["validation/cpu-rebuild/core.exe"] = (
-            ROOT / "build/cpu" / ("core.exe" if os.name == "nt" else "core")
-        )
+    files["hardware/core/simulator.exe"] = args.core
     for label, directory in (("base", args.ablation_base), ("direct", args.ablation_direct)):
         if directory is None:
             continue
@@ -139,7 +138,7 @@ def main():
             ):
                 files[label + "/" + path.relative_to(directory).as_posix()] = path
     if "hardware/core/simulator_build.json" not in files:
-        files["hardware/core/simulator_build.json"] = ROOT / "data/reference/cpu_build.json"
+        raise ValueError("Hardware measurements require their simulator_build.json receipt")
     args.output.mkdir(parents=True, exist_ok=True)
     hashes = {}
     with zipfile.ZipFile(args.output / "evidence.zip", "w", zipfile.ZIP_DEFLATED) as archive:
@@ -151,7 +150,6 @@ def main():
         format_version=1,
         artifacts=hashes,
         archive_sha256=hashlib.sha256((args.output / "evidence.zip").read_bytes()).hexdigest(),
-        historical_matrix_revision="b4032e7d2b696028fc30cc491c06be194886ed3d",
     )
     (args.output / "manifest.json").write_text(json.dumps(report, indent=2) + "\n")
     print("CALCULUS_EVIDENCE_ARCHIVED", len(files), flush=True)

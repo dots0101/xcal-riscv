@@ -44,6 +44,11 @@ needs no chain of source-text substitutions or earlier build directories.
 Current numerical measurements compare complete programs and require identical
 software/hardware output bytes. The hardware remains the CPU measured at
 27,752 LUTs under the 25 MHz placement/routing condition over three seeds.
-Its historical physical and ISA-test receipts are audited at the original Git
-revision. [The main report](../../docs/REPORT.md) keeps CPU cycles, peripheral
+The original routed reports and logs are included in
+`data/reference/cpu_physical.json` and `cpu_physical.zip`. The auditor matches
+their source pins to the current HDL and verifies all three raw timing and
+utilization reports. Current ELF instruction sections are also checked for
+RV32IM, with CUSTOM-1 enabled only in the corresponding hardware programs.
+[The reproduction guide](../../docs/REPRODUCE.md) includes the physical recipe.
+[The main report](../../docs/REPORT.md) keeps CPU cycles, peripheral
 clocks and emulator retired instructions in their respective experiments.

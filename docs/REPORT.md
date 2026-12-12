@@ -8,14 +8,14 @@ accumulator connected through CUSTOM-1 instructions or AXI.
 
 Across 63 fixed public Genz/FLINT problems at 128 and 512 relative bits,
 Xcal and FLINT 3.6.0 satisfy every output contract in both matched RV32IM
-builds. Xcal's integration client uses **410,048 bytes of linked text and data,
-94.06% less than FLINT**; matched LTO preserves a 94.54%
-reduction. At 512 bits, FLINT's cold instruction count is **4.70 times
-Xcal's by geometric mean** (4.68 with LTO). The 128-bit cold ratio
-is 1.456; FLINT leads repeated-call throughput. On the complete clocked
+builds. Xcal's integration client uses **412,680 bytes of linked text and data,
+94.02% less than FLINT**; matched LTO preserves a 94.54%
+reduction. At 512 bits, FLINT's cold instruction count is **4.86 times
+Xcal's by geometric mean** (4.84 with LTO). The 128-bit cold ratio
+is 1.507; FLINT leads repeated-call throughput. On the complete clocked
 CPU, reusing XACC for integer products
-reduces root-solving cycles by **21.00%** and Gaussian-integration cycles
-by **13.51%**, with identical output bounds.
+reduces root-solving cycles by **21.08%** and Gaussian-integration cycles
+by **13.52%**, with identical output bounds.
 
 The intended use is a small native numerical component whose caller needs an
 error bound: a threshold decision near a root, an integral affected by
@@ -85,8 +85,11 @@ mode uses the library's approximate algorithms. Invalid domains, unproved
 tails and exhausted work budgets return a nonzero status.
 
 Root queries take a bracket and return a root enclosure. `unique_root` records
-whether the derivative test establishes uniqueness in that bracket. The
-library provides numerical answers rather than symbolic antiderivatives or
+whether the derivative test establishes uniqueness in that bracket. A custom
+Taylor callback must enclose a continuous function throughout the bracket:
+opposite endpoint signs prove existence, while a derivative interval excluding
+zero proves uniqueness. Bisection remains available when the derivative bound
+is inconclusive. The library provides numerical answers rather than symbolic antiderivatives or
 enumeration of every root of an arbitrary expression.
 
 ## One implementation stack
@@ -414,11 +417,11 @@ peripheral. Complete programs also run on the clocked V13 CPU.
 
 | Whole program | Software cycles | CUSTOM-1 cycles | Cycle change |
 |---|---|---|---|
-| Root x^3−2, 1,024 bits | 15,138,367 | 11,958,580 | -21.00% |
-| Gaussian integral, 512 bits | 122,922,538 | 106,312,853 | -13.51% |
-| Finite PV, 256 bits | 77,661,026 | 75,586,299 | -2.67% |
-| Cauchy improper integral, 256 bits | 37,059,662 | 37,060,090 | +0.00% |
-| Coupled heat solve, 7 unknowns | 79,923,713 | 79,315,809 | -0.76% |
+| Root x^3−2, 1,024 bits | 15,084,920 | 11,904,832 | -21.08% |
+| Gaussian integral, 512 bits | 122,852,423 | 106,242,746 | -13.52% |
+| Finite PV, 256 bits | 78,546,385 | 76,471,140 | -2.64% |
+| Cauchy improper integral, 256 bits | 34,614,125 | 34,614,945 | +0.00% |
+| Coupled heat solve, 7 unknowns | 79,379,394 | 78,771,490 | -0.77% |
 
 The hybrid backend must inspect actual limb lengths because constants,
 cancellation and working-precision changes produce different operand sizes
@@ -473,10 +476,10 @@ an independent higher-precision Arb computation for the two oscillatory cases.
 
 | Build | Bits | Both pass | Cold F/X GM | Xcal cold wins | Repeated F/X GM | Xcal repeated wins |
 |---|---|---|---|---|---|---|
-| O3 | 128 | 63/63 | 1.456 | 41/63 | 0.313 | 4/63 |
-| O3 | 512 | 63/63 | 4.700 | 58/63 | 0.631 | 8/63 |
-| O3 + LTO | 128 | 63/63 | 1.429 | 41/63 | 0.308 | 4/63 |
-| O3 + LTO | 512 | 63/63 | 4.683 | 58/63 | 0.629 | 8/63 |
+| O3 | 128 | 63/63 | 1.507 | 41/63 | 0.329 | 4/63 |
+| O3 | 512 | 63/63 | 4.858 | 58/63 | 0.655 | 8/63 |
+| O3 + LTO | 128 | 63/63 | 1.479 | 41/63 | 0.323 | 5/63 |
+| O3 + LTO | 512 | 63/63 | 4.841 | 58/63 | 0.654 | 8/63 |
 
 F/X is FLINT instructions divided by Xcal instructions; values above one
 favor Xcal. GM is the geometric mean. The full [252-row results CSV](PUBLIC_RESULTS.csv)
@@ -486,43 +489,43 @@ With duplicate corner-peak functions counted once (57 unique cases):
 
 | Build | Bits | Both pass | Cold F/X GM | Repeated F/X GM |
 |---|---|---|---|---|
-| O3 | 128 | 57 | 1.309 | 0.294 |
-| O3 | 512 | 57 | 4.083 | 0.615 |
-| O3 + LTO | 128 | 57 | 1.283 | 0.288 |
-| O3 + LTO | 512 | 57 | 4.067 | 0.613 |
+| O3 | 128 | 57 | 1.346 | 0.306 |
+| O3 | 512 | 57 | 4.189 | 0.634 |
+| O3 + LTO | 128 | 57 | 1.319 | 0.300 |
+| O3 + LTO | 512 | 57 | 4.174 | 0.632 |
 
 By public problem family:
 
 | Build | Bits | Family | Both pass | Cold F/X GM | Repeated F/X GM |
 |---|---|---|---|---|---|
-| O3 | 128 | Genz oscillatory | 9 | 1.546 | 0.669 |
-| O3 | 128 | Genz product peak | 9 | 3.059 | 0.554 |
-| O3 | 128 | Genz corner peak | 9 | 3.994 | 0.570 |
-| O3 | 128 | Genz Gaussian | 9 | 1.390 | 0.165 |
-| O3 | 128 | Genz C0 | 9 | 0.804 | 0.179 |
-| O3 | 128 | Genz discontinuous | 9 | 0.983 | 0.176 |
-| O3 | 128 | FLINT examples | 9 | 0.669 | 0.270 |
-| O3 | 512 | Genz oscillatory | 9 | 3.945 | 1.436 |
-| O3 | 512 | Genz product peak | 9 | 14.616 | 0.819 |
-| O3 | 512 | Genz corner peak | 9 | 17.906 | 0.808 |
-| O3 | 512 | Genz Gaussian | 9 | 6.102 | 0.503 |
-| O3 | 512 | Genz C0 | 9 | 2.140 | 0.405 |
-| O3 | 512 | Genz discontinuous | 9 | 2.383 | 0.384 |
-| O3 | 512 | FLINT examples | 9 | 1.577 | 0.535 |
-| O3 + LTO | 128 | Genz oscillatory | 9 | 1.479 | 0.635 |
-| O3 + LTO | 128 | Genz product peak | 9 | 3.036 | 0.559 |
-| O3 + LTO | 128 | Genz corner peak | 9 | 3.966 | 0.576 |
-| O3 + LTO | 128 | Genz Gaussian | 9 | 1.376 | 0.162 |
-| O3 + LTO | 128 | Genz C0 | 9 | 0.786 | 0.174 |
-| O3 + LTO | 128 | Genz discontinuous | 9 | 0.954 | 0.170 |
-| O3 + LTO | 128 | FLINT examples | 9 | 0.661 | 0.268 |
-| O3 + LTO | 512 | Genz oscillatory | 9 | 3.883 | 1.411 |
-| O3 + LTO | 512 | Genz product peak | 9 | 14.575 | 0.817 |
-| O3 + LTO | 512 | Genz corner peak | 9 | 17.861 | 0.808 |
-| O3 + LTO | 512 | Genz Gaussian | 9 | 6.114 | 0.505 |
-| O3 + LTO | 512 | Genz C0 | 9 | 2.140 | 0.405 |
-| O3 + LTO | 512 | Genz discontinuous | 9 | 2.380 | 0.384 |
-| O3 + LTO | 512 | FLINT examples | 9 | 1.569 | 0.532 |
+| O3 | 128 | Genz oscillatory | 9 | 1.548 | 0.676 |
+| O3 | 128 | Genz product peak | 9 | 3.414 | 0.639 |
+| O3 | 128 | Genz corner peak | 9 | 4.405 | 0.647 |
+| O3 | 128 | Genz Gaussian | 9 | 1.401 | 0.167 |
+| O3 | 128 | Genz C0 | 9 | 0.807 | 0.181 |
+| O3 | 128 | Genz discontinuous | 9 | 0.984 | 0.177 |
+| O3 | 128 | FLINT examples | 9 | 0.680 | 0.276 |
+| O3 | 512 | Genz oscillatory | 9 | 3.948 | 1.445 |
+| O3 | 512 | Genz product peak | 9 | 16.245 | 0.918 |
+| O3 | 512 | Genz corner peak | 9 | 19.822 | 0.902 |
+| O3 | 512 | Genz Gaussian | 9 | 6.136 | 0.508 |
+| O3 | 512 | Genz C0 | 9 | 2.145 | 0.407 |
+| O3 | 512 | Genz discontinuous | 9 | 2.385 | 0.386 |
+| O3 | 512 | FLINT examples | 9 | 1.600 | 0.545 |
+| O3 + LTO | 128 | Genz oscillatory | 9 | 1.481 | 0.641 |
+| O3 + LTO | 128 | Genz product peak | 9 | 3.394 | 0.645 |
+| O3 + LTO | 128 | Genz corner peak | 9 | 4.383 | 0.655 |
+| O3 + LTO | 128 | Genz Gaussian | 9 | 1.387 | 0.164 |
+| O3 + LTO | 128 | Genz C0 | 9 | 0.789 | 0.175 |
+| O3 + LTO | 128 | Genz discontinuous | 9 | 0.955 | 0.171 |
+| O3 + LTO | 128 | FLINT examples | 9 | 0.672 | 0.274 |
+| O3 + LTO | 512 | Genz oscillatory | 9 | 3.887 | 1.420 |
+| O3 + LTO | 512 | Genz product peak | 9 | 16.205 | 0.917 |
+| O3 + LTO | 512 | Genz corner peak | 9 | 19.786 | 0.902 |
+| O3 + LTO | 512 | Genz Gaussian | 9 | 6.148 | 0.509 |
+| O3 + LTO | 512 | Genz C0 | 9 | 2.144 | 0.407 |
+| O3 + LTO | 512 | Genz discontinuous | 9 | 2.381 | 0.386 |
+| O3 + LTO | 512 | FLINT examples | 9 | 1.591 | 0.542 |
 
 Cold cost includes a full one-call process. Repeated cost is
 `(three-call instructions - one-call instructions)/2`. Linked size includes
@@ -531,16 +534,16 @@ allocator overhead and retained free blocks. Stack use is separate.
 
 | Build | Method | Text + data bytes | BSS bytes | Median peak heap | Maximum peak heap |
 |---|---|---|---|---|---|
-| O3 | xcal | 410,048 | 396 | 51,104 | 1,693,600 |
+| O3 | xcal | 412,680 | 396 | 38,816 | 1,656,736 |
 | O3 | flint | 6,900,892 | 44,752 | 202,144 | 353,696 |
-| O3 + LTO | xcal | 437,296 | 396 | 51,104 | 1,693,600 |
+| O3 + LTO | xcal | 437,772 | 396 | 38,816 | 1,656,736 |
 | O3 + LTO | flint | 8,015,692 | 44,704 | 200,272 | 355,920 |
 
 These are the integration benchmark executables. The complete software CLI,
-including derivatives, roots, PV and sparse-file commands, occupies 536,000
+including derivatives, roots, PV and sparse-file commands, occupies 538,632
 bytes of text and initialized data. A C application links the functions it uses.
 
-For the 512-bit oscillatory example, Xcal uses 1,693,600 heap bytes
+For the 512-bit oscillatory example, Xcal uses 1,656,736 heap bytes
 and 139,602 function evaluations; FLINT uses
 300,448 bytes and 72,467 evaluations.
 Xcal retains panel endpoints and error estimates so a changed global
@@ -558,10 +561,11 @@ The 63-case finite corpus is the
 primary comparison. The evidence archive retains every tuning candidate,
 failed run, complete output, executable, source hash and resource measurement.
 
-The measured frontier is linked deployment size and cold integration cost
-for this fixed public real-calculus corpus on RV32IM. FLINT 3.6.0 is the latest
+The state-of-the-art comparison concerns linked deployment size and cold
+integration cost for this fixed public real-calculus corpus on RV32IM.
+FLINT 3.6.0 is the latest
 stable release in the [upstream release list](https://flintlib.org/downloads.html)
-as of December 12, 2026; 3.7 is in development. Cold and repeated results answer
+as of December 13, 2026; 3.7 is in development. Cold and repeated results answer
 different deployment questions and both are included.
 
 Linker maps explain much of the space difference: FLINT complex-polynomial
@@ -578,8 +582,9 @@ The following cost inventory separates eliminated work from remaining mechanisms
 | Repeated node evaluation | Shared subexpressions, one high-precision center plus a small outward radius, and constant caching; ball values stay inside the quadrature loop. |
 | Panel administration | Max-heap selection and directed incremental totals replace repeated full scans; rounding has a separate budget. |
 | Analytic geometry | 77 certified fixed factors and cached disk constants replace repeated roots, powers and divisions. |
-| Rule storage and symmetry | Half-sized node/weight buffers, precision-limited table loads, paired nodes and one weight product per pair. |
-| Integer products | Shared nonzero packing, triangular squares and first-write initialization remove zero tests, duplicate products and redundant clearing. |
+| Rule storage and symmetry | Half-sized node/weight buffers, precision-limited table loads, paired nodes and one weight product per pair. Immutable rules cache the center/radius representation consumed by the quadrature loop, avoiding per-panel conversion and a second high-precision endpoint array. |
+| Integer products | Shared nonzero packing, triangular squares and first-write initialization remove zero tests, duplicate products and redundant clearing. Exponentiation starts with its first selected factor rather than multiplying an exact one. |
+| Generic interval callbacks | A custom Taylor callback consumes endpoint intervals, so it reconstructs endpoints from cached rule balls. This conversion is paid only by that path; the common expression path consumes the compact cached representation directly. |
 | Repeated-call throughput | FLINT uses compiled callbacks and reusable dynamic rules; Xcal walks a runtime expression graph. Per-node dispatch supports expressions supplied at runtime and adds work at every quadrature point. Both implementations cache constants and rules. |
 | Oscillatory subdivision | A complex disk containing the real panel includes a larger imaginary extent than a directly bounded thin ellipse. Since sin(ωz) grows exponentially with that extent, the disk proof can require more panels. Complex ellipse/rectangle arithmetic expands the representation, branch rules and proof core. |
 | Peak heap | Retained panel endpoints and errors grow with panel count and precision; a changed relative budget may require refining earlier panels. The heap table measures this separately from code space. |
@@ -596,16 +601,6 @@ The 110,976 bytes of fixed node/weight limbs replace runtime construction of
 seven rules. This is an explicit space/setup exchange within a target library
 whose complete linked footprint remains measured. The coefficients contain
 quadrature rules, not stored answers to benchmark problems.
-
-Relative to the previous published [65e9bca implementation](https://github.com/dots0101/xcal-riscv/tree/65e9bca0c52e14953843c311c95c345e79b1bc32), the combined software changes reduce work across the same complete corpus. Values below are previous/current instruction ratios; the CSV retains the previous counts alongside each current case. The individual mechanisms are derived above, while this table measures their combined effect.
-
-| Build | Bits | Cold improvement GM | Repeated improvement GM |
-|---|---|---|---|
-| O3 | 128 | 1.559 | 1.600 |
-| O3 | 512 | 1.477 | 1.484 |
-| O3 + LTO | 128 | 1.562 | 1.602 |
-| O3 + LTO | 512 | 1.482 | 1.489 |
-
 
 [Arb](https://arxiv.org/abs/1802.07942) establishes general rigorous integration;
 its [ball arithmetic](https://arxiv.org/abs/1611.02831) is a mature performance
@@ -738,7 +733,7 @@ use the current binaries and are audited separately.
 The [evidence manifest](../xcal/results/calculus/manifest.json) binds current
 sources, executable bytes, complete outputs and receipts. Functional coverage
 includes 299 host cases at 128/256/512 bits, 113 RV32 software cases and 113 AXI
-cases; five C API contracts; 6,912 point-enclosure checks against higher-precision
+cases; five C API contracts; 10,368 point-enclosure checks against higher-precision
 directed references; 6,331 elementary checks against independent
 upstream algorithms; 1,024 square patterns and sign/alias arithmetic checks;
 18 heat-pipeline runs; 258 public-mode checks covering the nine primary
@@ -752,8 +747,11 @@ solutions and false-zero controls. Linux GCC and Clang CI also run AVX2,
 AddressSanitizer and UndefinedBehaviorSanitizer configurations.
 
 The [reproduction guide](REPRODUCE.md) contains the complete build, benchmark
-and hardware commands. `check_review.py` audits historical experiments at their measured revision,
-then checks the current archive.
+and hardware commands. `check_calculus.py` audits the current self-contained archive using exact integer
+and rational arithmetic. It requires neither Git history nor an installed simulator. It also checks the actual target instruction sections,
+including the matrix executables, and the three retained CPU routing seeds.
+Contexts own their numerical caches until `xc_mp_end`; the reported heap
+measurements include live caches and retained allocator blocks.
 Earlier matrix performance results and hardware ablations are accessible in
 [Git history](https://github.com/dots0101/xcal-riscv/tree/1038f018ad8cc86af903e36cc9435561bbd180d0).
 

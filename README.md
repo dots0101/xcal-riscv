@@ -6,14 +6,14 @@ and one command return checked lower and upper bounds on a host or RV32IM.
 
 Across 63 fixed public Genz/FLINT problems at 128 and 512 relative bits,
 Xcal and FLINT 3.6.0 satisfy every output contract in both matched RV32IM
-builds. Xcal's integration client uses **410,048 bytes of linked text and data,
-94.06% less than FLINT**; matched LTO preserves a 94.54%
-reduction. At 512 bits, FLINT's cold instruction count is **4.70 times
-Xcal's by geometric mean** (4.68 with LTO). The 128-bit cold ratio
-is 1.456; FLINT leads repeated-call throughput. On the complete clocked
+builds. Xcal's integration client uses **412,680 bytes of linked text and data,
+94.02% less than FLINT**; matched LTO preserves a 94.54%
+reduction. At 512 bits, FLINT's cold instruction count is **4.86 times
+Xcal's by geometric mean** (4.84 with LTO). The 128-bit cold ratio
+is 1.507; FLINT leads repeated-call throughput. On the complete clocked
 CPU, reusing XACC for integer products
-reduces root-solving cycles by **21.00%** and Gaussian-integration cycles
-by **13.51%**, with identical output bounds.
+reduces root-solving cycles by **21.08%** and Gaussian-integration cycles
+by **13.52%**, with identical output bounds.
 
 The [public comparison](docs/REPORT.md#public-comparison) includes every case,
 cold and repeated calls, memory measurements and matched LTO builds.
@@ -51,14 +51,15 @@ checked again after printing. `--estimate` selects approximate computation.
 
 ```sh
 python xcal/tools/gauss_tables.py
-python xcal/tools/check_review.py
+python xcal/tools/check_calculus.py
 python -m pip install -r xcal/requirements-test.txt
 python xcal/tools/test_calculus.py
 cmake --install xcal/build/library-host --prefix xcal/build/install
 ```
 
-The evidence audit requires Git history and checks archived sources, outputs
-and receipts. The functional test executes the newly built program against
+The evidence audit runs from a source archive and checks measured sources,
+executables, complete outputs, routed CPU reports and numerical certificates.
+The functional test executes the newly built program against
 independent FLINT enclosures. Python, SymPy and FLINT are development tools;
 the target library uses pinned libbf, musl routines and newlib.
 

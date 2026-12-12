@@ -48,6 +48,9 @@ int xc_integrate_enclosed_bounds(xc_mp_context *context, xc_mp_interval *result,
                                  xc_taylor_function function, void *user_data,
                                  const xc_mp_interval *a, const xc_mp_interval *b, limb_t bits,
                                  size_t maximum_panels, xc_enclosure_work *work);
+/* The callback must enclose a continuous function throughout [a,b]. Opposite
+ * endpoint signs prove existence; an interval derivative excluding zero also
+ * proves uniqueness. A failed derivative bound can still use bisection. */
 int xc_root_enclosed(xc_mp_context *context, xc_mp_interval *result, xc_taylor_function function,
                      void *user_data, const bf_t *a, const bf_t *b, limb_t bits,
                      size_t maximum_iterations, xc_enclosure_work *work);

@@ -25,6 +25,66 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def check_cpu_physical():
+    """Bind the selected CPU's routed area/timing to included source pins."""
+    reference = ROOT / "data/reference"
+    report = json.loads((reference / "cpu_physical.json").read_bytes())
+    built = json.loads((reference / "cpu_build.json").read_bytes())
+    assert report["completed"] and report["variant"] == built["variant"] == "v13"
+    assert report["target_mhz"] == 25
+    sources = dict(built["sources"])
+    sources["rtl/rv32_physical_top.sv"] = digest((ROOT / "rtl/rv32_physical_top.sv").read_bytes())
+    assert report["sources"] == sources
+    raw = (reference / "cpu_physical.zip").read_bytes()
+    assert digest(raw) == report["archive_sha256"]
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        assert set(archive.namelist()) == set(report["artifacts"])
+        for name, expected in report["artifacts"].items():
+            assert digest(archive.read(name)) == expected
+        assert [r["seed"] for r in report["runs"]] == [1, 2, 3]
+        for row in report["runs"]:
+            prefix = f"build/v5/v13/seed{row['seed']}"
+            measured = json.loads(archive.read(prefix + ".json"))
+            assert measured["fmax"] == row["fmax"]
+            assert measured["utilization"] == row["utilization"]
+            assert row["exit_code"] == 0 and row["passed"]
+            assert row["utilization"]["TRELLIS_COMB"]["used"] == 27752
+            assert all(
+                v["constraint"] == 25 and v["achieved"] >= 25 for v in row["fmax"].values()
+            )
+            assert b"PASS at 25.00 MHz" in archive.read(prefix + ".log")
+    print("CPU_PHYSICAL_CHECKED 27752 LUTs, three routed seeds at 25 MHz", flush=True)
+
+
+def check_rv32_elf(raw, custom=False):
+    """Read actual instruction sections; no disassembler or Git checkout needed."""
+    assert raw[:7] == b"\x7fELF\x01\x01\x01"
+    assert struct.unpack_from("<H", raw, 18)[0] == 243
+    offset = struct.unpack_from("<I", raw, 32)[0]
+    entry_size, count, strings = struct.unpack_from("<HHH", raw, 46)
+    sections = [struct.unpack_from("<10I", raw, offset + i * entry_size) for i in range(count)]
+    names = raw[sections[strings][4] : sections[strings][4] + sections[strings][5]]
+    allowed = {0x03, 0x0F, 0x13, 0x17, 0x23, 0x33, 0x37, 0x63, 0x67, 0x6F, 0x73}
+    if custom:
+        allowed.add(0x2B)
+    attributes, instructions = None, 0
+    for section in sections:
+        name = names[section[0] :].split(b"\0", 1)[0]
+        data = raw[section[4] : section[4] + section[5]]
+        if name == b".riscv.attributes":
+            match = re.search(rb"rv32i[^\0]+", data)
+            assert match
+            attributes = match[0].decode()
+            assert re.fullmatch(r"rv32i\d+p\d+_m\d+p\d+(?:_zmmul\d+p\d+)?", attributes)
+        if section[2] & 4:
+            assert len(data) % 4 == 0
+            for (word,) in struct.iter_unpack("<I", data):
+                if word:  # Linker alignment padding is zero.
+                    assert word & 0x7F in allowed, (name, hex(word))
+                    instructions += 1
+    assert attributes and instructions
+
+
 def elf_sizes(data):
     """Recompute GNU size's text/data/BSS totals from RV32 ELF sections."""
     assert data[:6] == b"\x7fELF\x01\x01"
@@ -129,6 +189,7 @@ def check_public(archive, runner_sha256, label="public"):
     executable_hashes = {}
     for row in built["builds"]:
         executable = archive.read(prefix + row["method"] + ".elf")
+        check_rv32_elf(executable)
         executable_hashes[row["method"]] = digest(executable)
         assert executable_hashes[row["method"]] == row["elf_sha256"]
         assert elf_sizes(executable) == row["size"]
@@ -253,6 +314,33 @@ def main(directory=None):
         assert digest(archive.read(name)) == expected, name
         if name.startswith("sources/"):
             assert digest((ROOT / name[8:]).read_bytes()) == expected, ("source changed", name)
+    check_cpu_physical()
+    for name in archive.namelist():
+        if name.endswith(".elf") and not name.startswith("ablations/"):
+            check_rv32_elf(
+                archive.read(name), custom="custom1" in name or "hardware/dispatch/" in name
+            )
+    # Negative controls ensure that an F instruction or an F attribute cannot
+    # slip through a file whose remaining bytes come from a valid RV32IM ELF.
+    valid = archive.read("validation/rv32.elf")
+    offset = struct.unpack_from("<I", valid, 32)[0]
+    entry_size, count = struct.unpack_from("<HH", valid, 46)
+    executable = next(
+        struct.unpack_from("<10I", valid, offset + i * entry_size)
+        for i in range(count)
+        if struct.unpack_from("<10I", valid, offset + i * entry_size)[2] & 4
+    )
+    forbidden_opcode = bytearray(valid)
+    struct.pack_into("<I", forbidden_opcode, executable[4], 0x00000053)
+    forbidden_attribute = valid.replace(b"_m2p0", b"_f2p0", 1)
+    assert forbidden_attribute != valid
+    for broken in (forbidden_opcode, forbidden_attribute):
+        try:
+            check_rv32_elf(broken)
+        except AssertionError:
+            continue
+        raise AssertionError("RV32IM audit accepted an F-extension negative control")
+    print("RV32IM_ELF_CHECKED instruction sections and two negative controls", flush=True)
 
     def read(name):
         return json.loads(archive.read(name))
@@ -291,6 +379,8 @@ def main(directory=None):
         assert modes["split_executable_sha256"] == digest(
             archive.read(f"public-modes/{backend}-split")
         )
+        if backend != "host":
+            check_rv32_elf(archive.read(f"public-modes/{backend}-split"))
         assert modes["runner_sha256"] == (None if backend == "host" else rv32["runner_sha256"])
         for name, expected in modes["sources"].items():
             assert digest(archive.read("sources/" + name)) == expected
@@ -501,6 +591,8 @@ def main(directory=None):
         (i, b) for i in range(5) for b in ("software", "custom1")
     }
     receipt = verify_core_receipt(read("hardware/core/simulator_build.json"))
+    assert digest(archive.read("sources/tools/build_cpu.py")) == receipt["builder_sha256"]
+    assert digest(archive.read("hardware/core/simulator.exe")) == receipt["executable_sha256"]
     for row in cpu:
         prefix = f"hardware/core/case{row['case']}_{row['backend']}"
         assert row["simulator_sha256"] == receipt["executable_sha256"]
@@ -559,25 +651,6 @@ def main(directory=None):
             assert output == outputs[key]
         outputs[key] = output
     print("PRODUCT_DISPATCH_CHECKED", len(dispatch), "clocked CPU executions", flush=True)
-    if "validation/cpu-rebuild/build.json" in archive.namelist():
-        rebuilt = read("validation/cpu-rebuild/build.json")
-        verify_core_receipt(rebuilt)
-        assert digest(archive.read("sources/tools/build_cpu.py")) == rebuilt["builder_sha256"]
-        assert (
-            digest(archive.read("validation/cpu-rebuild/core.exe")) == rebuilt["executable_sha256"]
-        )
-        assert archive.read("validation/cpu-rebuild/rebuilt-root.out") == archive.read(
-            "hardware/core/case0_custom1.out"
-        )
-        root_row = next(r for r in cpu if r["case"] == 0 and r["backend"] == "custom1")
-        counters = re.search(
-            rb"CORE_RESULT exit=0 cycles=(\d+) instret=(\d+)",
-            archive.read("validation/cpu-rebuild/rebuilt-root.log"),
-        )
-        assert counters and tuple(map(int, counters.groups())) == (
-            root_row["cycles"],
-            root_row["instructions"],
-        )
     for name in ("serial", "parallel"):
         protocol = read("validation/accumulator/" + name + ".json")
         assert protocol["passed"] and protocol["negative_control_rejected"]
@@ -608,6 +681,7 @@ def main(directory=None):
         assert digest(records.read("inputs/libxcal.a")) == applications["library_sha256"]
         for row in applications["runs"]:
             assert digest(records.read(row["elf"])) == row["elf_sha256"]
+            check_rv32_elf(records.read(row["elf"]))
             assert (
                 digest(records.read(row["output"])) == row["output_sha256"] == expected[row["case"]]
             )
@@ -622,6 +696,8 @@ def main(directory=None):
     with zipfile.ZipFile(io.BytesIO(raw)) as records:
         for name, expected in files["artifacts"].items():
             assert digest(records.read(name)) == expected
+            if name.endswith(".elf"):
+                check_rv32_elf(records.read(name))
         assert len(files["runs"]) == 30
         assert {r["matrix"] for r in files["certificates"]} == {
             "1138_bus",

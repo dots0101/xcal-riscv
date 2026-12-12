@@ -30,11 +30,24 @@ static int dyadic_bin(xi *value, const uint32_t *lower, unsigned source_bits, li
 }
 static void rule_free(xc_gauss_rule *rule) {
     for (unsigned i = 0; i < rule->points / 2; ++i) {
-        xc_mp_interval_clear(rule->node + i);
-        xc_mp_interval_clear(rule->weight + i);
+        bf_delete(&rule->node[i].midpoint);
+        bf_delete(&rule->weight[i].midpoint);
     }
     xc_mp_interval_clear(&rule->error_factor);
     free(rule);
+}
+static int load_value(xc_ball *value, const uint32_t *limbs, unsigned source_bits, xi_precision p) {
+    xi interval;
+    xc_mp_interval_init(p.context, &interval);
+    int status = dyadic_bin(&interval, limbs, source_bits, p.bits, p.context);
+    if (!status)
+        status = (bf_round(&interval.lower, p.bits, BF_RNDD) |
+                  bf_round(&interval.upper, p.bits, BF_RNDU)) &
+                 ~BF_ST_INEXACT;
+    if (!status)
+        status = xc_ball_import(value, &interval, p);
+    xc_mp_interval_clear(&interval);
+    return status;
 }
 const xc_gauss_rule *xc_gauss_get(xc_mp_context *context, unsigned points, limb_t bits) {
     for (xc_gauss_rule *r = context->gauss_cache; r; r = r->next)
@@ -46,7 +59,7 @@ const xc_gauss_rule *xc_gauss_get(xc_mp_context *context, unsigned points, limb_
             table = xc_gauss_tables + i;
     if (!table)
         return NULL;
-    xc_gauss_rule *rule = malloc(sizeof(*rule) + points * sizeof(xi));
+    xc_gauss_rule *rule = malloc(sizeof(*rule) + points * sizeof(xc_ball));
     if (!rule)
         return NULL;
     rule->points = points;
@@ -55,28 +68,22 @@ const xc_gauss_rule *xc_gauss_get(xc_mp_context *context, unsigned points, limb_
     rule->weight = rule->values + points / 2;
     xc_mp_interval_init(context, &rule->error_factor);
     for (unsigned i = 0; i < points / 2; ++i) {
-        xc_mp_interval_init(context, rule->node + i);
-        xc_mp_interval_init(context, rule->weight + i);
+        bf_init(&context->bf, &rule->node[i].midpoint);
+        bf_init(&context->bf, &rule->weight[i].midpoint);
     }
+    /* Nodes and weights are immutable at this precision. Cache the format
+     * consumed by quadrature, eliminating conversion on every panel without
+     * retaining a second copy of their high-precision endpoints. */
+    xi_precision p = {context, bits};
     int s = 0;
     for (unsigned i = 0; i < points / 2 && !s; ++i) {
-        s = dyadic_bin(rule->node + i, table->nodes[i], XC_GAUSS_NODE_BITS, bits, context);
+        s = load_value(rule->node + i, table->nodes[i], XC_GAUSS_NODE_BITS, p);
         if (!s)
-            s = (bf_round(&rule->node[i].lower, bits, BF_RNDD) |
-                 bf_round(&rule->node[i].upper, bits, BF_RNDU)) &
-                ~BF_ST_INEXACT;
-        if (!s)
-            s = dyadic_bin(rule->weight + i, table->weights[i], XC_GAUSS_WEIGHT_BITS, bits,
-                           context);
-        if (!s)
-            s = (bf_round(&rule->weight[i].lower, bits, BF_RNDD) |
-                 bf_round(&rule->weight[i].upper, bits, BF_RNDU)) &
-                ~BF_ST_INEXACT;
+            s = load_value(rule->weight + i, table->weights[i], XC_GAUSS_WEIGHT_BITS, p);
     }
     xi denominator, one;
     xc_mp_interval_init(context, &denominator);
     xc_mp_interval_init(context, &one);
-    xi_precision p = {context, bits};
     if (!s)
         s = xc_mp_interval_parse(&denominator, table->binomial, p.bits) | xi_integer(&one, 1);
     if (!s)

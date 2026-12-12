@@ -24,7 +24,7 @@ def digest(path):
 
 
 def verify_core_receipt(receipt):
-    """Match the executable's HDL and C++ model to the measured CPU."""
+    """Match the CPU HDL to its physical result and the driver to current source."""
     published = json.loads((ROOT / "data/reference/cpu_build.json").read_text())
 
     def implementation(sources):
@@ -34,12 +34,17 @@ def verify_core_receipt(receipt):
                 value,
             )
             for name, value in sources.items()
-            if Path(name).suffix in (".sv", ".v", ".cpp")
+            if Path(name).suffix in (".sv", ".v")
         }
 
     expected, actual = implementation(published["sources"]), implementation(receipt["sources"])
     if receipt["variant"] != "v13" or set(actual) != set(expected):
         raise ValueError("CPU receipt has a different implementation source set")
+    # Routing depends on HDL. The simulator driver has its own current source
+    # pin and must be rebuilt/replayed whenever it changes.
+    driver = "tools/verilator_core.cpp"
+    if receipt["sources"].get(driver) != digest(ROOT / driver):
+        raise ValueError("CPU driver changed after simulator construction")
     for name, (original_name, expected_hash) in expected.items():
         receipt_name, measured_hash = actual[name]
         current = (ROOT / name).read_bytes()
@@ -328,7 +333,7 @@ def main():
     parser.add_argument(
         "--core-receipt",
         type=Path,
-        default=ROOT / "data/reference/cpu_build.json",
+        default=ROOT / "build/cpu/build.json",
         help="Build receipt for this simulator; fresh builds may have a different executable hash",
     )
     parser.add_argument("--cases", default="0,1,2,3,4")
