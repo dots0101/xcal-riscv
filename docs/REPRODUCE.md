@@ -13,7 +13,7 @@ The numerical library itself has no Python dependency.
 cmake -S xcal -B xcal/build/library-host -DCMAKE_BUILD_TYPE=Release -DXCAL_BUILD_TESTS=ON
 cmake --build xcal/build/library-host --parallel 4
 ctest --test-dir xcal/build/library-host --output-on-failure
-python -m pip install -r xcal/requirements-highprec.txt
+python -m pip install -r xcal/requirements-test.txt
 python xcal/tools/test_calculus.py --output xcal/build/host.json
 python xcal/tools/test_heat_pipeline.py --exe xcal/build/library-host/heat-pipeline \
   --output xcal/build/heat-pipeline/host.json
@@ -110,8 +110,12 @@ python tools/benchmark_public.py all --lto \
 
 FLINT's `--enable-lto` selects individual objects for its archive. The recipe
 uses an archive response file to avoid Windows command-line length limits.
-All measurements execute the target ELF anew; reference enclosures can be
-reused only when the corpus hash matches.
+By default, every measurement executes the target ELF anew. When only Xcal
+changes, `--reuse-flint PREVIOUS_COMPLETE_DIRECTORY` imports the prior FLINT
+measurements after rebuilding and comparing all loaded ELF segments, compiler,
+libraries, source pins, corpus and runner. It preserves the original ELF,
+tuning attempts, raw logs and result hash for independent audit. Reference
+enclosures are reusable only when the corpus hash matches.
 
 The six older development cases have a separate absolute-and-relative replay:
 
@@ -126,15 +130,31 @@ python tools/benchmark_calculus.py all \
 ```sh
 python tools/test_calculus_hardware.py build-core
 python tools/test_calculus_hardware.py all \
-  --runner build/ecosystem/xcal-rv32 --core build/v5/v13/core \
-  --core-receipt results/replay/hardware/v13/v13_build.json
+  --runner build/ecosystem/xcal-rv32 --core build/cpu/core \
+  --core-receipt build/cpu/build.json
 ```
 
 `build-core` reconstructs the V13 CPU from its hash-pinned HDL inputs. Supply
 the build receipt corresponding to the resulting simulator. The product test
-covers every rectangular size from 1 to 65 words and four data patterns. CPU
+covers every rectangular size from 1 to 65 words, aliased squares and four
+data patterns. A separate 72-execution sweep checks the hardware crossover. CPU
 tests use complete numerical programs with software and CUSTOM-1 products;
 their outputs must match byte for byte.
+
+For the external accumulator handshake and all rounding modes, build the host
+test shared library and run both multiplier implementations (Linux commands):
+
+```sh
+cc -shared -Wl,--whole-archive build/library-host/libxcal.a -Wl,--no-whole-archive \
+  -lm -o build/library-host/libxcal-test.so
+python tools/test_accumulator.py --library build/library-host/libxcal-test.so
+python tools/test_accumulator.py --library build/library-host/libxcal-test.so --parallel-multiplier
+```
+
+The Windows library suffix is `.dll`. Windows defaults to Verilator;
+`--simulator iverilog` selects Icarus. Verilator needs C++20 and
+`VERILATOR_ROOT`; the CPU builder uses C++17. The protocol test retains the
+successful run and a deliberately corrupted result that must be rejected.
 
 ## Freeze and audit a replay
 
@@ -153,6 +173,20 @@ executables, outputs, independent references and receipts. The audit recomputes
 exact rational width/containment checks, integer products, best valid competitor
 selection, cold/repeated ratios, ELF section sizes, matrix certificates and CPU output equality.
 It also checks that current sources match the measured source snapshots.
+
+Freeze libraries with their measurements: this xPack `ar` records member
+timestamps, so relinking an unchanged library can change its file hash.
+`--software-library PATH` selects the exact measured archive if a later build
+only refreshed those dates. The auditor compares every other byte, including
+all symbol and object data, with the current library before accepting it.
+
+The published archive additionally retains two development variants under
+`ablations/base/` and `ablations/direct/`. Each has its source snapshot,
+benchmark ELF, arguments and 68 raw executions. Their counters can be replayed
+with the same runner and the arguments in `probe.json`. To include these
+retained experiments when creating another archive, extract those directories
+and pass `--ablation-base DIR --ablation-direct DIR`; ordinary reproduction
+of the final public corpus does not need the development variants.
 
 GCC and Clang CI build normal, AVX2 and sanitizer configurations. Historical
 experiments are exported at `b4032e7` and checked with that revision's original

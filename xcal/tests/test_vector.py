@@ -82,24 +82,15 @@ def main():
         lda = k + 2
         ldb = m + 3
         ldc = m + 1
-        aa = [
-            math.ldexp(rng.uniform(-1, 1), rng.randrange(-100, 100))
-            for _ in range(n * lda)
-        ]
-        bb = [
-            math.ldexp(rng.uniform(-1, 1), rng.randrange(-100, 100))
-            for _ in range(k * ldb)
-        ]
+        aa = [math.ldexp(rng.uniform(-1, 1), rng.randrange(-100, 100)) for _ in range(n * lda)]
+        bb = [math.ldexp(rng.uniform(-1, 1), rng.randrange(-100, 100)) for _ in range(k * ldb)]
         out = arr([987.0] * (n * ldc))
         assert lib.xc_gemm(n, m, k, arr(aa), lda, arr(bb), ldb, out, ldc) == 0
         for i in range(n):
             for j in range(m):
                 ref = float(
                     sum(
-                        (
-                            Fraction(aa[i * lda + t]) * Fraction(bb[t * ldb + j])
-                            for t in range(k)
-                        ),
+                        (Fraction(aa[i * lda + t]) * Fraction(bb[t * ldb + j]) for t in range(k)),
                         Fraction(),
                     )
                 )
@@ -145,9 +136,7 @@ def main():
         Z,
     ]
 
-    def integrate(
-        name, functions, lo, hi, reference, improper=False, absolute_tolerance=None
-    ):
+    def integrate(name, functions, lo, hi, reference, improper=False, absolute_tolerance=None):
         m = len(functions)
         cap = 512
         storage = arr([0] * ((2 * cap + 15) * m))
@@ -427,9 +416,7 @@ def main():
         )
         assert st == 0, (pole, st)
         for j, fn in enumerate([math.exp, lambda x: x * x]):
-            ref, err = quad(
-                fn, -1, 1, weight="cauchy", wvar=pole, epsabs=1e-12, epsrel=1e-12
-            )
+            ref, err = quad(fn, -1, 1, weight="cauchy", wvar=pole, epsabs=1e-12, epsrel=1e-12)
             assert abs(v[j] - ref) < 1e-11, (pole, j, v[j], ref)
     checks.append(
         {
@@ -458,9 +445,7 @@ def main():
         x = arr([0] * n)
         work = arr([0] * (6 * n))
         sr = SolverResult()
-        st = lib.xc_pcg(
-            C.byref(matrix), b, x, 1e-10, 1e-10, 400, work, len(work), C.byref(sr)
-        )
+        st = lib.xc_pcg(C.byref(matrix), b, x, 1e-10, 1e-10, 400, work, len(work), C.byref(sr))
         assert st == 0, (case, st, sr.iterations, sr.residual)
         reference = spsolve(sparse, rhs)
         assert np.max(np.abs(np.array(x) - reference)) < 1e-9
@@ -470,12 +455,7 @@ def main():
     # A malformed row range must fail before dereferencing untrusted columns.
     saved = row[1]
     row[1] = sparse.nnz + 1
-    assert (
-        lib.xc_pcg(
-            C.byref(matrix), b, x, 1e-10, 1e-10, 400, work, len(work), C.byref(sr)
-        )
-        == 2
-    )
+    assert lib.xc_pcg(C.byref(matrix), b, x, 1e-10, 1e-10, 400, work, len(work), C.byref(sr)) == 2
     row[1] = saved
     checks.append(
         {
@@ -570,9 +550,7 @@ def main():
     st = lib.xc_integrate_vector(
         constant, None, 1, 0, 5e-324, arr([0]), 1e-4, 100, C.byref(w), v, e, C.byref(r)
     )
-    assert (
-        st == 5
-    ), "An unrepresentable interior point must not return false zero success"
+    assert st == 5, "An unrepresentable interior point must not return false zero success"
     sr = ScalarResult()
 
     @EF
@@ -580,9 +558,7 @@ def main():
         return 1
 
     assert (
-        lib.xc_integrate_tanh_sinh(
-            tiny_constant, None, 0, 5e-324, 0, 1e-4, 6, 1000, C.byref(sr)
-        )
+        lib.xc_integrate_tanh_sinh(tiny_constant, None, 0, 5e-324, 0, 1e-4, 6, 1000, C.byref(sr))
         == 5
     )
     checks.append(

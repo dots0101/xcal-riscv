@@ -20,10 +20,8 @@ def main():
     args = parser.parse_args()
     build = ROOT / "build/ecosystem/thermal"
     build.mkdir(parents=True, exist_ok=True)
-    out = Path(os.environ.get("XCAL_ECOSYSTEM_RESULTS", ROOT / "results/ecosystem"))
-    runner = (
-        ROOT / "build/ecosystem" / ("xcal-rv32.exe" if os.name == "nt" else "xcal-rv32")
-    )
+    out = Path(os.environ.get("XCAL_ECOSYSTEM_RESULTS", ROOT / "results/replay"))
+    runner = ROOT / "build/ecosystem" / ("xcal-rv32.exe" if os.name == "nt" else "xcal-rv32")
     elf = library_directory(ROOT, args.isa, "mmio") / "xcal.elf"
     data = ROOT / "build/sparse/thermal1.xcsr"
     # Archive the actual ELF at launch; later builds cannot change its provenance.
@@ -38,12 +36,12 @@ def main():
         "CMakeLists.txt",
         "cmake/rv32.cmake",
         "examples/xcal_tool.c",
-        "src/xc_verify.c",
-        "src/xc_sparse.c",
-        "src/xc_acc.c",
-        "src/xc_mmio_backend.c",
-        "src/xc_reduction_internal.h",
-        "src/xc_sparse_internal.h",
+        "src/linalg/xc_verify.c",
+        "src/linalg/xc_sparse.c",
+        "src/reduction/xc_acc.c",
+        "src/reduction/xc_mmio_backend.c",
+        "src/internal/xc_reduction_internal.h",
+        "src/internal/xc_sparse_internal.h",
         "include/xc_verify.h",
         "integrations/rv32emu/start.S",
         "integrations/rv32emu/syscalls.c",
@@ -52,9 +50,7 @@ def main():
     ]
     source_hashes = {p: sha(ROOT / p) for p in sources}
     start = time.monotonic()
-    print(
-        "FULL_THERMAL_RV32_STARTED", len(data.read_bytes()), "input bytes", flush=True
-    )
+    print("FULL_THERMAL_RV32_STARTED", len(data.read_bytes()), "input bytes", flush=True)
     env = os.environ.copy()
     env["XCAL_BUS_SEED"] = "0"
     with stdout.open("wb") as f, stderr.open("wb") as e:
@@ -64,9 +60,7 @@ def main():
     report = json.loads(stdout.read_text())
     assert report["certificate_passed"] and report["n"] == 82654
     host = ROOT / "build/ecosystem/files/thermal1_host.mtx"
-    assert binary(values(solution)) == binary(
-        values(host)
-    ), "Whole solution differs from host"
+    assert binary(values(solution)) == binary(values(host)), "Whole solution differs from host"
     residual, backward = exact_bounds(data, values(solution))
     assert (
         Fraction(report["residual_inf_upper"]) >= residual

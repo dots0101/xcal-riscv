@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import zipfile
 
@@ -19,7 +20,18 @@ def main():
     parser.add_argument("--pipeline", type=Path, default=ROOT / "build/heat-pipeline")
     parser.add_argument("--public", type=Path, default=ROOT / "build/public-final")
     parser.add_argument("--public-lto", type=Path, default=ROOT / "build/public-lto")
-    parser.add_argument("--host-exe", type=Path, default=ROOT / "build/library-host/xcal.exe")
+    parser.add_argument("--ablation-base", type=Path)
+    parser.add_argument("--ablation-direct", type=Path)
+    parser.add_argument(
+        "--software-library",
+        type=Path,
+        help="Exact archive consumed by the measurements, if a later rebuild changed ar timestamps",
+    )
+    parser.add_argument(
+        "--host-exe",
+        type=Path,
+        default=ROOT / "build/library-host" / ("xcal.exe" if os.name == "nt" else "xcal"),
+    )
     parser.add_argument(
         "--rv32-exe", type=Path, default=ROOT / "build/library-rv32im-software/xcal.elf"
     )
@@ -27,6 +39,11 @@ def main():
         "--mmio-exe", type=Path, default=ROOT / "build/library-rv32im-mmio/xcal.elf"
     )
     parser.add_argument("--output", type=Path, default=ROOT / "results/calculus")
+    parser.add_argument(
+        "--runner",
+        type=Path,
+        default=ROOT / "build/ecosystem" / ("xcal-rv32.exe" if os.name == "nt" else "xcal-rv32"),
+    )
     args = parser.parse_args()
     files = {}
     for directory in (
@@ -38,6 +55,8 @@ def main():
         "cmake",
         "data",
         "integrations/rv32emu",
+        "integrations/mycpu",
+        "rtl",
         "vendor/libbf-2025-06-03",
         "vendor/musl-1.2.5",
     ):
@@ -46,6 +65,8 @@ def main():
                 files["sources/" + path.relative_to(ROOT).as_posix()] = path
     files["sources/CMakeLists.txt"] = ROOT / "CMakeLists.txt"
     for name, path in [
+        ("runner.exe", args.runner),
+        ("runner_build.json", ROOT / "results/replay/build.json"),
         ("host.json", args.host_report),
         ("rv32.json", args.rv32_report),
         ("mmio.json", args.mmio_report),
@@ -59,8 +80,38 @@ def main():
         ("applications.zip", ROOT / "results/replay/applications.zip"),
     ]:
         files["validation/" + name] = path
+    generated = ROOT / "build/ecosystem/mycpu/build/generated"
+    for name in ("xc_acc_v13_unit.sv", "xc_acc_axi.sv", "XaccPeripheral.sv"):
+        files["validation/generated/" + name] = generated / name
+    for name in ("chisel.log", "firtool.log"):
+        files["validation/" + name] = ROOT / "build/ecosystem" / name
+    files["validation/contracts.log"] = ROOT / "build/library-host/Testing/Temporary/LastTest.log"
+    for name in ("serial", "parallel"):
+        for suffix in (".json", ".log", "_negative.log"):
+            files["validation/accumulator/" + name + suffix] = (
+                ROOT / "build/accumulator" / (name + suffix)
+            )
+    if (ROOT / "build/cpu/rebuilt-root.log").exists():
+        for name in ("build.json", "rebuilt-root.log", "rebuilt-root.out"):
+            files["validation/cpu-rebuild/" + name] = ROOT / "build/cpu" / name
+        files["validation/cpu-rebuild/core.exe"] = (
+            ROOT / "build/cpu" / ("core.exe" if os.name == "nt" else "core")
+        )
+    for label, directory in (("base", args.ablation_base), ("direct", args.ablation_direct)):
+        if directory is None:
+            continue
+        for path in directory.iterdir():
+            if (
+                path.name in ("build.json", "probe.json", "xcal.elf", "xcal_sources.zip")
+                or path.suffix == ".h"
+                or ("_xcal_" in path.name and path.suffix in (".log", ".out"))
+            ):
+                files["ablations/" + label + "/" + path.name] = path
     for backend in ("software", "custom1", "software-lto"):
         files["validation/" + backend + ".a"] = ROOT / f"build/library-rv32im-{backend}/libxcal.a"
+    if args.software_library:
+        files["validation/software-current.a"] = files["validation/software.a"]
+        files["validation/software.a"] = args.software_library
     for label, directory in [
         ("comparison", args.comparison),
         ("hardware", args.hardware),
@@ -86,7 +137,7 @@ def main():
             ):
                 files[label + "/" + path.relative_to(directory).as_posix()] = path
     if "hardware/core/simulator_build.json" not in files:
-        files["hardware/core/simulator_build.json"] = ROOT / "results/review/v13/v13_build.json"
+        files["hardware/core/simulator_build.json"] = ROOT / "data/reference/cpu_build.json"
     args.output.mkdir(parents=True, exist_ok=True)
     hashes = {}
     with zipfile.ZipFile(args.output / "evidence.zip", "w", zipfile.ZIP_DEFLATED) as archive:

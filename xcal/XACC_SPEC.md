@@ -56,9 +56,9 @@ Special-summary bits are NaN=0, invalid=1, +infinity=2, -infinity=3,
 
 ## Hardware implementation and state lifetime
 
-The default datapath reuses one 27×27 multiplier over four cycles to form the
-full 106-bit product. A parameter selects one 53×53 multiplier for the
-controlled area/latency comparison. A 32-bit digit datapath updates the
+The selected datapath forms the complete 106-bit product with a parallel
+53×53 multiplier. `SERIAL_MUL=1` reuses a 27×27 multiplier over four phases
+for the area/latency alternative. A 32-bit digit datapath updates the
 accumulator and propagates carries/borrows as necessary. The readout scans
 the digits and retains a 96-bit window plus sticky information; it does not
 use a 4288-bit barrel shifter or adder.
@@ -76,49 +76,34 @@ port must save/restore or serialize this state. No context-switch speedup is
 claimed. Application benchmarks include clear, operand transfer, readout and
 stores, but contain no context switch.
 
-## Reusable numerical interfaces
+## Numerical interfaces and integer reuse
 
-`xc_acc.h` exposes exact strided dot products and sums. `xc_vector.h` adds
-strided dense matrix multiplication, matrix-vector multiplication, automatic
-directional derivatives and Jacobians, divergence/curl, vector/matrix-valued
-quadrature, improper integrals, explicit regularized Cauchy principal values,
-endpoint-aware tanh-sinh, and a CSR Jacobi-PCG solver.
+`xc_acc.h` exposes exact strided sums and dot products. Dense GEMV/GEMM and
+CSR row reductions use a complete exact dot before rounding. The vector and
+sparse PCG APIs share the same iteration engine and exact row implementation.
+The adaptive residual verifier can first prove a requested bound with ordinary
+FMA error analysis and invoke exact reduction only when needed.
 
-Vector quadrature evaluates all components at shared points, tests every
-component tolerance, and uses the selected reduction backend for weighted
-sums. Tanh-sinh computes callback values before reducing blocks, so a
-callback may itself use the hardware without destroying a live outer
-reduction. CSR row sums use blocks of 32 products; tanh-sinh uses blocks of
-64. Their block results are rounded before a software exact sum combines
-them. Those complete algorithms are not described as a single exact dot over
-all nodes/nonzeros. Dense GEMM/GEMV dot products do have that contract.
+Binary64 vector quadrature uses shared nodes and per-component stopping
+criteria. Its callbacks execute before weighted reduction, permitting nested
+hardware use. Tanh-sinh reduces blocks of 64 values, rounds each block, then
+exactly sums those rounded blocks. Its convergence estimates are exposed by
+the binary64 API. Certified calculus instead uses the separate enclosure API,
+which adds proved quadrature, endpoint and tail bounds to directed arithmetic.
 
-The quadrature error values are numerical estimates, not certified interval
-enclosures. Singularities/poles must be supplied explicitly. Ordinary
-whole-line integration checks both tails independently; symmetric
-cancellation is not accepted as ordinary convergence. The API reports a
-failure when its budget, domain, or estimated precision is inadequate.
-Automatic symbolic antiderivatives, arbitrary singularity discovery,
-Hessians, complex arithmetic, and general nonsymmetric linear solvers are
-outside these new APIs.
+`src/reduction/xc_mp_acc.c` uses the same XACC state for full integer products.
+Scaling each operand by 2^-1074 aligns the integer product with accumulator
+bit zero. Inputs up to 65 32-bit words fit the finite binary64 encoding range;
+larger products retain the software/NTT path. Aliased squares share symmetric
+cross-products, and zero chunks are removed before issuing device operations.
+The [report](../docs/REPORT.md) derives the bounds and measured crossover.
 
-## Verification and comparison
+## Verification
 
-The independent exact oracle uses Python rational arithmetic. The HDL tests
-drive the external handshake, including reset/flush, delayed responses,
-context restoration, invalid encodings, and deliberately corrupted expected
-data. Numerical references use analytical identities, 90-digit mpmath,
-SciPy/QUADPACK, and a sparse direct solver. The RV32 interpreter executes the
-actual instructions; CPU-cycle results come separately from clocked RTL.
-
-`XCAL_BENCH_REDUCTION` is strictly a benchmark option. Values 1 and 2 select
-ordinary and Neumaier accumulation, and 3 and 4 select upstream xsum small
-and large accumulators. These options change the numerical contract and do
-not provide XACC exception flags. Do not use them in a build that promises
-the exact-dot public contract. xsum exactly sums already-rounded products;
-it is not a full-range exact-product competitor.
-
-Generic Yosys cells are not physical area, timing, FPGA utilization or power.
-See `results/refine/` for the measured configurations and source hashes.
-Neither this specification nor a win against the listed software baselines
-establishes a universal SOTA claim.
+`tests/test_acc.py` compares software state transitions with an independent
+Python Fraction oracle in all five rounding modes. `tools/test_accumulator.py`
+drives the selected HDL handshake, including reset/flush, response delays,
+context restoration and malformed instructions; a corrupted expected value
+must fail. `tools/test_calculus_hardware.py` checks 17,160 rectangular/square
+products through actual AXI RTL and complete programs on the clocked CPU.
+The [reproduction guide](../docs/REPRODUCE.md) supplies commands and tool pins.

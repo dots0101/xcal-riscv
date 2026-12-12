@@ -86,7 +86,7 @@ module rv32_xcal_core #(
     wire [31:0] acc_result;
     wire acc_request=(state==EXECUTE)&&(opcode==7'h2b)&&ENABLE_XACC;
     generate if(ENABLE_XACC)begin:with_acc
-        xc_acc_unit unit(.clk(clk),.reset(reset),.flush(1'b0),
+        xc_acc_v13_unit #(.SERIAL_MUL(0),.CACHE_NORMALIZATION(1),.TRIM_PRODUCT(1)) unit(.clk(clk),.reset(reset),.flush(1'b0),
             .req_valid(acc_request),.req_ready(acc_ready),.req_insn(ir),
             .req_a(a),.req_b(b),.resp_valid(acc_valid),.resp_ready(state==AWAIT),
             .resp_result(acc_result),.resp_illegal(acc_illegal));
@@ -99,7 +99,7 @@ module rv32_xcal_core #(
     wire [31:0] fp_result;
 `ifdef XCAL_CVFPU
     generate if(ENABLE_FMA)begin:with_fma
-      xc_fma_unit unit(.clk(clk),.reset(reset),.flush(1'b0),
+      xc_fp_unit unit(.clk(clk),.reset(reset),.flush(1'b0),
         .req_valid((state==EXECUTE)&&(opcode==7'h5b)),.req_ready(fp_ready),
         .req_insn(ir),.req_a(a),.req_b(b),.resp_valid(fp_valid),
         .resp_ready(state==FWAIT),.resp_result(fp_result),.resp_illegal(fp_illegal));

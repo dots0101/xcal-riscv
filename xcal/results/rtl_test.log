@@ -1,2 +1,0 @@
-PASS cases=58133 backpressure_checks=24928 cancellations=76 cycles=708378
-/workspace/scratch/1fb6ac0ce087/xcal/tests/tb_xcal.sv:178: $finish called at 7083780000 (1ps)

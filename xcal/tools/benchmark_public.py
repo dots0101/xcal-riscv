@@ -8,6 +8,8 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
+import struct
 import subprocess
 import time
 
@@ -67,6 +69,94 @@ def build(args, corpus):
     report["corpus_sha256"] = digest(MANIFEST)
     report["generated_headers"] = {p.name: digest(p) for p in args.output.glob("*.h")}
     save(args.output / "build.json", report)
+
+
+def loaded_image(raw):
+    """Only loadable bytes and ELF entry/segment metadata affect target execution."""
+    if raw[:7] != b"\x7fELF\x01\x01\x01":
+        raise ValueError("Expected little-endian ELF32")
+    header = struct.unpack_from("<16sHHIIIIIHHHHHH", raw)
+    if header[2] != 243 or header[9] != 32:
+        raise ValueError("Expected RV32 program headers")
+    segments = []
+    for i in range(header[10]):
+        kind, offset, va, pa, size, memory, flags, alignment = struct.unpack_from(
+            "<8I", raw, header[5] + i * header[9]
+        )
+        if kind == 1:
+            if size > memory or offset + size > len(raw):
+                raise ValueError("Invalid ELF segment")
+            segments.append((va, pa, memory, flags, alignment, raw[offset : offset + size]))
+    return header[4], header[7], segments
+
+
+def reuse_flint(args, corpus):
+    """Retain measured comparator executions only after reproducing their load image."""
+    old, out = args.reuse_flint.resolve(), args.output
+    if old == out or (out / "results.json").exists():
+        raise ValueError("Comparator reuse requires a fresh output directory")
+    original = json.loads((old / "build.json").read_text())
+    prior = json.loads((old / "results.json").read_text())
+    built = json.loads((out / "build.json").read_text())
+    inputs = (
+        "tests/benchmark_public.c",
+        "tests/flint_unused_lll.c",
+        "integrations/rv32emu/start.S",
+        "integrations/rv32emu/syscalls.c",
+        "integrations/rv32emu/linker.ld",
+    )
+    if prior["build_sha256"] != digest(old / "build.json"):
+        raise ValueError("Comparator receipt changed")
+    if prior["corpus_sha256"] != digest(MANIFEST) or prior["runner_sha256"] != digest(args.runner):
+        raise ValueError("Comparator corpus or emulator differs")
+    if any(original["sources"][name] != built["sources"][name] for name in inputs):
+        raise ValueError("Comparator source inputs differ")
+    if (
+        original["compiler"] != built["compiler"]
+        or original["generated_headers"] != built["generated_headers"]
+    ):
+        raise ValueError("Comparator compiler or generated callbacks differ")
+    previous = next(row for row in original["builds"] if row["method"] == "flint")
+    current = next(row for row in built["builds"] if row["method"] == "flint")
+    if previous["libraries"] != current["libraries"] or previous["size"] != current["size"]:
+        raise ValueError("Comparator linked libraries differ")
+    if digest(old / "flint.elf") != previous["elf_sha256"]:
+        raise ValueError("Comparator executable changed")
+    if loaded_image((old / "flint.elf").read_bytes()) != loaded_image(
+        (out / "flint.elf").read_bytes()
+    ):
+        raise ValueError("Rebuilt comparator has different executable load segments")
+    for source, destination in (
+        ("build.json", "comparator_build.json"),
+        ("xcal_sources.zip", "comparator_sources.zip"),
+        ("results.json", "comparator_results.json"),
+        ("flint.elf", "flint.elf"),
+    ):
+        shutil.copyfile(old / source, out / destination)
+    built["builds"] = [previous if row["method"] == "flint" else row for row in built["builds"]]
+    built["retained_flint_build_sha256"] = digest(out / "comparator_build.json")
+    built["retained_flint_inputs"] = list(inputs)
+    save(out / "build.json", built)
+    rows = [row for row in prior["records"] if row["method"] == "flint"]
+    for row in prior["tuning"] + rows:
+        for key in ("stdout", "stderr"):
+            name = row[key]
+            if Path(name).name != name:
+                raise ValueError("Comparator trace must be a direct child file")
+            shutil.copyfile(old / name, out / name)
+    report = dict(
+        complete=False,
+        corpus_sha256=digest(MANIFEST),
+        build_sha256=digest(out / "build.json"),
+        runner_sha256=digest(args.runner),
+        references=prior["references"],
+        tuning=prior["tuning"],
+        records=rows,
+        comparisons=[],
+        retained_flint_results_sha256=digest(out / "comparator_results.json"),
+    )
+    save(out / "results.json", report)
+    print("REUSED_IDENTICAL_FLINT", len(prior["tuning"]), len(rows), flush=True)
 
 
 def reference(case, bits):
@@ -204,6 +294,8 @@ def run(args, corpus):
     path = out / "results.json"
     if path.exists():
         report = json.loads(path.read_text())
+        if report["runner_sha256"] != digest(args.runner):
+            raise ValueError("emulator changed since the first execution")
         if report["build_sha256"] != digest(out / "build.json"):
             raise ValueError("use a new output directory after rebuilding")
     else:
@@ -368,6 +460,11 @@ def main():
     parser.add_argument(
         "--references", type=Path, help="Reuse independent references for the identical corpus"
     )
+    parser.add_argument(
+        "--reuse-flint",
+        type=Path,
+        help="Reuse prior comparator traces after checking an identical rebuilt load image",
+    )
     parser.add_argument("--flint-prefix", type=Path)
     parser.add_argument("--flint-source", type=Path)
     parser.add_argument("--flint-without-lll", action="store_true")
@@ -389,6 +486,10 @@ def main():
     corpus = json.loads(MANIFEST.read_text())
     if args.stage in ("build", "all"):
         build(args, corpus)
+    if args.reuse_flint:
+        if not args.runner:
+            parser.error("--reuse-flint requires --runner")
+        reuse_flint(args, corpus)
     if args.stage in ("run", "all"):
         run(args, corpus)
 

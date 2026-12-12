@@ -1,7 +1,0 @@
-[info] welcome to sbt 1.13.1 (Eclipse Adoptium Java 21.0.13.1)
-[info] loading project definition from C:\Users\dots\Documents\Codex\2026-12-06\new-chat-2\work\xcal-refine\xcal\integrations\mycpu\project
-[info] loading settings for project mycpu from build.sbt...
-[info] set current project to mycpu (in build file:/C:/Users/dots/Documents/Codex/2026-12-06/new-chat-2/work/xcal-refine/xcal/integrations/mycpu/)
-[info] running xcal.Elaborate 
-XACC_MYCPU_ELABORATION_PASS
-[success] Total time: 1 s, completed 2026年12月10日 下午6:11:57

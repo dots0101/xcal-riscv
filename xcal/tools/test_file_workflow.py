@@ -62,7 +62,7 @@ def main():
     parser.add_argument("--isa", choices=ISAS, default="rv32im")
     args = parser.parse_args()
     BUILD.mkdir(parents=True, exist_ok=True)
-    out = Path(os.environ.get("XCAL_ECOSYSTEM_RESULTS", ROOT / "results/ecosystem"))
+    out = Path(os.environ.get("XCAL_ECOSYSTEM_RESULTS", ROOT / "results/replay"))
     rows = []
     files = []
     suffix = ".exe" if os.name == "nt" else ""
@@ -113,9 +113,7 @@ def main():
         }
         if target != "host":
             count = re.search(rb"XCAL_RV32 exit=\d+ instructions=(\d+)", r.stderr)
-            bus = re.search(
-                rb"XCAL_AXI clocks=(\d+) reads=(\d+) writes=(\d+)", r.stderr
-            )
+            bus = re.search(rb"XCAL_AXI clocks=(\d+) reads=(\d+) writes=(\d+)", r.stderr)
             assert count and bus
             row.update(
                 instructions=int(count[1]),
@@ -175,14 +173,8 @@ def main():
                 ["verify", data, solution, "1e-8"],
             )
             assert {
-                k: v
-                for k, v in report.items()
-                if k not in ("iterations", "refinement_steps")
-            } == {
-                k: v
-                for k, v in verified.items()
-                if k not in ("iterations", "refinement_steps")
-            }
+                k: v for k, v in report.items() if k not in ("iterations", "refinement_steps")
+            } == {k: v for k, v in verified.items() if k not in ("iterations", "refinement_steps")}
         if name == "1138_bus":
             for target in ("software", "mmio"):
                 rv_solution = BUILD / (name + "_" + target + ".mtx")
@@ -207,32 +199,21 @@ def main():
             ["verify", ROOT / "build/sparse/1138_bus.xcsr", bad, "1e-8"],
             4,
         )
-        assert (
-            not report["certificate_passed"] and report["backward_error_upper"] > 1e-8
-        )
+        assert not report["certificate_passed"] and report["backward_error_upper"] > 1e-8
     # Actual finite-precision false zero, supplied through files, must fail 1e-33.
     data = BUILD / "false_zero.xcsr"
     solution = BUILD / "false_zero.mtx"
     data.write_bytes(b"XCSR64\0\1" + struct.pack("<5I2d", 1, 1, 0, 1, 0, 1 + 2**-52, 1))
     solution.write_text(
-        "%%MatrixMarket matrix array real general\n1 1\n"
-        + format(1 - 2**-52, ".17g")
-        + "\n"
+        "%%MatrixMarket matrix array real general\n1 1\n" + format(1 - 2**-52, ".17g") + "\n"
     )
     files.extend([data, solution])
     for target in targets:
-        report = run(
-            "false_zero_" + target, target, ["verify", data, solution, "1e-33"], 4
-        )
-        assert (
-            report["residual_inf_upper"] == 2**-104
-            and report["backward_error_upper"] > 1e-33
-        )
+        report = run("false_zero_" + target, target, ["verify", data, solution, "1e-33"], 4)
+        assert report["residual_inf_upper"] == 2**-104 and report["backward_error_upper"] > 1e-33
     for cmd in targets.values():
         files.append(Path(cmd[-1]))
-    with zipfile.ZipFile(
-        out / "files.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9
-    ) as z:
+    with zipfile.ZipFile(out / "files.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for p in dict.fromkeys(files):
             z.write(p, p.relative_to(ROOT).as_posix())
     sources = [
@@ -240,12 +221,12 @@ def main():
         "CMakeLists.txt",
         "cmake/rv32.cmake",
         "examples/xcal_tool.c",
-        "src/xc_verify.c",
-        "src/xc_sparse.c",
+        "src/linalg/xc_verify.c",
+        "src/linalg/xc_sparse.c",
         "include/xc_verify.h",
-        "src/xc_mmio_backend.c",
-        "src/xc_reduction_internal.h",
-        "src/xc_sparse_internal.h",
+        "src/reduction/xc_mmio_backend.c",
+        "src/internal/xc_reduction_internal.h",
+        "src/internal/xc_sparse_internal.h",
         "integrations/rv32emu/start.S",
         "integrations/rv32emu/syscalls.c",
         "integrations/rv32emu/linker.ld",
@@ -260,9 +241,7 @@ def main():
         "runner_sha256": sha(runner),
         "sources": {p: sha(ROOT / p) for p in sources},
         "archive_sha256": sha(out / "files.zip"),
-        "artifacts": {
-            p.relative_to(ROOT).as_posix(): sha(p) for p in dict.fromkeys(files)
-        },
+        "artifacts": {p.relative_to(ROOT).as_posix(): sha(p) for p in dict.fromkeys(files)},
         "oracle": "Python Fraction, every CSR row, exact binary64 products and ratios",
         "measurement": "Instruction count and peripheral clocks are separate, not overall CPU cycles",
     }

@@ -45,7 +45,7 @@ jobs:
       - name: Install development oracles
         run: |
           python3 -m venv /tmp/xcal-oracles
-          /tmp/xcal-oracles/bin/pip install python-flint==0.9.0 sympy==1.14.0 mpmath==1.3.0 scipy==1.16.3
+          /tmp/xcal-oracles/bin/pip install -r xcal/requirements-test.txt
       - name: Build native library and run API contracts
         run: |
           cmake -S xcal -B xcal/build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON

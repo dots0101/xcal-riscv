@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "xc_mp_acc.h"
+#include "xc_limb_square.h"
 #include <stdint.h>
 #ifdef __riscv
 #include "target_io.h"
@@ -15,6 +16,9 @@
 #endif
 #ifndef XC_KERNEL_WORDS
 #define XC_KERNEL_WORDS 0
+#endif
+#ifndef XC_KERNEL_SQUARE
+#define XC_KERNEL_SQUARE 0
 #endif
 #ifndef XC_KERNEL_PATTERN
 #define XC_KERNEL_PATTERN 0
@@ -73,18 +77,27 @@ int main(void) {
                 a[i] = input_word(i);
             for (unsigned i = 0; i < m; ++i)
                 b[i] = input_word(i);
+            /* Equal shapes also exercise a genuine aliased square; equal
+             * contents in two separate arrays do not select that kernel. */
+            unsigned variants = !XC_KERNEL_WORDS && n == m ? 2 : 1;
+            for (unsigned square = 0; square < variants; ++square) {
+                const uint32_t *right = square || XC_KERNEL_SQUARE ? a : b;
 #if XC_KERNEL_METHOD
-            if (!xc_mp_acc_multiply(out, a, n, b, m))
-                return 1;
+                if (!xc_mp_acc_multiply(out, a, n, right, m))
+                    return 1;
 #else
-            ordinary(out, a, n, b, m);
+                if (right == a && n >= 8)
+                    xc_limb_square(out, a, n);
+                else
+                    ordinary(out, a, n, right, m);
 #endif
 #ifdef __riscv
-            target_write(out, (n + m) * sizeof(*out));
+                target_write(out, (n + m) * sizeof(*out));
 #else
-            if (fwrite(out, sizeof(*out), n + m, stdout) != n + m)
-                return 2;
+                if (fwrite(out, sizeof(*out), n + m, stdout) != n + m)
+                    return 2;
 #endif
+            }
         }
     return 0;
 }

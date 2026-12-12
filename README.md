@@ -6,18 +6,18 @@ and one command return checked lower and upper bounds on a host or RV32IM.
 
 Across 63 fixed public Genz/FLINT problems at 128 and 512 relative bits,
 Xcal and FLINT 3.6.0 satisfy every output contract in both matched RV32IM
-builds. Xcal's integration client uses **374,052 bytes of linked text and data,
-94.58% less than FLINT**; matched LTO preserves a 95.00%
-reduction. At 512 bits, FLINT's cold instruction count is **3.18 times
-Xcal's by geometric mean** (3.16 with LTO). The 128-bit cold ratio
-is 0.934; FLINT leads repeated-call throughput. On the complete clocked
+builds. Xcal's integration client uses **390,908 bytes of linked text and data,
+94.34% less than FLINT**; matched LTO preserves a 94.79%
+reduction. At 512 bits, FLINT's cold instruction count is **4.70 times
+Xcal's by geometric mean** (4.67 with LTO). The 128-bit cold ratio
+is 1.451; FLINT leads repeated-call throughput. On the complete clocked
 CPU, reusing XACC for integer products
-reduces root-solving cycles by **17.66%** and Gaussian-integration cycles
-by **8.91%**, with identical output bounds.
+reduces root-solving cycles by **20.97%** and Gaussian-integration cycles
+by **13.46%**, with identical output bounds.
 
 The [public comparison](docs/REPORT.md#public-comparison) includes every case,
-cold and repeated calls, memory measurements and matched LTO builds. FLINT
-leads repeated-call throughput. The project combines a compact target library
+cold and repeated calls, memory measurements and matched LTO builds.
+The project combines a compact target library
 with the existing CUSTOM-1 and Chisel/AXI exact accumulator.
 
 The [heat-source client](xcal/examples/heat_pipeline.c) connects enclosed
@@ -51,7 +51,7 @@ checked again after printing. `--estimate` selects approximate computation.
 ```sh
 python xcal/tools/gauss_tables.py
 python xcal/tools/check_review.py
-python -m pip install -r xcal/requirements-highprec.txt
+python -m pip install -r xcal/requirements-test.txt
 python xcal/tools/test_calculus.py
 cmake --install xcal/build/library-host --prefix xcal/build/install
 ```

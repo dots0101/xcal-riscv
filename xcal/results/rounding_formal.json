@@ -1,8 +1,0 @@
-{
-  "passed": true,
-  "method": "Yosys SAT combinational equivalence",
-  "property": "Source-extracted magnitude and arithmetic-shift rounding outputs are equal",
-  "unconstrained_input_bits": 68,
-  "combinations": "295147905179352825856",
-  "scope": "All signed 65-bit accumulator values, all four formats, both trap-half values; not a sequential proof of the complete unit."
-}

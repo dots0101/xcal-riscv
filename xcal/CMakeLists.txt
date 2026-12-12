@@ -26,65 +26,21 @@ target_compile_options(xcal_math PRIVATE -include ${MUSL}/adapter/rename.h -fno-
 
 # The same installed archive contains both binary64 and arbitrary-precision
 # calculus. Static linking only extracts the operations used by the caller.
-# Preserve the pinned upstream file and generate its portability fixes.
-set(LIBBF ${CMAKE_CURRENT_SOURCE_DIR}/vendor/libbf-2025-06-03)
-file(READ ${LIBBF}/libbf.c LIBBF_SOURCE)
-string(REPLACE "return bf_get_int32(pres, a, flags);"
-  "int value; int status = bf_get_int32(&value, a, flags); *pres = value; return status;"
-  LIBBF_SOURCE "${LIBBF_SOURCE}")
-# Zero, infinity and NaN have no limbs. C forbids null memcpy arguments even
-# when its length is zero; keep bf_set's value semantics without that call.
-set(COPY_LIMBS "    memcpy(r->tab, a->tab, a->len * sizeof(limb_t));")
-string(FIND "${LIBBF_SOURCE}" "${COPY_LIMBS}" COPY_LIMBS_OFFSET)
-if(COPY_LIMBS_OFFSET EQUAL -1)
-  message(FATAL_ERROR "Pinned libbf empty-value copy no longer matches")
-endif()
-string(REPLACE "${COPY_LIMBS}" "    if (a->len)\n    ${COPY_LIMBS}"
-  LIBBF_SOURCE "${LIBBF_SOURCE}")
-# The parser writes its first digit limb immediately after allocation. Route
-# allocation failure through its existing cleanup instead of dereferencing NULL.
-set(PARSE_ALLOC "    bf_resize(a, 1);\n    pos = 0;")
-string(FIND "${LIBBF_SOURCE}" "${PARSE_ALLOC}" PARSE_ALLOC_OFFSET)
-if(PARSE_ALLOC_OFFSET EQUAL -1)
-  message(FATAL_ERROR "Pinned libbf parser allocation no longer matches")
-endif()
-string(REPLACE "${PARSE_ALLOC}" "    if (bf_resize(a, 1))\n        goto mem_error;\n    pos = 0;"
-  LIBBF_SOURCE "${LIBBF_SOURCE}")
-# Upstream's AVX2 NTT uses 50-bit moduli and requires 64-bit limbs. Host
-# compilers may enable AVX2 by default, but Xcal's shared ABI uses 32-bit limbs.
-# Keep the host ISA enabled; select the integer NTT matching the actual limb ABI.
-string(REPLACE "#ifdef __AVX2__" "#if defined(__AVX2__) && LIMB_BITS == 64"
-  LIBBF_SOURCE "${LIBBF_SOURCE}")
-string(REPLACE "#if defined(__AVX2__)\n" "#if defined(__AVX2__) && LIMB_BITS == 64\n"
-  LIBBF_SOURCE "${LIBBF_SOURCE}")
-set(MUL_ENTRY "    result[op1_size] = mp_mul1(result, op1, op1_size, op2[0], 0);")
-string(FIND "${LIBBF_SOURCE}" "${MUL_ENTRY}" MUL_ENTRY_OFFSET)
-if(MUL_ENTRY_OFFSET EQUAL -1)
-  message(FATAL_ERROR "Pinned libbf multiplication hook no longer matches")
-endif()
-set(MUL_DISPATCH "    if (op1 == op2 && op1_size == op2_size && op1_size >= 8) { xc_limb_square(result, op1, op1_size); return; }\n")
-string(PREPEND LIBBF_SOURCE "#include \"xc_limb_square.h\"\n")
-if(NOT XCAL_BACKEND STREQUAL "software")
-  string(PREPEND MUL_DISPATCH
-    "    if (xc_mp_acc_multiply(result, op1, op1_size, op2, op2_size)) return;\n")
-  string(PREPEND LIBBF_SOURCE "#include \"xc_mp_acc.h\"\n")
-endif()
-string(REPLACE "${MUL_ENTRY}" "${MUL_DISPATCH}${MUL_ENTRY}" LIBBF_SOURCE "${LIBBF_SOURCE}")
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/libbf_portable.c "${LIBBF_SOURCE}")
-set(XCAL_MP_SOURCES src/xc_mp.c src/xc_expression.c src/xc_interval.c
-                    src/xc_taylor.c src/xc_enclosure.c src/xc_special_interval.c
-                    src/xc_tail.c src/xc_gauss.c src/xc_analytic.c src/xc_elementary.c)
-set_source_files_properties(${XCAL_MP_SOURCES} src/xc_mp_acc.c PROPERTIES
+include(cmake/libbf.cmake)
+set(XCAL_MP_SOURCES src/calculus/xc_mp.c src/calculus/xc_expression.c src/calculus/xc_interval.c src/calculus/xc_point.c
+                    src/calculus/xc_taylor.c src/calculus/xc_enclosure.c src/calculus/xc_special_interval.c
+                    src/calculus/xc_tail.c src/calculus/xc_gauss.c src/calculus/xc_analytic.c src/calculus/xc_elementary.c)
+set_source_files_properties(${XCAL_MP_SOURCES} src/reduction/xc_mp_acc.c PROPERTIES
                            COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
 add_library(xcal_mp OBJECT ${CMAKE_CURRENT_BINARY_DIR}/libbf_portable.c
                           ${LIBBF}/cutils.c ${XCAL_MP_SOURCES})
-target_include_directories(xcal_mp PRIVATE ${LIBBF} include src)
+target_include_directories(xcal_mp PRIVATE ${LIBBF} include src/internal)
 target_compile_options(xcal_mp PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/include/xc_mp.h)
 if(NOT XCAL_CACHE_NODES)
   target_compile_definitions(xcal_mp PRIVATE XC_MP_CACHE_NODES=0)
 endif()
 if(NOT XCAL_BACKEND STREQUAL "software")
-  target_sources(xcal_mp PRIVATE src/xc_mp_acc.c)
+  target_sources(xcal_mp PRIVATE src/reduction/xc_mp_acc.c)
   if(XCAL_BACKEND STREQUAL "mmio")
     target_compile_definitions(xcal_mp PRIVATE XCAL_MP_ACC_MMIO=1)
   else()
@@ -92,10 +48,11 @@ if(NOT XCAL_BACKEND STREQUAL "software")
   endif()
 endif()
 
-add_library(xcal STATIC src/xc_acc.c src/xc_sparse.c src/xc_verify.c src/xc_verify_adaptive.c src/xc_vector.c
-                       src/xcalculus.c src/xcal_ref.c $<TARGET_OBJECTS:xcal_math>
+add_library(xcal STATIC src/reduction/xc_acc.c src/linalg/xc_sparse.c src/linalg/xc_verify.c src/linalg/xc_verify_adaptive.c src/binary64/xc_vector.c
+                       src/binary64/xcalculus.c src/binary64/xcal_ref.c $<TARGET_OBJECTS:xcal_math>
                        $<TARGET_OBJECTS:xcal_mp>)
 add_library(Xcal::xcal ALIAS xcal)
+target_include_directories(xcal PRIVATE src/internal)
 # The adaptive verifier uses FMA. RV32IMFD emits fmadd.d; RV32IM links the
 # target's software libm. Both execute on RISC-V, with no host arithmetic call.
 target_link_libraries(xcal PUBLIC m)
@@ -105,9 +62,9 @@ target_include_directories(xcal PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_
 if(XCAL_BACKEND STREQUAL "custom1")
   target_compile_definitions(xcal PUBLIC XCAL_DOT_NATIVE=1)
 elseif(XCAL_BACKEND STREQUAL "mmio")
-  target_sources(xcal PRIVATE src/xc_acc_mmio.c src/xc_mmio_backend.c)
+  target_sources(xcal PRIVATE src/reduction/xc_acc_mmio.c src/reduction/xc_mmio_backend.c)
   target_compile_definitions(xcal PRIVATE XCAL_DOT_MMIO=1)
-  set_source_files_properties(src/xc_acc.c PROPERTIES COMPILE_DEFINITIONS
+  set_source_files_properties(src/reduction/xc_acc.c PROPERTIES COMPILE_DEFINITIONS
      "xc_dot64=xc_dot64_software_backend;xc_sum64=xc_sum64_software_backend")
 endif()
 foreach(target xcal xcal_math xcal_mp)
@@ -162,16 +119,18 @@ if(XCAL_BUILD_TESTS)
   enable_testing()
   xcal_add_program(test-calculus-contract tests/test_calculus_contract.c)
   xcal_add_program(test-enclosure-contract tests/test_enclosure_contract.c)
+  xcal_add_program(test-point-contract tests/test_point_contract.c)
   xcal_add_program(test-elementary-contract tests/test_elementary_contract.c)
   xcal_add_program(test-certified-contract tests/test_certified.c)
   target_compile_options(test-certified-contract PRIVATE -UNDEBUG)
-  target_include_directories(test-elementary-contract PRIVATE src)
+  target_include_directories(test-elementary-contract PRIVATE src/internal)
   if(NOT CMAKE_CROSSCOMPILING)
     add_test(NAME calculus-contract COMMAND test-calculus-contract)
     add_test(NAME enclosure-contract COMMAND test-enclosure-contract)
+    add_test(NAME point-contract COMMAND test-point-contract)
     add_test(NAME elementary-contract COMMAND test-elementary-contract)
     add_test(NAME certified-contract COMMAND test-certified-contract)
-    set_tests_properties(calculus-contract enclosure-contract elementary-contract certified-contract
+    set_tests_properties(calculus-contract enclosure-contract point-contract elementary-contract certified-contract
                          PROPERTIES TIMEOUT 300)
   endif()
 endif()

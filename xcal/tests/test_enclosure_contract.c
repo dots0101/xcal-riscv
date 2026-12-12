@@ -48,6 +48,18 @@ static void run_contracts(void) {
     CHECK(!(bf_atof(&a.lower, "0.1", &decimal_end, 10, 128, BF_RNDN) & ~BF_ST_INEXACT));
     CHECK(bf_cmp(&result.lower, &a.lower) == 0);
     xc_expression_destroy(literal);
+    /* The point cache must also survive a failed precision upgrade. */
+    literal = xc_expression_create(&c, "0.1+sin(x)", NULL);
+    CHECK(literal != NULL);
+    CHECK(!xc_mp_interval_parse(&x, "0.25", 128));
+    CHECK(!xc_expression_taylor(&c, &result, &x, 0, 128, literal));
+    CHECK(!bf_set(&a.lower, &result.lower) && !bf_set(&a.upper, &result.upper));
+    c.bf.realloc_func = deny_allocation;
+    CHECK(xc_expression_taylor(&c, &result, &x, 0, 1024, literal) & BF_ST_MEM_ERROR);
+    c.bf.realloc_func = normal_allocator;
+    CHECK(!xc_expression_taylor(&c, &result, &x, 0, 128, literal));
+    CHECK(!bf_cmp(&result.lower, &a.lower) && !bf_cmp(&result.upper, &a.upper));
+    xc_expression_destroy(literal);
     /* Empty libbf values own no limbs. Copying them must not pass null
      * pointers to memcpy, including a zero-length copy under sanitizers. */
     bf_set_zero(&x.lower, 1);
@@ -147,6 +159,31 @@ static void run_contracts(void) {
         CHECK(xc_enclosure_meets_accuracy(&c, &result, p - 8));
     }
     xc_expression_destroy(e);
+    /* Analytic disk and point caches share expression ownership, but their
+     * inputs and precision change independently between integration calls. */
+    e = xc_expression_create(&c, "1/(1+x*x)", NULL);
+    CHECK(e != NULL);
+    const int endpoints[][2] = {{0, 1}, {1, 2}, {-2, -1}, {-1, 1}, {1, 0}};
+    bf_t atan_lower, atan_upper;
+    bf_init(&c.bf, &atan_lower);
+    bf_init(&c.bf, &atan_upper);
+    for (unsigned i = 0; i < 5; ++i) {
+        limb_t bits = i & 1 ? 512 : 128;
+        CHECK(!bf_set_si(&a.lower, endpoints[i][0]) && !bf_set(&a.upper, &a.lower));
+        CHECK(!bf_set_si(&b.lower, endpoints[i][1]) && !bf_set(&b.upper, &b.lower));
+        CHECK(!xc_expression_integrate_enclosed(&c, &result, e, &a, &b, bits, 512, &work));
+        bf_atan(&x.lower, &b.lower, bits + 192, BF_RNDD);
+        bf_atan(&x.upper, &b.upper, bits + 192, BF_RNDU);
+        bf_atan(&atan_lower, &a.lower, bits + 192, BF_RNDD);
+        bf_atan(&atan_upper, &a.upper, bits + 192, BF_RNDU);
+        bf_sub(&x.lower, &x.lower, &atan_upper, bits + 192, BF_RNDD);
+        bf_sub(&x.upper, &x.upper, &atan_lower, bits + 192, BF_RNDU);
+        CHECK(bf_cmp(&result.lower, &x.lower) <= 0 && bf_cmp(&result.upper, &x.upper) >= 0);
+        CHECK(xc_enclosure_meets_accuracy(&c, &result, bits));
+    }
+    xc_expression_destroy(e);
+    bf_delete(&atan_lower);
+    bf_delete(&atan_upper);
     /* A zero-containing interval may meet an absolute target, but cannot
      * establish relative accuracy for an unknown nonzero value. */
     CHECK(!xc_mp_interval_parse(&result, "1e-100", 256));

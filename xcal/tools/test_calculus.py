@@ -18,53 +18,103 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import flint
 import sympy as sp
-from tools.highprec import Work, X, bounds, eval_expr, integrate, parse, root as reference_root
+from tools.oracles.highprec import (
+    Work,
+    X,
+    bounds,
+    eval_expr,
+    integrate,
+    parse,
+    root as reference_root,
+)
 
 FINITE = [
-    ('1', '0', '1'), ('x^4', '-1', '2'), ('exp(-x*x)', '0', '1'),
-    ('sin(x*x)', '0', '3'), ('sin(x)', '0', '1'), ('cos(x)', '-1', '2'),
-    ('exp(x)', '0.1', '0.9'), ('log(x)', '0.5', '2'), ('sqrt(x)', '1', '2'),
-    ('atan(x)', '0', '1'), ('sinh(x)', '-1', '2'), ('cosh(x)', '-1', '1'),
-    ('tanh(x)', '0', '1'), ('1/(1+x*x)', '0', '1'),
-    ('exp(sin(x))*log(1+x*x)', '0', '1'),
-    ('(exp(1e-100*x)-1)/1e-100', '0', '1'),
-    ('1/(1+25*x*x)', '-1', '1'), ('x^4', '2', '-1'),
-    ('asin(x)', '-0.5', '0.25'), ('asinh(x)', '-2', '-1'),
-    ('sinc(x)', '-1', '2'), ('exprel(x)', '-1', '1'),
-    ('-exp(x)', '0', '1'), ('abs(x)', '-1', '1'),
+    ("1", "0", "1"),
+    ("x^4", "-1", "2"),
+    ("exp(-x*x)", "0", "1"),
+    ("sin(x*x)", "0", "3"),
+    ("sin(x)", "0", "1"),
+    ("cos(x)", "-1", "2"),
+    ("exp(x)", "0.1", "0.9"),
+    ("log(x)", "0.5", "2"),
+    ("sqrt(x)", "1", "2"),
+    ("atan(x)", "0", "1"),
+    ("sinh(x)", "-1", "2"),
+    ("cosh(x)", "-1", "1"),
+    ("tanh(x)", "0", "1"),
+    ("1/(1+x*x)", "0", "1"),
+    ("exp(sin(x))*log(1+x*x)", "0", "1"),
+    ("(exp(1e-100*x)-1)/1e-100", "0", "1"),
+    ("1/(1+25*x*x)", "-1", "1"),
+    ("x^4", "2", "-1"),
+    ("asin(x)", "-0.5", "0.25"),
+    ("asinh(x)", "-2", "-1"),
+    ("sinc(x)", "-1", "2"),
+    ("exprel(x)", "-1", "1"),
+    ("-exp(x)", "0", "1"),
+    ("abs(x)", "-1", "1"),
 ]
 POINTS = [
-    ('gamma', '0'), ('li(x)', '0.25'), ('li(x)', '1.4'), ('li(x)', '2'),
-    ('sinc(x)', '0'), ('sinc(x)', '-2'), ('exprel(x)', '0'),
-    ('exprel(x)', '-2'), ('exprel(x)', '0.125'),
-    ('asin(x)', '-0.25'), ('acos(x)', '0.25'), ('acot(x)', '-0.25'),
-    ('asinh(x)', '-3'), ('acosh(x)', '2'), ('atanh(x)', '-0.25'),
-    ('asec(x)', '-2'), ('acsc(x)', '-2'), ('asech(x)', '0.5'),
-    ('acsch(x)', '-2'), ('acoth(x)', '-2'), ('abs(x)', '-3'),
-    ('root(x,5)', '-3'), ('cbrt(x)', '-8'), ('cbrt(x)', '0'),
+    ("gamma", "0"),
+    ("li(x)", "0.25"),
+    ("li(x)", "1.4"),
+    ("li(x)", "2"),
+    ("sinc(x)", "0"),
+    ("sinc(x)", "-2"),
+    ("exprel(x)", "0"),
+    ("exprel(x)", "-2"),
+    ("exprel(x)", "0.125"),
+    ("asin(x)", "-0.25"),
+    ("acos(x)", "0.25"),
+    ("acot(x)", "-0.25"),
+    ("asinh(x)", "-3"),
+    ("acosh(x)", "2"),
+    ("atanh(x)", "-0.25"),
+    ("asec(x)", "-2"),
+    ("acsc(x)", "-2"),
+    ("asech(x)", "0.5"),
+    ("acsch(x)", "-2"),
+    ("acoth(x)", "-2"),
+    ("abs(x)", "-3"),
+    ("root(x,5)", "-3"),
+    ("cbrt(x)", "-8"),
+    ("cbrt(x)", "0"),
 ]
 NEGATIVE = [
-    ['eval', 'sqrt(x)', '-1'], ['eval', 'log(x)', '-1'],
-    ['eval', 'atanh(x)', '1'], ['eval', 'li(x)', '1'],
-    ['eval', 'root(x,2)', '-1'], ['eval', 'root(x,0)', '1'],
-    ['eval', 'root(x,-3)', '0'], ['eval', '1/x', '0'],
-    ['differentiate', 'abs(x)', '0'], ['differentiate', 'cbrt(x)', '0'],
-    ['root', '1/x', '-1', '1'], ['root', 'x*x+1', '-1', '1'],
-    ['integrate', '1/x', '0', '1'], ['integrate', '1/(x*x)', '0', '1'],
-    ['integrate', 'x/(1+x*x)', '-inf', 'inf'],
-    ['pv-infinity', '1/x'], ['pv-infinity', '1/(x*x)'],
-    ['eval', 'unknown(x)', '1'], ['eval', 'x+', '1'],
+    ["eval", "sqrt(x)", "-1"],
+    ["eval", "log(x)", "-1"],
+    ["eval", "atanh(x)", "1"],
+    ["eval", "li(x)", "1"],
+    ["eval", "root(x,2)", "-1"],
+    ["eval", "root(x,0)", "1"],
+    ["eval", "root(x,-3)", "0"],
+    ["eval", "1/x", "0"],
+    ["differentiate", "abs(x)", "0"],
+    ["differentiate", "cbrt(x)", "0"],
+    ["root", "1/x", "-1", "1"],
+    ["root", "x*x+1", "-1", "1"],
+    ["integrate", "1/x", "0", "1"],
+    ["integrate", "1/(x*x)", "0", "1"],
+    ["integrate", "x/(1+x*x)", "-inf", "inf"],
+    ["pv-infinity", "1/x"],
+    ["pv-infinity", "1/(x*x)"],
+    ["eval", "unknown(x)", "1"],
+    ["eval", "x+", "1"],
 ]
 
 
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--exe', type=Path, default=ROOT/'build/library-host'/('xcal.exe' if os.name == 'nt' else 'xcal'))
-    parser.add_argument('--runner', type=Path, help='Run the executable through this RV32 emulator')
-    parser.add_argument('--bits', default='128,256,512')
-    parser.add_argument('--output', type=Path, default=ROOT/'build/calculus-tests.json')
-    parser.add_argument('--skip-tails', action='store_true')
-    parser.add_argument('--timeout', type=float, default=240)
+    parser.add_argument(
+        "--exe",
+        type=Path,
+        default=ROOT / "build/library-host" / ("xcal.exe" if os.name == "nt" else "xcal"),
+    )
+    parser.add_argument("--runner", type=Path, help="Run the executable through this RV32 emulator")
+    parser.add_argument("--bits", default="128,256,512")
+    parser.add_argument("--output", type=Path, default=ROOT / "build/calculus-tests.json")
+    parser.add_argument("--skip-tails", action="store_true")
+    parser.add_argument("--timeout", type=float, default=240)
     return parser.parse_args()
 
 
@@ -72,145 +122,210 @@ def main():
     args = arguments()
     records = []
     command = ([str(args.runner.resolve())] if args.runner else []) + [str(args.exe.resolve())]
-    precision_list = [int(n) for n in args.bits.split(',')]
-    source_names = ['CMakeLists.txt', 'examples/calculus_command.c', 'tools/test_calculus.py']
-    source_names += [p.relative_to(ROOT).as_posix() for directory in ('src', 'include')
-                     for p in sorted((ROOT/directory).glob('*')) if p.suffix in ('.c', '.h')]
-    report = dict(executable_sha256=hashlib.sha256(args.exe.read_bytes()).hexdigest(),
-                  runner_sha256=hashlib.sha256(args.runner.read_bytes()).hexdigest() if args.runner else None,
-                  flint_version=flint.__version__, requested_bits=precision_list,
-                  sources={n: hashlib.sha256((ROOT/n).read_bytes()).hexdigest() for n in source_names},
-                  results=records, passed=False)
+    precision_list = [int(n) for n in args.bits.split(",")]
+    source_names = ["CMakeLists.txt", "examples/calculus_command.c", "tools/test_calculus.py"]
+    source_names += [
+        p.relative_to(ROOT).as_posix()
+        for directory in ("src", "include")
+        for p in sorted((ROOT / directory).rglob("*"))
+        if p.suffix in (".c", ".h")
+    ]
+    report = dict(
+        executable_sha256=hashlib.sha256(args.exe.read_bytes()).hexdigest(),
+        runner_sha256=hashlib.sha256(args.runner.read_bytes()).hexdigest() if args.runner else None,
+        flint_version=flint.__version__,
+        requested_bits=precision_list,
+        sources={n: hashlib.sha256((ROOT / n).read_bytes()).hexdigest() for n in source_names},
+        results=records,
+        passed=False,
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
     def save():
-        args.output.write_text(json.dumps(report, indent=2)+'\n')
+        args.output.write_text(json.dumps(report, indent=2) + "\n")
 
-    def check(parameters, reference, bits, *, order=None, accuracy='mixed'):
+    def check(parameters, reference, bits, *, order=None, accuracy="mixed"):
         argv = [*parameters, str(bits)] + ([] if order is None else [str(order)])
-        if accuracy != 'mixed':
-            argv.append('--' + accuracy)
+        if accuracy != "mixed":
+            argv.append("--" + accuracy)
         started = time.monotonic()
-        process = subprocess.run([*command, *argv], capture_output=True, text=True, timeout=args.timeout)
+        process = subprocess.run(
+            [*command, *argv], capture_output=True, text=True, timeout=args.timeout
+        )
         assert process.returncode == 0, (argv, process.returncode, process.stdout, process.stderr)
         value = json.loads(process.stdout)
-        assert value['guarantee'] == 'enclosure', (argv, value)
-        assert value['accuracy_goal'] == accuracy, (argv, value)
-        lo, hi = Fraction(value['lower']), Fraction(value['upper'])
+        assert value["guarantee"] == "enclosure", (argv, value)
+        assert value["accuracy_goal"] == accuracy, (argv, value)
+        lo, hi = Fraction(value["lower"]), Fraction(value["upper"])
         rl, rh = reference
         assert lo <= hi and lo <= rh and rl <= hi, (argv, value, str(rl), str(rh))
         # The much tighter independent ball must fit inside every nonzero-width
         # result. Exact results are checked against the containing oracle ball.
         if hi != lo:
             assert lo <= rl <= rh <= hi, (argv, value, str(rl), str(rh))
-        if accuracy in ('relative', 'both'):
+        if accuracy in ("relative", "both"):
             # Use the independent reference to ensure a tiny nonzero answer
             # cannot pass by returning a broad interval containing zero.
             if rl > 0 or rh < 0:
-                assert not lo <= 0 <= hi, (argv, value, 'unresolved nonzero answer')
+                assert not lo <= 0 <= hi, (argv, value, "unresolved nonzero answer")
                 scale = min(abs(rl), abs(rh))
             else:
-                assert lo == hi == rl == rh == 0, (argv, value, 'relative zero')
+                assert lo == hi == rl == rh == 0, (argv, value, "relative zero")
                 scale = Fraction(0)
-            if accuracy == 'both':
+            if accuracy == "both":
                 scale = min(Fraction(1), scale)
-        elif accuracy == 'absolute':
+        elif accuracy == "absolute":
             scale = Fraction(1)
         else:
             scale = min(Fraction(1), abs(lo), abs(hi)) if not lo <= 0 <= hi else Fraction(1)
-        assert hi-lo <= scale/Fraction(2)**bits, (argv, value, 'requested accuracy')
-        records.append(dict(arguments=argv, result=value, reference_lower=str(rl), reference_upper=str(rh),
-                            stderr=process.stderr, seconds=time.monotonic()-started))
+        assert hi - lo <= scale / Fraction(2) ** bits, (argv, value, "requested accuracy")
+        records.append(
+            dict(
+                arguments=argv,
+                result=value,
+                reference_lower=str(rl),
+                reference_upper=str(rh),
+                stderr=process.stderr,
+                seconds=time.monotonic() - started,
+            )
+        )
         save()
-        print('CALCULUS_PASS', bits, ' '.join(parameters), flush=True)
+        print("CALCULUS_PASS", bits, " ".join(parameters), flush=True)
 
     for bits in precision_list:
-        with flint.ctx.workprec(bits+2000):
-            tiny = flint.arb('1e-100')
+        with flint.ctx.workprec(bits + 2000):
+            tiny = flint.arb("1e-100")
             accuracy_cases = [
-                (['eval', 'x-0.1+1e-100', '0.1'], tiny, 'both'),
-                (['eval', 'exp(x)-1', '1e-100'], tiny.expm1(), 'relative'),
-                (['integrate', 'sin(x)+1e-100', '-1', '1'], 2*tiny, 'both'),
-                (['differentiate', 'cos(x)', '1e-100'], -tiny.sin(), 'relative'),
-                (['root', 'x-1e-100', '0', '1e-99'], tiny, 'both'),
-                (['pv', '1e-100*x', '-1', '1', '0'], 2*tiny, 'both'),
-                (['eval', 'exp(x)', '1000'], flint.arb(1000).exp(), 'absolute'),
-                (['eval', 'exp(x)', '1000'], flint.arb(1000).exp(), 'relative'),
-                (['integrate', 'x', '-1', '1'], flint.arb(0), 'both'),
-                (['eval', 'sin(x)+1e-100', '0'], tiny, 'absolute'),
+                (["eval", "x-0.1+1e-100", "0.1"], tiny, "both"),
+                (["eval", "exp(x)-1", "1e-100"], tiny.expm1(), "relative"),
+                (["integrate", "sin(x)+1e-100", "-1", "1"], 2 * tiny, "both"),
+                (["differentiate", "cos(x)", "1e-100"], -tiny.sin(), "relative"),
+                (["root", "x-1e-100", "0", "1e-99"], tiny, "both"),
+                (["pv", "1e-100*x", "-1", "1", "0"], 2 * tiny, "both"),
+                (["eval", "exp(x)", "1000"], flint.arb(1000).exp(), "absolute"),
+                (["eval", "exp(x)", "1000"], flint.arb(1000).exp(), "relative"),
+                (["integrate", "x", "-1", "1"], flint.arb(0), "both"),
+                (["eval", "sin(x)+1e-100", "0"], tiny, "absolute"),
             ]
             for argv, value, accuracy in accuracy_cases:
                 check(argv, bounds(value), bits, accuracy=accuracy)
-        with flint.ctx.workprec(bits+400):
+        with flint.ctx.workprec(bits + 400):
             for expression, a, b in FINITE:
-                if expression=='abs(x)':
-                    left,right=flint.arb(a),flint.arb(b)
-                    check(['integrate',expression,a,b],bounds((right*abs(right)-left*abs(left))/2),bits)
+                if expression == "abs(x)":
+                    left, right = flint.arb(a), flint.arb(b)
+                    check(
+                        ["integrate", expression, a, b],
+                        bounds((right * abs(right) - left * abs(left)) / 2),
+                        bits,
+                    )
                     continue
-                reference = integrate(expression, a, b, digits=bits//3+60).report
-                check(['integrate', expression, a, b],
-                      (Fraction(reference['exact_lower_bound']), Fraction(reference['exact_upper_bound'])), bits)
+                reference = integrate(expression, a, b, digits=bits // 3 + 60).report
+                check(
+                    ["integrate", expression, a, b],
+                    (
+                        Fraction(reference["exact_lower_bound"]),
+                        Fraction(reference["exact_upper_bound"]),
+                    ),
+                    bits,
+                )
             for expression, x in POINTS:
-                value = flint.arb(x).li() if expression == 'li(x)' else \
-                    eval_expr(parse(expression), flint.acb(flint.arb(x)), False, Work(100000)).real
-                check(['eval', expression, x], bounds(value), bits)
+                value = (
+                    flint.arb(x).li()
+                    if expression == "li(x)"
+                    else eval_expr(
+                        parse(expression), flint.acb(flint.arb(x)), False, Work(100000)
+                    ).real
+                )
+                check(["eval", expression, x], bounds(value), bits)
             pi, one = flint.arb.pi(), flint.arb(1)
             cases = [
-                (['integrate', 'asin(x)', '0', '1'], pi/2-1),
-                (['integrate', 'acos(x)', '0', '1'], one),
-                (['pv', 'exp(x)', '-1', '1', '0'], one.ei()-(-one).ei()),
-                (['pv', '1', '-1', '3', '0'], flint.arb(3).log()),
-                (['pv', 'sin(x)', '-1', '1', '0'], 2*one.si()),
-                (['pv', 'x^3+2*x+1', '-1', '3', '0'], flint.arb(28)/3+8+flint.arb(3).log()),
-                (['pv', '1', '0.1', '0.9', '0.5'], flint.arb(0)),
-                (['pv-infinity', 'x/(1+x*x)'], flint.arb(0)),
-                (['pv-infinity', '(1+x)/(1+x*x)'], pi),
-                (['root', 'cbrt(x)', '-1', '1'], flint.arb(0)),
-                (['root', 'x*x*x-2', '1', '2'], flint.arb(2).root(3)),
+                (["integrate", "asin(x)", "0", "1"], pi / 2 - 1),
+                (["integrate", "acos(x)", "0", "1"], one),
+                (["pv", "exp(x)", "-1", "1", "0"], one.ei() - (-one).ei()),
+                (["pv", "1", "-1", "3", "0"], flint.arb(3).log()),
+                (["pv", "sin(x)", "-1", "1", "0"], 2 * one.si()),
+                (["pv", "x^3+2*x+1", "-1", "3", "0"], flint.arb(28) / 3 + 8 + flint.arb(3).log()),
+                (["pv", "1", "0.1", "0.9", "0.5"], flint.arb(0)),
+                (["pv-infinity", "x/(1+x*x)"], flint.arb(0)),
+                (["pv-infinity", "(1+x)/(1+x*x)"], pi),
+                (["root", "cbrt(x)", "-1", "1"], flint.arb(0)),
+                (["root", "x*x*x-2", "1", "2"], flint.arb(2).root(3)),
             ]
             for argv, value in cases:
                 check(argv, bounds(value), bits)
-            reference = reference_root('li(x)', '1.4', '1.5', digits=bits//3+60).report
-            check(['root', 'li(x)', '1.4', '1.5'],
-                  (Fraction(reference['exact_lower_bound']), Fraction(reference['exact_upper_bound'])), bits)
-            for expression, x, order in [('x^8', '0', 8), ('exp(x*x)', '0.25', 4),
-                                          ('sin(x)*log(1+x)', '0.25', 3), ('atan(x)', '-0.25', 6),
-                                          ('sqrt(x)', '2', 5), ('tanh(x)', '-0.25', 3)]:
+            reference = reference_root("li(x)", "1.4", "1.5", digits=bits // 3 + 60).report
+            check(
+                ["root", "li(x)", "1.4", "1.5"],
+                (
+                    Fraction(reference["exact_lower_bound"]),
+                    Fraction(reference["exact_upper_bound"]),
+                ),
+                bits,
+            )
+            for expression, x, order in [
+                ("x^8", "0", 8),
+                ("exp(x*x)", "0.25", 4),
+                ("sin(x)*log(1+x)", "0.25", 3),
+                ("atan(x)", "-0.25", 6),
+                ("sqrt(x)", "2", 5),
+                ("tanh(x)", "-0.25", 3),
+            ]:
                 derivative = sp.diff(parse(expression), X, order)
                 value = eval_expr(derivative, flint.acb(flint.arb(x)), False, Work(100000)).real
-                check(['differentiate', expression, x], bounds(value), bits, order=order)
+                check(["differentiate", expression, x], bounds(value), bits, order=order)
             if not args.skip_tails:
                 tails = [
-                    ('exp(-x*x)', '0', 'inf', pi.sqrt()/2), ('exp(-x*x)', '-inf', 'inf', pi.sqrt()),
-                    ('exp(-x)', '0', 'inf', one), ('exp(x)', '-inf', '0', one),
-                    ('log(x)', '0', '1', -one), ('1/sqrt(x)', '0', '1', 2*one),
-                    ('1/(1+x*x)', '0', 'inf', pi/2), ('1/(1+x*x)', 'inf', '0', -pi/2),
-                    ('sin(x*x)', '0', 'inf', (pi/8).sqrt()), ('cos(x*x)', '0', 'inf', (pi/8).sqrt()),
-                    ('sin(x)/x', '1', 'inf', pi/2-one.si()), ('cos(x)/x', '1', 'inf', -one.ci()),
-                    ('sin(x)/x', '-inf', '-1', pi/2-one.si()),
-                    ('sin(1/x)/x', '0', '1', pi/2-one.si()), ('cos(1/x)/x', '0', '1', -one.ci()),
-                    ('sin(x)/x', '0', 'inf', pi/2), ('sinc(x)', '0', 'inf', pi/2),
+                    ("exp(-x*x)", "0", "inf", pi.sqrt() / 2),
+                    ("exp(-x*x)", "-inf", "inf", pi.sqrt()),
+                    ("exp(-x)", "0", "inf", one),
+                    ("exp(x)", "-inf", "0", one),
+                    ("log(x)", "0", "1", -one),
+                    ("1/sqrt(x)", "0", "1", 2 * one),
+                    ("1/(1+x*x)", "0", "inf", pi / 2),
+                    ("1/(1+x*x)", "inf", "0", -pi / 2),
+                    ("sin(x*x)", "0", "inf", (pi / 8).sqrt()),
+                    ("cos(x*x)", "0", "inf", (pi / 8).sqrt()),
+                    ("sin(x)/x", "1", "inf", pi / 2 - one.si()),
+                    ("cos(x)/x", "1", "inf", -one.ci()),
+                    ("sin(x)/x", "-inf", "-1", pi / 2 - one.si()),
+                    ("sin(1/x)/x", "0", "1", pi / 2 - one.si()),
+                    ("cos(1/x)/x", "0", "1", -one.ci()),
+                    ("sin(x)/x", "0", "inf", pi / 2),
+                    ("sinc(x)", "0", "inf", pi / 2),
                 ]
                 for expression, a, b, value in tails:
-                    check(['integrate', expression, a, b], bounds(value), bits)
+                    check(["integrate", expression, a, b], bounds(value), bits)
     for parameters in NEGATIVE:
-        process = subprocess.run([*command, *parameters, '64'], capture_output=True, text=True, timeout=args.timeout)
-        assert process.returncode != 0 and not process.stdout.strip(), (parameters, process.stdout, process.stderr)
-        records.append(dict(arguments=[*parameters, '64'], rejected=True, stderr=process.stderr))
+        process = subprocess.run(
+            [*command, *parameters, "64"], capture_output=True, text=True, timeout=args.timeout
+        )
+        assert process.returncode != 0 and not process.stdout.strip(), (
+            parameters,
+            process.stdout,
+            process.stderr,
+        )
+        records.append(dict(arguments=[*parameters, "64"], rejected=True, stderr=process.stderr))
         save()
     # Printed estimates must preserve the requested number of digits too.
-    process = subprocess.run([*command, 'eval', 'pi', '0', '128', '--estimate'], capture_output=True, text=True, timeout=args.timeout)
+    process = subprocess.run(
+        [*command, "eval", "pi", "0", "128", "--estimate"],
+        capture_output=True,
+        text=True,
+        timeout=args.timeout,
+    )
     assert process.returncode == 0, process.stderr
     estimate = json.loads(process.stdout)
-    assert estimate['guarantee'] == 'estimate'
+    assert estimate["guarantee"] == "estimate"
     with flint.ctx.workprec(384):
         lo, hi = bounds(flint.arb.pi())
-        assert max(abs(Fraction(estimate['value'])-lo), abs(Fraction(estimate['value'])-hi)) < Fraction(1, 2**125)
-    records.append(dict(arguments=['eval', 'pi', '0', '128', '--estimate'], result=estimate))
-    report['passed'] = True
+        assert max(
+            abs(Fraction(estimate["value"]) - lo), abs(Fraction(estimate["value"]) - hi)
+        ) < Fraction(1, 2**125)
+    records.append(dict(arguments=["eval", "pi", "0", "128", "--estimate"], result=estimate))
+    report["passed"] = True
     save()
-    print('NATIVE_CALCULUS_ALL_PASS', len(records), flush=True)
+    print("NATIVE_CALCULUS_ALL_PASS", len(records), flush=True)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

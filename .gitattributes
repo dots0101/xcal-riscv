@@ -2,5 +2,6 @@
 * -text whitespace=cr-at-eol
 xcal/results/** -whitespace linguist-generated
 xcal/vendor/** -whitespace
-xcal/src/xc_gauss_tables.h linguist-generated
+xcal/src/calculus/xc_gauss_tables.h linguist-generated
+xcal/src/calculus/xc_gauss_geometry.h linguist-generated
 xcal/data/gauss_rules.json linguist-generated

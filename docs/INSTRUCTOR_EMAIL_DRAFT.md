@@ -1,12 +1,12 @@
 # Instructor email draft
 
-Subject: Xcal: certified RV32IM calculus with 94.6% less code/data than FLINT and shared XACC acceleration
+Subject: Xcal: certified RV32IM calculus with 94.3% less code/data than FLINT and shared XACC acceleration
 
 Dear Professor Huang,
 
-The integration client for my native RV32IM calculus library uses 94.58% less linked code and initialized data than FLINT 3.6.0 (374,052 versus 6,900,892 bytes), and at 512 bits FLINT needs 3.18 times as many cold-process instructions by geometric mean across 63 fixed public Genz/FLINT problems. Both implementations meet every 128- and 512-bit enclosure contract. Matched whole-library LTO preserves a 95.00% space reduction and a 3.16 cold instruction ratio. Reusing the exact accumulator also reduces complete-CPU cycles by 17.66% for a 1024-bit root and 8.91% for a 512-bit Gaussian integral, with identical output bounds.
+The integration client for my native RV32IM calculus library uses 94.34% less linked code and initialized data than FLINT 3.6.0 (390,908 versus 6,900,892 bytes), and at 512 bits FLINT needs 4.70 times as many cold-process instructions by geometric mean across 63 fixed public Genz/FLINT problems. Both implementations meet every 128- and 512-bit enclosure contract. Matched whole-library LTO preserves a 94.79% space reduction and a 4.67 cold instruction ratio. Reusing the exact accumulator also reduces complete-CPU cycles by 20.97% for a 1024-bit root and 13.46% for a 512-bit Gaussian integral, with identical output bounds.
 
-Xcal provides function values, derivatives, finite and improper integrals, Cauchy principal values and bracketed roots through one native C API. The arithmetic executes on RV32IM. Its CUSTOM-1 and course-compatible Chisel/AXI backend decomposes large integers into exact 53-bit pieces; scaling them by 2^-1074 aligns the complete product with the accumulator and removes shifted readback. All 16,900 rectangular-size/pattern product tests pass on the actual AXI RTL.
+Xcal provides function values, derivatives, finite and improper integrals, Cauchy principal values and bracketed roots through one native C API. The arithmetic executes on RV32IM. Its CUSTOM-1 and course-compatible Chisel/AXI backend decomposes large integers into exact 53-bit pieces; scaling them by 2^-1074 aligns the complete product with the accumulator and removes shifted readback. All 17,160 rectangular/square/pattern product tests pass on the actual AXI RTL.
 
 One application connects the whole stack: enclosed heat-source integrals become CSR loads, and a shared solver combines load uncertainty with an exact residual to bound the final temperature error. The installed API runs this pipeline through 4,095 unknowns on host, RV32 software and AXI RTL.
 

@@ -24,47 +24,45 @@ def digest(path):
 
 
 def verify_core_receipt(receipt):
-    published = json.loads((ROOT / "results/review/v13/v13_build.json").read_text())
-    if receipt["variant"] != "v13" or set(receipt["sources"]) != set(published["sources"]):
-        raise ValueError("CPU receipt has a different hardware source set")
-    for name, expected in published["sources"].items():
-        if receipt["sources"][name] == expected:
+    """Match the executable's HDL and C++ model to the measured CPU."""
+    published = json.loads((ROOT / "data/reference/cpu_build.json").read_text())
+
+    def implementation(sources):
+        return {
+            ("rtl/rv32_xcal_core.sv" if name == "build/v5/v13/rv32_xcal_core.sv" else name): (
+                name,
+                value,
+            )
+            for name, value in sources.items()
+            if Path(name).suffix in (".sv", ".v", ".cpp")
+        }
+
+    expected, actual = implementation(published["sources"]), implementation(receipt["sources"])
+    if receipt["variant"] != "v13" or set(actual) != set(expected):
+        raise ValueError("CPU receipt has a different implementation source set")
+    for name, (original_name, expected_hash) in expected.items():
+        receipt_name, measured_hash = actual[name]
+        current = (ROOT / name).read_bytes()
+        if name != "rtl/rv32_xcal_core.sv":
+            if digest(ROOT / name) != expected_hash or measured_hash != expected_hash:
+                raise ValueError("CPU implementation changed: " + name)
             continue
-        # Generated text may have platform-specific line endings. Preserve
-        # both byte identities and compare only that permitted difference.
-        if name != "build/v5/v13/rv32_xcal_core.sv":
-            raise ValueError("CPU source changed: " + name)
-        text = receipt.get("source_overrides", {}).get(name)
-        if text is None:
-            text = (ROOT / name).read_bytes().decode("utf-8")
-            receipt.setdefault("source_overrides", {})[name] = text
-        raw = text.encode("utf-8")
-        if hashlib.sha256(raw).hexdigest() != receipt["sources"][name]:
-            raise ValueError("Generated CPU source differs from its build receipt")
-        with zipfile.ZipFile(ROOT / "results/review/sources.zip") as archive:
-            original = archive.read("sources/" + expected + "/" + name)
-        if raw.replace(b"\r\n", b"\n") != original.replace(b"\r\n", b"\n"):
-            raise ValueError("Generated CPU logic differs from the published V13")
+        with zipfile.ZipFile(ROOT / "data/reference/cpu_sources.zip") as archive:
+            original = archive.read("sources/" + expected_hash + "/" + original_name)
+        if current.replace(b"\r\n", b"\n") != original.replace(b"\r\n", b"\n"):
+            raise ValueError("Current CPU logic differs from its physical measurement")
+        if measured_hash != expected_hash:
+            text = receipt.get("source_overrides", {}).get(receipt_name)
+            if text is None:
+                path = ROOT / receipt_name
+                text = (path if path.exists() else ROOT / name).read_bytes().decode("utf-8")
+                receipt.setdefault("source_overrides", {})[receipt_name] = text
+            raw = text.encode("utf-8")
+            if hashlib.sha256(raw).hexdigest() != measured_hash or raw.replace(
+                b"\r\n", b"\n"
+            ) != original.replace(b"\r\n", b"\n"):
+                raise ValueError("CPU receipt differs from its generated source")
     return receipt
-
-
-def prepare_frozen_cpu():
-    """Recover generated HDL inputs without rebuilding historical applications."""
-    receipt = json.loads((ROOT / "results/optimized/signfill_build.json").read_text())
-    with zipfile.ZipFile(ROOT / "results/optimized/artifacts.zip") as archive:
-        for name, expected in receipt["sources"].items():
-            target = ROOT / name
-            if target.is_file() and digest(target) == expected:
-                continue
-            if not name.startswith("build/") or not target.resolve().is_relative_to(
-                (ROOT / "build").resolve()
-            ):
-                raise ValueError("Pinned CPU source changed: " + name)
-            raw = archive.read(name)
-            if hashlib.sha256(raw).hexdigest() != expected:
-                raise ValueError("Invalid generated CPU source archive")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(raw)
 
 
 def products(pattern):
@@ -91,6 +89,8 @@ def products(pattern):
                     words.append(value)
                 operands.append(sum(value << (32 * i) for i, value in enumerate(words)))
             expected.extend((operands[0] * operands[1]).to_bytes(4 * (n + m), "little"))
+            if n == m:
+                expected.extend((operands[0] ** 2).to_bytes(8 * n, "little"))
     return expected
 
 
@@ -108,7 +108,7 @@ def compile_program(args, source, flags, libraries, program, core=False):
         "-fno-fast-math",
         "-ffp-contract=off",
         "-Iinclude",
-        "-Isrc",
+        "-Isrc/internal",
         "-Iexamples",
         "-Ivendor/libbf-2025-06-03",
         *flags,
@@ -142,7 +142,7 @@ def multipliers(args):
         program = out / f"pattern{pattern}.elf"
         command = compile_program(
             args,
-            ["tests/mp_acc_kernel.c", "src/xc_mp_acc.c", "src/xc_acc_mmio.c"],
+            ["tests/mp_acc_kernel.c", "src/reduction/xc_mp_acc.c", "src/reduction/xc_acc_mmio.c"],
             ["-DXCAL_MP_ACC_MIN_WORDS=1", "-DXCAL_MP_ACC_MMIO=1", f"-DXC_KERNEL_PATTERN={pattern}"],
             [],
             program,
@@ -160,7 +160,7 @@ def multipliers(args):
         rows.append(
             dict(
                 pattern=pattern,
-                shapes=4225,
+                shapes=4290,
                 passed=True,
                 seconds=time.monotonic() - started,
                 output_sha256=hashlib.sha256(process.stdout).hexdigest(),
@@ -170,11 +170,11 @@ def multipliers(args):
             )
         )
         (out / "results.json").write_text(json.dumps(rows, indent=2) + "\n")
-        print("AXI_INTEGER_PRODUCTS_PASS", pattern, 4225, flush=True)
+        print("AXI_INTEGER_PRODUCTS_PASS", pattern, 4290, flush=True)
 
 
 def core_cases(args):
-    from test_core import elf_to_hex
+    from elf import elf_to_hex
 
     if args.core is None:
         raise ValueError("core cases require --core")
@@ -238,16 +238,97 @@ def core_cases(args):
             raise ValueError((case, "software and hardware output differ"))
 
 
+def dispatch_cases(args):
+    """Measure dense rectangles and squares, including dispatch boundaries."""
+    from elf import elf_to_hex
+
+    if args.core is None:
+        raise ValueError("dispatch requires --core")
+    receipt = verify_core_receipt(json.loads(args.core_receipt.read_text()))
+    if digest(args.core) != receipt["executable_sha256"]:
+        raise ValueError("CPU simulator differs from its receipt")
+    out = args.output / "dispatch"
+    out.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for pattern in (0, 1):
+        for words in (8, 12, 13, 14, 15, 16, 24, 32, 65):
+            for square in (0, 1):
+                outputs = []
+                for hardware in (0, 1):
+                    program = out / f"p{pattern}_n{words}_s{square}_h{hardware}.elf"
+                    flags = [
+                        f"-DXC_KERNEL_WORDS={words}",
+                        f"-DXC_KERNEL_SQUARE={square}",
+                        f"-DXC_KERNEL_METHOD={hardware}",
+                        f"-DXC_KERNEL_PATTERN={pattern}",
+                        "-DXCAL_MP_ACC_MIN_WORDS=1",
+                        "-DXCAL_DOT_NATIVE=1",
+                    ]
+                    build_command = compile_program(
+                        args,
+                        ["tests/mp_acc_kernel.c", "src/reduction/xc_mp_acc.c"],
+                        flags,
+                        [],
+                        program,
+                        core=True,
+                    )
+                    image, output = program.with_suffix(".hex"), program.with_suffix(".out")
+                    metadata = elf_to_hex(program, image)
+                    command = [
+                        str(args.core.resolve()),
+                        f"+image={image}",
+                        f"+output={output}",
+                        "+max_cycles=100000000",
+                        "+memory_wait=0",
+                    ]
+                    process = subprocess.run(command, capture_output=True, text=True, timeout=120)
+                    program.with_suffix(".log").write_text(process.stdout + process.stderr)
+                    match = re.search(
+                        r"CORE_RESULT exit=0 cycles=(\d+) instret=(\d+)", process.stdout
+                    )
+                    if process.returncode or match is None:
+                        raise ValueError((program.name, process.stdout, process.stderr))
+                    outputs.append(output.read_bytes())
+                    rows.append(
+                        dict(
+                            pattern=pattern,
+                            words=words,
+                            square=square,
+                            hardware=hardware,
+                            cycles=int(match[1]),
+                            instructions=int(match[2]),
+                            metadata=metadata,
+                            output_sha256=digest(output),
+                            simulator_sha256=digest(args.core),
+                            build_command=build_command,
+                            command=command,
+                            program=program.name,
+                        )
+                    )
+                if outputs[0] != outputs[1]:
+                    raise ValueError((pattern, words, square, "product mismatch"))
+                (out / "results.json").write_text(json.dumps(rows, indent=2) + "\n")
+                print(
+                    "PRODUCT_DISPATCH_PASS",
+                    pattern,
+                    words,
+                    square,
+                    rows[-2]["cycles"],
+                    rows[-1]["cycles"],
+                    flush=True,
+                )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("build-core", "multipliers", "core", "all"))
+    parser.add_argument("stage", choices=("build-core", "multipliers", "core", "dispatch", "all"))
     parser.add_argument("--cc", default=os.environ.get("RISCV_CC", "riscv-none-elf-gcc"))
     parser.add_argument("--runner", type=Path)
     parser.add_argument("--core", type=Path)
     parser.add_argument(
         "--core-receipt",
         type=Path,
-        default=ROOT / "results/review/v13/v13_build.json",
+        default=ROOT / "data/reference/cpu_build.json",
         help="Build receipt for this simulator; fresh builds may have a different executable hash",
     )
     parser.add_argument("--cases", default="0,1,2,3,4")
@@ -255,9 +336,8 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "build/calculus-hardware")
     args = parser.parse_args()
     if args.stage == "build-core":
-        prepare_frozen_cpu()
         subprocess.run(
-            [sys.executable, str(ROOT / "tools/evaluate_v5.py"), "--variant", "v13", "build"],
+            [sys.executable, str(ROOT / "tools/build_cpu.py")],
             check=True,
         )
         return
@@ -266,8 +346,8 @@ def main():
     sources = [
         "tests/mp_acc_kernel.c",
         "tests/calculus_core.c",
-        "src/xc_mp_acc.c",
-        "src/xc_acc_mmio.c",
+        "src/reduction/xc_mp_acc.c",
+        "src/reduction/xc_acc_mmio.c",
         "examples/calculus_command.c",
         "examples/heat_pipeline.c",
         "examples/start.S",
@@ -280,7 +360,7 @@ def main():
     sources += [
         p.relative_to(ROOT).as_posix()
         for directory in ("src", "include", "vendor/libbf-2025-06-03")
-        for p in sorted((ROOT / directory).glob("*"))
+        for p in sorted((ROOT / directory).rglob("*"))
         if p.suffix in (".c", ".h")
     ]
     (args.output / "build.json").write_text(
@@ -297,6 +377,8 @@ def main():
         multipliers(args)
     if args.stage in ("core", "all"):
         core_cases(args)
+    if args.stage in ("dispatch", "all"):
+        dispatch_cases(args)
 
 
 if __name__ == "__main__":

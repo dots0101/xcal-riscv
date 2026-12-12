@@ -7,9 +7,12 @@ scalacOptions ++= Seq("-deprecation", "-feature", "-language:reflectiveCalls", "
 Compile / unmanagedSources += baseDirectory.value / "vendor" / "Axi4Lite.scala"
 Compile / resourceGenerators += Def.task {
   val out = (Compile / resourceManaged).value
-  Seq("xc_acc_axi.sv", "xc_acc_unit.sv").map { name =>
+  Seq("xc_acc_axi.sv", "xc_acc_v13_unit.sv").map { name =>
     val dest = out / name
-    IO.copyFile(baseDirectory.value / ".." / ".." / "rtl" / name, dest)
+    val source = baseDirectory.value / ".." / ".." / "rtl" / name
+    if (name == "xc_acc_axi.sv")
+      IO.write(dest, IO.read(source).replace("xc_acc_unit accumulator(", "xc_acc_v13_unit accumulator("))
+    else IO.copyFile(source, dest)
     dest
   }
 }.taskValue

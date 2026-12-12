@@ -155,7 +155,7 @@ def run(args):
     if not args.runner:
         raise ValueError("run requires --runner")
     sys.path.insert(0, str(ROOT))
-    from tools.highprec import integrate
+    from tools.oracles.highprec import integrate
 
     out = args.output
     built = json.loads((out / "build.json").read_text())
