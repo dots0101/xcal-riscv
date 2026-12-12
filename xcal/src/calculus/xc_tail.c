@@ -1489,8 +1489,11 @@ int xc_expression_integrate_weighted_enclosed(xc_mp_context *context, xi *result
         left_numerator && right_numerator && (left_denominator != 1 || right_denominator != 1);
     /* Equal endpoint weights share the transformed Jacobian and opposite
      * weight. Evaluate g(u^q/2)+g(1-u^q/2) under that single factor. */
-    int paired =
-        split && left_numerator == right_numerator && left_denominator == right_denominator;
+    /* Two copies plus the mapping/Jacobian need at most 2*N+32 nodes.
+     * Large regular factors retain the two-piece path and its node budget. */
+    int paired = split && left_numerator == right_numerator &&
+                 left_denominator == right_denominator &&
+                 regular->count <= (XC_EXPRESSION_MAX_NODES - 32) / 2;
     unsigned pieces = split && !paired ? 2 : 1;
     xi_precision p = {context, bits + 96};
     for (unsigned i = 0; i < pieces && !s; ++i) {

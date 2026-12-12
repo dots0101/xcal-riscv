@@ -2,6 +2,7 @@
 #ifndef XC_EXPRESSION_INTERNAL_H
 #define XC_EXPRESSION_INTERNAL_H
 #include "xc_expression.h"
+enum { XC_EXPRESSION_MAX_NODES = 4096 };
 enum {
     EX_NUMBER = 100,
     EX_X,

@@ -26,6 +26,8 @@ static const char *right[] = {"1", "2", "1", "3", "1", "1", "1", "1"};
 typedef struct {
     int which;
     unsigned long calls;
+    acb_t constant;
+    slong constant_precision;
 } integrand;
 static int function(acb_ptr out, const acb_t x, void *argument, slong order, slong precision) {
     integrand *f = argument;
@@ -67,6 +69,11 @@ static int function(acb_ptr out, const acb_t x, void *argument, slong order, slo
         /* QAWS: split at 1/2 and set x=u^2/2 or 1-u^2/2.
          * Combine the two regularized halves in one callback; FLINT gets
          * the same endpoint information as Xcal's structural recognizer. */
+        if (f->constant_precision < precision) {
+            acb_set_ui(f->constant, 2);
+            acb_sqrt(f->constant, f->constant, precision);
+            f->constant_precision = precision;
+        }
         acb_mul(temporary, x, x, precision);
         acb_mul_2exp_si(temporary, temporary, -1);
         acb_mul_ui(out, temporary, 10, precision);
@@ -81,9 +88,7 @@ static int function(acb_ptr out, const acb_t x, void *argument, slong order, slo
             acb_sin(other, other, precision);
             acb_add(out, out, other, precision);
             acb_sqrt_analytic(temporary, temporary, order != 0, precision);
-            acb_set_ui(factor, 2);
-            acb_sqrt(factor, factor, precision);
-            acb_div(factor, factor, temporary, precision);
+            acb_div(factor, f->constant, temporary, precision);
             acb_mul(out, out, factor, precision);
             acb_clear(other);
             acb_clear(factor);
@@ -92,14 +97,17 @@ static int function(acb_ptr out, const acb_t x, void *argument, slong order, slo
     case 7:
         /* The Chebyshev substitution x=(1-cos(pi*u))/2 removes both
          * square-root endpoint weights for any regular factor g(x). */
-        acb_const_pi(temporary, precision);
-        acb_mul(out, temporary, x, precision);
+        if (f->constant_precision < precision) {
+            acb_const_pi(f->constant, precision);
+            f->constant_precision = precision;
+        }
+        acb_mul(out, f->constant, x, precision);
         acb_cos(out, out, precision);
         acb_neg(out, out);
         acb_add_ui(out, out, 1, precision);
         acb_mul_ui(out, out, 5, precision);
         acb_sin(out, out, precision);
-        acb_mul(out, out, temporary, precision);
+        acb_mul(out, out, f->constant, precision);
         break;
     }
     acb_clear(temporary);
@@ -136,7 +144,8 @@ int main(int argc, char **argv) {
     acb_calc_integrate_opt_t options;
     acb_calc_integrate_opt_init(options);
     options->use_heap = 1;
-    integrand f = {which, 0};
+    integrand f = {.which = which};
+    acb_init(f.constant);
     int status = 0;
     for (int i = 0; i < repeats && !status; ++i)
         status = acb_calc_integrate(result, function, &f, a, b, bits + 2, tolerance, options,
@@ -161,6 +170,7 @@ int main(int argc, char **argv) {
     acb_clear(a);
     acb_clear(b);
     acb_clear(result);
+    acb_clear(f.constant);
     flint_cleanup();
 #else
     xc_mp_context context;

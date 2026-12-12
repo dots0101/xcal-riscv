@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { MAX_NODES = 4096, MAX_DEPTH = 64 };
+enum { MAX_NODES = XC_EXPRESSION_MAX_NODES, MAX_DEPTH = 64 };
 typedef struct {
     const char *start, *cursor;
     xc_expression *expression;

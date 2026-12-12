@@ -266,6 +266,24 @@ static void run_contracts(void) {
         CHECK(xc_expression_integrate_enclosed(&c, &result, e, &a, &b, 64, 16, &work) != 0);
         xc_expression_destroy(e);
     }
+    /* Pairing is optional: a regular DAG that fits one substitution must
+     * remain usable when duplicating it would exceed the parser budget.
+     * Sum_{k=1}^1000 (x+k) has integral 501000*pi under the Chebyshev weight. */
+    char large_regular[16384];
+    size_t used = 0;
+    for (unsigned k = 1; k <= 1000; ++k)
+        used += (size_t)snprintf(large_regular + used, sizeof(large_regular) - used,
+                                 k == 1 ? "(x+%u)" : "+(x+%u)", k);
+    e = xc_expression_create(&c, large_regular, NULL);
+    CHECK(e != NULL);
+    CHECK(!xc_expression_integrate_weighted_enclosed(&c, &result, e, -1, 2, -1, 2, 64, 32, &work));
+    bf_const_pi(&x.lower, 256, BF_RNDD);
+    bf_const_pi(&x.upper, 256, BF_RNDU);
+    bf_mul_ui(&x.lower, &x.lower, 501000, 256, BF_RNDD);
+    bf_mul_ui(&x.upper, &x.upper, 501000, 256, BF_RNDU);
+    CHECK(bf_cmp(&result.lower, &x.lower) <= 0 && bf_cmp(&result.upper, &x.upper) >= 0);
+    CHECK(xc_enclosure_meets_accuracy(&c, &result, 64));
+    xc_expression_destroy(e);
     /* A zero-containing interval may meet an absolute target, but cannot
      * establish relative accuracy for an unknown nonzero value. */
     CHECK(!xc_mp_interval_parse(&result, "1e-100", 256));

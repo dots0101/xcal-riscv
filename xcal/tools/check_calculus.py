@@ -16,6 +16,7 @@ import zipfile
 from test_calculus_hardware import products, verify_core_receipt
 from matrix_reference import solution, exact, binary64, bound_checks
 from test_public_modes import public_cases
+from benchmark_calculus import CASES
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -357,7 +358,23 @@ def main():
         print("ELEMENTARY_ABLATIONS_CHECKED 136 executions", flush=True)
     build = read("comparison/build.json")
     comparison = read("comparison/results.json")
-    assert comparison["passed"] and len(comparison["records"]) == 48
+    assert comparison["passed"] and comparison["case_indices"] == list(range(len(CASES)))
+    expected_runs = {
+        (expression, a, b, bits, method, repeats)
+        for expression, a, b in CASES
+        for bits in (128, 512)
+        for method in ("flint", "xcal")
+        for repeats in (1, 3)
+    }
+    assert len(comparison["records"]) == len(expected_runs)
+    assert {
+        tuple(row[key] for key in ("expression", "a", "b", "bits", "method", "repeats"))
+        for row in comparison["records"]
+    } == expected_runs
+    assert len(comparison["comparisons"]) == 2 * len(CASES)
+    assert {(row["expression"], row["bits"]) for row in comparison["comparisons"]} == {
+        (expression, bits) for expression, _, _ in CASES for bits in (128, 512)
+    }
     assert comparison["build_sha256"] == digest(archive.read("comparison/build.json"))
     assert comparison["runner_sha256"] == rv32["runner_sha256"]
     assert build["source_archive_sha256"] == digest(archive.read("comparison/xcal_sources.zip"))
@@ -369,6 +386,9 @@ def main():
             name,
         )
     for row in comparison["records"]:
+        index, bits, repeats = map(int, row["arguments"][:3])
+        assert CASES[index] == (row["expression"], row["a"], row["b"])
+        assert (bits, repeats) == (row["bits"], row["repeats"])
         method = row["method"]
         executable = archive.read("comparison/" + method + ".elf")
         assert digest(executable) == row["executable_sha256"]
@@ -382,7 +402,7 @@ def main():
     guards = list(range(4, 17)) + [32, 64]
     assert comparison["flint_guards"] == guards
     tuning = comparison["flint_tuning"]
-    assert len(tuning) == 12 * len(guards)
+    assert len(tuning) == 2 * len(CASES) * len(guards)
     for row in tuning:
         assert row["method"] == "flint" and row["repeats"] == 1
         assert digest(archive.read("comparison/flint.elf")) == row["executable_sha256"]
@@ -430,7 +450,8 @@ def main():
                 assert row["flint_work_guard"] == best["flint_work_guard"]
                 assert row["arguments"][-1] == str(best["flint_work_guard"])
     print(
-        "CALCULUS_COMPETITORS_CHECKED 48 runs and 180 precision candidates, cold and warm retained",
+        f"CALCULUS_COMPETITORS_CHECKED {len(expected_runs)} runs and {len(tuning)} "
+        "precision candidates, cold and warm retained",
         flush=True,
     )
 
