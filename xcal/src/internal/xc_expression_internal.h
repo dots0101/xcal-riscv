@@ -2,6 +2,7 @@
 #ifndef XC_EXPRESSION_INTERNAL_H
 #define XC_EXPRESSION_INTERNAL_H
 #include "xc_expression.h"
+enum { XC_EXPRESSION_MAX_NODES = 4096 };
 enum {
     EX_NUMBER = 100,
     EX_X,
@@ -38,4 +39,14 @@ int xc_expression_point(xc_mp_context *context, xc_mp_interval *result, const xc
 void xc_expression_point_clear(xc_expression *expression);
 void xc_expression_analytic_clear(xc_expression *expression);
 xc_expression *xc_expression_symmetric_pair(const xc_expression *source);
+/* 0 even, 1 odd, -1 unproved. Parity does not establish domain/convergence. */
+int xc_expression_parity(const xc_expression *source);
+xc_expression *xc_expression_weighted_piece(const xc_expression *source, int numerator,
+                                            unsigned denominator, int other_numerator,
+                                            unsigned other_denominator, int right, int split,
+                                            int paired);
+/* Factor x^(p/q)*(1-x)^(r/s) on (0,1). A null regular factor means that
+ * no admissible fractional weight was proved. Never changes the source DAG. */
+int xc_expression_endpoint_weights(const xc_expression *source, xc_expression **regular,
+                                   int numerator[2], unsigned denominator[2]);
 #endif

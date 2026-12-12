@@ -8,14 +8,14 @@ accumulator connected through CUSTOM-1 instructions or AXI.
 
 Across 63 fixed public Genz/FLINT problems at 128 and 512 relative bits,
 Xcal and FLINT 3.6.0 satisfy every output contract in both matched RV32IM
-builds. Xcal's integration client uses **390,908 bytes of linked text and data,
-94.34% less than FLINT**; matched LTO preserves a 94.79%
+builds. Xcal's integration client uses **410,048 bytes of linked text and data,
+94.06% less than FLINT**; matched LTO preserves a 94.54%
 reduction. At 512 bits, FLINT's cold instruction count is **4.70 times
-Xcal's by geometric mean** (4.67 with LTO). The 128-bit cold ratio
-is 1.451; FLINT leads repeated-call throughput. On the complete clocked
+Xcal's by geometric mean** (4.68 with LTO). The 128-bit cold ratio
+is 1.456; FLINT leads repeated-call throughput. On the complete clocked
 CPU, reusing XACC for integer products
-reduces root-solving cycles by **20.97%** and Gaussian-integration cycles
-by **13.46%**, with identical output bounds.
+reduces root-solving cycles by **21.00%** and Gaussian-integration cycles
+by **13.51%**, with identical output bounds.
 
 The intended use is a small native numerical component whose caller needs an
 error bound: a threshold decision near a root, an integral affected by
@@ -30,6 +30,7 @@ xcal eval 'x-0.1+1e-100' 0.1 128 --both
 xcal differentiate 'sin(x)*log(1+x)' 0.25 128 3 --both
 xcal integrate 'exp(-x*x)' 0 1 128 --both
 xcal integrate '1/sqrt(x)' 0 1 128 --both
+xcal integrate-weighted 'sin(10*x)' -1 2 -1 2 128 --both
 xcal integrate 'sin(x)/x' 0 inf 128 --both
 xcal pv 'exp(x)' -1 1 0 128 --both
 xcal pv-infinity 'x/(1+x*x)' 128 --both
@@ -52,6 +53,12 @@ than a leading sign: `-x^2` means `-(x^2)`. Constants are `pi`, `e` and
 `li` denotes the real logarithmic integral. Each operation checks its real
 domain. Custom C functions supply interval Taylor coefficients through the
 [`xc_taylor_function` contract](../xcal/include/xc_enclosure.h).
+
+`integrate-weighted g p q r s` computes
+`integral_0^1 x^(p/q) (1-x)^(r/s) g(x) dx`, with positive denominators,
+both exponents greater than -1 and a regular factor bounded at the endpoints.
+For example, the command above integrates `sin(10*x)/sqrt(x*(1-x))`.
+Reduced denominators and substitution degrees must be at most `INT32_MAX`.
 
 `pv numerator a b c` integrates `numerator(x)/(x-c)` in the Cauchy principal
 value sense. `pv-infinity` takes the symmetric limit over [-R,R]. Ordinary
@@ -127,6 +134,13 @@ The expression parser creates an opaque, topologically ordered graph. Each
 unary/binary node has its required earlier operands; evaluators rely on that
 construction invariant. Parsing records constant subtrees and polynomial
 degree. Each expression owns reusable point and analytic-disk workspaces.
+Identical subexpressions share one node; addition and multiplication normalize
+operand order before interning. The temporary hash table is freed after
+construction. Substitution copies the graph once in topological order, so a
+shared subtree is neither recomputed at every point nor recursively duplicated.
+Domain checks remain attached: sharing `log(x)` in `log(x)-log(x)` does not
+make negative x valid. Integer powers propagate polynomial degree, allowing
+the Taylor path to stop at the finite degree.
 Constant caches are committed only after a successful evaluation at the new
 precision. Failure leaves them invalid, including when retrying an older
 precision. Taylor arrays are allocated only when that path is selected.
@@ -309,6 +323,47 @@ with enclosures for the pole value and derivatives. Infinite PV pairs
 `f(x)+f(-x)` and proves the paired tail converges. The API reports an unproved
 tail when these structural rules do not apply.
 
+Two details matter at singular endpoints. If a tail bound permits omitting a
+distance delta from a nonzero endpoint b, the working precision must resolve
+`b-delta`; precision based only on the answer can round this coordinate back
+to b. The finite integrator therefore retains the endpoint/cutoff exponent
+gap plus 64 bits. This protects the coordinate while the complete output
+still has to meet the caller's width test. A signed zero radius is valid:
+`-log(1)` can produce -0, which represents the same zero-width disk as +0.
+
+Products of two sine/cosine carriers use the product-to-sum identities.
+Each resulting frequency receives its own integration-by-parts remainder;
+equal frequencies produce an algebraic constant term instead of division by
+zero. Monomial amplitudes carry interval-valued exponents, covering factors
+such as `x*sqrt(x)`. The QUADPACK Fourier problem and all four sine/cosine
+pairings exercise these rules.
+
+The weighted API reduces p/q to lowest terms, then substitutes `t=u^q`:
+`t^(p/q) dt = q*u^(p+q-1) du`. Integrability p/q>-1 makes the new exponent
+a nonnegative integer. With two fractional endpoint weights, splitting at
+1/2 keeps the opposite endpoint factor bounded on each piece. Scaling a half
+interval adds `2^(-1-p/q)` to its Jacobian. The same graph, integrator and
+outward sum handle all pieces. QAGP supplies its interior partition and four
+regular factors; the library derives the substitutions from their exponents.
+
+Ordinary `integrate` also extracts these weights from products, quotients,
+square/cube roots and exact rational powers on [0,1]. It separates the
+regular factor in the expression DAG, so a shared variable inside `sin(x)`
+keeps its original meaning. Rational arithmetic either proves the exponents
+exactly or leaves the general endpoint method in charge. Removed weight
+nodes are absent from the evaluator. Equal left/right weights use one
+transformed factor multiplying `g(u^q/2)+g(1-u^q/2)`, sharing quadrature and
+weight evaluation across the two halves. The ordinary QAWS input therefore
+gets the same regularization as an explicitly weighted call.
+
+Parity is propagated through the expression graph before integration. An even
+integrand on [-a,a] needs one half-interval and a factor of two. A bounded odd
+integrand gives exactly zero. When a whole-interval domain check fails or the
+limits are infinite, ordinary convergence on the positive half must first be
+proved. Consequently neither `1/x` on [-1,1] nor `x/(1+x*x)` on the real line
+becomes an ordinary zero integral. These rules depend on function structure
+and domain, independently of the benchmark identity or reference value.
+
 ## RISC-V arithmetic and the hardware crossover
 
 For an integer A split into 53-bit pieces,
@@ -359,11 +414,11 @@ peripheral. Complete programs also run on the clocked V13 CPU.
 
 | Whole program | Software cycles | CUSTOM-1 cycles | Cycle change |
 |---|---|---|---|
-| Root x^3−2, 1,024 bits | 15,135,406 | 11,961,309 | -20.97% |
-| Gaussian integral, 512 bits | 122,981,614 | 106,428,602 | -13.46% |
-| Finite PV, 256 bits | 77,659,184 | 75,620,667 | -2.62% |
-| Cauchy improper integral, 256 bits | 42,120,793 | 42,119,029 | -0.00% |
-| Coupled heat solve, 7 unknowns | 80,280,398 | 79,530,771 | -0.93% |
+| Root x^3−2, 1,024 bits | 15,138,367 | 11,958,580 | -21.00% |
+| Gaussian integral, 512 bits | 122,922,538 | 106,312,853 | -13.51% |
+| Finite PV, 256 bits | 77,661,026 | 75,586,299 | -2.67% |
+| Cauchy improper integral, 256 bits | 37,059,662 | 37,060,090 | +0.00% |
+| Coupled heat solve, 7 unknowns | 79,923,713 | 79,315,809 | -0.76% |
 
 The hybrid backend must inspect actual limb lengths because constants,
 cancellation and working-precision changes produce different operand sizes
@@ -418,10 +473,10 @@ an independent higher-precision Arb computation for the two oscillatory cases.
 
 | Build | Bits | Both pass | Cold F/X GM | Xcal cold wins | Repeated F/X GM | Xcal repeated wins |
 |---|---|---|---|---|---|---|
-| O3 | 128 | 63/63 | 1.451 | 41/63 | 0.313 | 4/63 |
-| O3 | 512 | 63/63 | 4.697 | 58/63 | 0.631 | 8/63 |
-| O3 + LTO | 128 | 63/63 | 1.416 | 41/63 | 0.306 | 4/63 |
-| O3 + LTO | 512 | 63/63 | 4.666 | 58/63 | 0.627 | 8/63 |
+| O3 | 128 | 63/63 | 1.456 | 41/63 | 0.313 | 4/63 |
+| O3 | 512 | 63/63 | 4.700 | 58/63 | 0.631 | 8/63 |
+| O3 + LTO | 128 | 63/63 | 1.429 | 41/63 | 0.308 | 4/63 |
+| O3 + LTO | 512 | 63/63 | 4.683 | 58/63 | 0.629 | 8/63 |
 
 F/X is FLINT instructions divided by Xcal instructions; values above one
 favor Xcal. GM is the geometric mean. The full [252-row results CSV](PUBLIC_RESULTS.csv)
@@ -431,43 +486,43 @@ With duplicate corner-peak functions counted once (57 unique cases):
 
 | Build | Bits | Both pass | Cold F/X GM | Repeated F/X GM |
 |---|---|---|---|---|
-| O3 | 128 | 57 | 1.305 | 0.294 |
-| O3 | 512 | 57 | 4.081 | 0.614 |
-| O3 + LTO | 128 | 57 | 1.273 | 0.286 |
-| O3 + LTO | 512 | 57 | 4.053 | 0.611 |
+| O3 | 128 | 57 | 1.309 | 0.294 |
+| O3 | 512 | 57 | 4.083 | 0.615 |
+| O3 + LTO | 128 | 57 | 1.283 | 0.288 |
+| O3 + LTO | 512 | 57 | 4.067 | 0.613 |
 
 By public problem family:
 
 | Build | Bits | Family | Both pass | Cold F/X GM | Repeated F/X GM |
 |---|---|---|---|---|---|
-| O3 | 128 | Genz oscillatory | 9 | 1.547 | 0.670 |
-| O3 | 128 | Genz product peak | 9 | 3.015 | 0.550 |
-| O3 | 128 | Genz corner peak | 9 | 3.959 | 0.567 |
-| O3 | 128 | Genz Gaussian | 9 | 1.388 | 0.164 |
+| O3 | 128 | Genz oscillatory | 9 | 1.546 | 0.669 |
+| O3 | 128 | Genz product peak | 9 | 3.059 | 0.554 |
+| O3 | 128 | Genz corner peak | 9 | 3.994 | 0.570 |
+| O3 | 128 | Genz Gaussian | 9 | 1.390 | 0.165 |
 | O3 | 128 | Genz C0 | 9 | 0.804 | 0.179 |
 | O3 | 128 | Genz discontinuous | 9 | 0.983 | 0.176 |
-| O3 | 128 | FLINT examples | 9 | 0.668 | 0.269 |
+| O3 | 128 | FLINT examples | 9 | 0.669 | 0.270 |
 | O3 | 512 | Genz oscillatory | 9 | 3.945 | 1.436 |
-| O3 | 512 | Genz product peak | 9 | 14.575 | 0.817 |
-| O3 | 512 | Genz corner peak | 9 | 17.884 | 0.807 |
-| O3 | 512 | Genz Gaussian | 9 | 6.100 | 0.503 |
+| O3 | 512 | Genz product peak | 9 | 14.616 | 0.819 |
+| O3 | 512 | Genz corner peak | 9 | 17.906 | 0.808 |
+| O3 | 512 | Genz Gaussian | 9 | 6.102 | 0.503 |
 | O3 | 512 | Genz C0 | 9 | 2.140 | 0.405 |
-| O3 | 512 | Genz discontinuous | 9 | 2.384 | 0.384 |
+| O3 | 512 | Genz discontinuous | 9 | 2.383 | 0.384 |
 | O3 | 512 | FLINT examples | 9 | 1.577 | 0.535 |
-| O3 + LTO | 128 | Genz oscillatory | 9 | 1.473 | 0.633 |
-| O3 + LTO | 128 | Genz product peak | 9 | 2.979 | 0.551 |
-| O3 + LTO | 128 | Genz corner peak | 9 | 3.915 | 0.571 |
-| O3 + LTO | 128 | Genz Gaussian | 9 | 1.367 | 0.161 |
-| O3 + LTO | 128 | Genz C0 | 9 | 0.782 | 0.173 |
-| O3 + LTO | 128 | Genz discontinuous | 9 | 0.949 | 0.169 |
-| O3 + LTO | 128 | FLINT examples | 9 | 0.657 | 0.266 |
-| O3 + LTO | 512 | Genz oscillatory | 9 | 3.876 | 1.409 |
-| O3 + LTO | 512 | Genz product peak | 9 | 14.492 | 0.814 |
-| O3 + LTO | 512 | Genz corner peak | 9 | 17.793 | 0.805 |
-| O3 + LTO | 512 | Genz Gaussian | 9 | 6.092 | 0.503 |
-| O3 + LTO | 512 | Genz C0 | 9 | 2.133 | 0.403 |
-| O3 + LTO | 512 | Genz discontinuous | 9 | 2.372 | 0.383 |
-| O3 + LTO | 512 | FLINT examples | 9 | 1.564 | 0.531 |
+| O3 + LTO | 128 | Genz oscillatory | 9 | 1.479 | 0.635 |
+| O3 + LTO | 128 | Genz product peak | 9 | 3.036 | 0.559 |
+| O3 + LTO | 128 | Genz corner peak | 9 | 3.966 | 0.576 |
+| O3 + LTO | 128 | Genz Gaussian | 9 | 1.376 | 0.162 |
+| O3 + LTO | 128 | Genz C0 | 9 | 0.786 | 0.174 |
+| O3 + LTO | 128 | Genz discontinuous | 9 | 0.954 | 0.170 |
+| O3 + LTO | 128 | FLINT examples | 9 | 0.661 | 0.268 |
+| O3 + LTO | 512 | Genz oscillatory | 9 | 3.883 | 1.411 |
+| O3 + LTO | 512 | Genz product peak | 9 | 14.575 | 0.817 |
+| O3 + LTO | 512 | Genz corner peak | 9 | 17.861 | 0.808 |
+| O3 + LTO | 512 | Genz Gaussian | 9 | 6.114 | 0.505 |
+| O3 + LTO | 512 | Genz C0 | 9 | 2.140 | 0.405 |
+| O3 + LTO | 512 | Genz discontinuous | 9 | 2.380 | 0.384 |
+| O3 + LTO | 512 | FLINT examples | 9 | 1.569 | 0.532 |
 
 Cold cost includes a full one-call process. Repeated cost is
 `(three-call instructions - one-call instructions)/2`. Linked size includes
@@ -476,13 +531,13 @@ allocator overhead and retained free blocks. Stack use is separate.
 
 | Build | Method | Text + data bytes | BSS bytes | Median peak heap | Maximum peak heap |
 |---|---|---|---|---|---|
-| O3 | xcal | 390,908 | 396 | 51,104 | 1,693,600 |
+| O3 | xcal | 410,048 | 396 | 51,104 | 1,693,600 |
 | O3 | flint | 6,900,892 | 44,752 | 202,144 | 353,696 |
-| O3 + LTO | xcal | 417,344 | 396 | 51,104 | 1,693,600 |
+| O3 + LTO | xcal | 437,296 | 396 | 51,104 | 1,693,600 |
 | O3 + LTO | flint | 8,015,692 | 44,704 | 200,272 | 355,920 |
 
 These are the integration benchmark executables. The complete software CLI,
-including derivatives, roots, PV and sparse-file commands, occupies 516,176
+including derivatives, roots, PV and sparse-file commands, occupies 536,000
 bytes of text and initialized data. A C application links the functions it uses.
 
 For the 512-bit oscillatory example, Xcal uses 1,693,600 heap bytes
@@ -496,7 +551,10 @@ have separate deployment budgets.
 
 
 The six earlier development integrals remain a regression comparison under
-their original absolute-and-relative contract. The public corpus is the
+their original absolute-and-relative contract. The supporting comparison also
+includes [QAWS under power and Chebyshev substitutions](PUBLIC_BENCHMARK.md#qaws-endpoint-regularization-and-matched-cost),
+with identical RV32 execution and accuracy requirements for Xcal and FLINT.
+The 63-case finite corpus is the
 primary comparison. The evidence archive retains every tuning candidate,
 failed run, complete output, executable, source hash and resource measurement.
 
@@ -517,12 +575,12 @@ The following cost inventory separates eliminated work from remaining mechanisms
 
 | Cost | Mechanism and implementation |
 |---|---|
-| Repeated node evaluation | One high-precision center plus a small outward radius; constant caching; ball values stay inside the quadrature loop. |
+| Repeated node evaluation | Shared subexpressions, one high-precision center plus a small outward radius, and constant caching; ball values stay inside the quadrature loop. |
 | Panel administration | Max-heap selection and directed incremental totals replace repeated full scans; rounding has a separate budget. |
 | Analytic geometry | 77 certified fixed factors and cached disk constants replace repeated roots, powers and divisions. |
 | Rule storage and symmetry | Half-sized node/weight buffers, precision-limited table loads, paired nodes and one weight product per pair. |
 | Integer products | Shared nonzero packing, triangular squares and first-write initialization remove zero tests, duplicate products and redundant clearing. |
-| Repeated-call throughput | FLINT uses compiled callbacks and reusable dynamic rules; Xcal walks a runtime expression graph. Ball arithmetic has already been adopted, so endpoint duplication no longer explains the remaining difference. |
+| Repeated-call throughput | FLINT uses compiled callbacks and reusable dynamic rules; Xcal walks a runtime expression graph. Per-node dispatch supports expressions supplied at runtime and adds work at every quadrature point. Both implementations cache constants and rules. |
 | Oscillatory subdivision | A complex disk containing the real panel includes a larger imaginary extent than a directly bounded thin ellipse. Since sin(ωz) grows exponentially with that extent, the disk proof can require more panels. Complex ellipse/rectangle arithmetic expands the representation, branch rules and proof core. |
 | Peak heap | Retained panel endpoints and errors grow with panel count and precision; a changed relative budget may require refining earlier panels. The heap table measures this separately from code space. |
 | Hardware dispatch | Encoding, transfers and readback compete with integer multiply cost. Measured 13/16/24-word thresholds follow the square/general-product/bus operation counts. |
@@ -543,10 +601,10 @@ Relative to the previous published [65e9bca implementation](https://github.com/d
 
 | Build | Bits | Cold improvement GM | Repeated improvement GM |
 |---|---|---|---|
-| O3 | 128 | 1.553 | 1.597 |
-| O3 | 512 | 1.476 | 1.483 |
-| O3 + LTO | 128 | 1.549 | 1.591 |
-| O3 + LTO | 512 | 1.477 | 1.484 |
+| O3 | 128 | 1.559 | 1.600 |
+| O3 | 512 | 1.477 | 1.484 |
+| O3 + LTO | 128 | 1.562 | 1.602 |
+| O3 + LTO | 512 | 1.482 | 1.489 |
 
 
 [Arb](https://arxiv.org/abs/1802.07942) establishes general rigorous integration;
@@ -583,11 +641,97 @@ software and actual AXI executions agree byte for byte. A smaller case runs
 on the complete clocked CPU.
 
 The certified solver tests its requested componentwise backward-error bound
-at each iterate. The ordinary PCG API uses its normwise residual criterion;
+at each iterate. If the computed row bounds are `u_i`, acceptance requires
+`max_i u_i <= tolerance`. One row with `u_i > tolerance` already prevents
+that certificate from passing, so rejected iterates stop checking at the
+first such row. A successful certificate still covers every row. The
+acceptance condition and first accepted iterate are unchanged. An interrupted
+check returns infinite bounds; when the inner normwise criterion ends a solve,
+the complete certificate is computed before refinement uses it.
+
+Refinement changes the right-hand side and correction vector while leaving
+the matrix unchanged. The diagonal and IC(0) factors occupy workspace outside
+the iteration vectors, so correction solves reuse them. Updated solution
+entries are checked for finiteness in the update loop, avoiding another vector
+pass. The ordinary PCG API uses its normwise residual criterion;
 both call the same iteration implementation. The adaptive residual verifier
 first tries an ordinary-FMA error bound and uses exact accumulation when that
 bound is insufficient. This preserves the cheaper path when it can establish
 the requested certificate.
+
+## Applications and public data
+
+The earlier applications still link the current `libxcal.a`. Their common
+path is the binary64 scalar/vector API, whole-row exact reductions, the
+shared CSR solver and its software or XACC backend. The enclosed heat-source
+example connects arbitrary-precision calculus to that same solver.
+
+| Application | Current executable coverage |
+|---|---|
+| Exact dot products and cancellation | Case 0 of `refine_bench.c`; complete AXI execution |
+| Dense matrix multiplication | Case 1, an 8×8×16 product; complete AXI execution |
+| Finite-element mass matrix | Case 2, nine coupled integrals; complete AXI execution |
+| Jacobian, divergence and curl | Case 3; complete AXI execution |
+| Singular, principal-value and infinite vector integrals | Cases 4–6; complete AXI execution |
+| Variable-conductivity heat equation | Case 7, assembly and PCG; complete AXI execution |
+| Enclosed source → sparse solve → temperature bound | `heat-pipeline`, 7–4,095 unknowns on host, RV32 software and AXI |
+| External engineering matrices | `xcal solve` and `xcal verify`, detailed below |
+
+The eight binary64 application cases produce the same output bytes as their
+retained software references across 14 AXI runs. Their quadrature error
+estimates remain estimates; the arbitrary-precision enclosure API and exact
+residual certificate provide the stronger guarantees described above.
+
+| SuiteSparse matrix | Unknowns / nonzeros | RHS | Current componentwise backward-error upper bound |
+|---|---|---|---|
+| [HB/1138_bus](https://sparse.tamu.edu/HB/1138_bus), power network | 1,138 / 4,054 | benchmark ones | 7.10347e-9 |
+| [Schmid/thermal1](https://sparse.tamu.edu/Schmid/thermal1), heat transfer | 82,654 / 574,458 | original supplied RHS | 3.40774e-9 |
+| [HB/bcsstk18](https://sparse.tamu.edu/HB/bcsstk18), structural stiffness | 11,948 / 149,090 | benchmark ones | 9.13780e-9 |
+| [AMD/G2_circuit](https://sparse.tamu.edu/AMD/G2_circuit), circuit simulation | 150,102 / 726,674 | benchmark ones | 1.94692e-9 |
+
+All four systems are solved completely on host, standard RV32IM and RV32IM
+with the actual Chisel/AXI RTL. Each target run starts with a zero solution,
+loads the matrix and RHS, constructs its preconditioner, executes PCG and
+refinement, certifies the result and writes every solution entry. MatrixMarket
+import only converts the input format. The target performs all numerical work.
+Every solution bit and certificate agrees across the three backends.
+
+The 30 file workflows comprise 12 complete solves, 12 separate residual
+verifications and six negative controls using corrupted solutions or a
+finite-precision false-zero residual. An independent exact-rational oracle
+recomputes every CSR row. The complete target-solve receipts are:
+
+| Complete solve | RV32 software instructions | RV32 AXI instructions | AXI peripheral clocks |
+|---|---:|---:|---:|
+| 1138_bus | 1,301,664,931 | 344,725,909 | 53,589,029 |
+| thermal1 | 512,824,134,545 | 138,785,994,048 | 28,522,661,726 |
+| bcsstk18 | 163,228,198,727 | 42,765,837,398 | 13,240,417,523 |
+| G2_circuit | 892,418,542,172 | 229,978,509,000 | 40,690,562,980 |
+
+Instruction counts include target input parsing, preconditioner construction,
+all iterations, certification and output. Peripheral clocks count only the
+AXI simulation; they are not total CPU cycles. The clocked-CPU measurements
+above supply that separate metric. Independent target simulations run
+concurrently, so their host wall times are not speed comparisons.
+
+The sparse solver uses PCG with Jacobi or IC(0), so its mathematical contract
+requires a symmetric positive-definite system. Residual verification accepts
+general square CSR matrices. `G2_circuit` supplies a large SPD circuit test;
+this does not extend PCG to arbitrary nonsymmetric modified-nodal systems.
+The reported backward errors bound equation consistency. A forward solution
+error additionally needs a condition or inverse bound, as the coupled heat
+example supplies explicitly.
+
+The certified solver needs `(6 + 2*(max_refinements != 0))*n` double words,
+plus `nnz` words only for IC(0). Each working vector is assigned before use,
+so the CLI allocates this workspace without clearing it. The initial solution
+is still initialized because PCG reads it. A poisoned-workspace contract
+checks this distinction.
+
+Historical full thermal target execution and binary64 software/hardware
+comparisons retain their [measured source revision](https://github.com/dots0101/xcal-riscv/blob/b4032e7d2b696028fc30cc491c06be194886ed3d/docs/REPORT.md).
+They establish those executions at that revision. Current performance tables
+use the current binaries and are audited separately.
 
 ## Validation, reproduction and course connection
 
@@ -597,7 +741,11 @@ includes 299 host cases at 128/256/512 bits, 113 RV32 software cases and 113 AXI
 cases; five C API contracts; 6,912 point-enclosure checks against higher-precision
 directed references; 6,331 elementary checks against independent
 upstream algorithms; 1,024 square patterns and sign/alias arithmetic checks;
-18 heat-pipeline runs; serial and parallel RTL handshake/rounding tests; eight application workloads over 14 AXI runs; and 20
+18 heat-pipeline runs; 258 public-mode checks covering the nine primary
+QUADPACK problems, six oscillatory/analytic regressions, twelve rational-weight
+cases, their twelve ordinary-expression counterparts and four parity cases
+at 128/512 bits on three backends;
+serial and parallel RTL handshake/rounding tests; eight application workloads over 14 AXI runs; and 30
 external matrix-file workflows. Matrix residuals
 are checked row by row with exact rational arithmetic, including corrupted
 solutions and false-zero controls. Linux GCC and Clang CI also run AVX2,
@@ -620,6 +768,37 @@ the official emulator. Complete CPU measurements identify the project's V13
 CPU explicitly. The [FIR](https://hackmd.io/@sysprog/BkjGdD4xme) and
 [GQA](https://hackmd.io/@sysprog/BkOA-0Ug7g) specifications provide comparable
 examples of workload, correctness, competitor and whole-system requirements.
+
+The FIR, GQA and branch-prediction pages specify targets. RTMux also publishes
+completed development, including board boot logs and merged upstream fixes.
+The comparison distinguishes those achieved results from assignment targets:
+
+| Current project specification | Required comparative evidence | Corresponding Xcal evidence |
+|---|---|---|
+| [FIR](https://hackmd.io/@sysprog/BkjGdD4xme) | Exact fixed filter, published eligible hardware search, matched ASIC area and complete-system speed targets | Exact products, public software comparator, cold/repeated measurements and complete-CPU tests; Xcal's FPGA figures do not substitute for FIR's ASIC target |
+| [GQA](https://hackmd.io/@sysprog/BkOA-0Ug7g) | Bit-identical attention, head/KV reuse, phase ablations and AXI latency/shape tests | Bit-identical software/hardware outputs, arithmetic ablations, actual AXI runs and shared-library applications; different workloads have no common speedup ranking |
+| [Branch prediction](https://hackmd.io/@sysprog/rkmR3SVxXl) | Matched VexRiscv baseline, 4 KiB predictor budget and Dhrystone/DureMark/CoreMark | Pinned compiler/ISA/runner, same precision contract, complete public corpus and clocked CPU results |
+| [RTMux development](https://hackmd.io/@sysprog/B116pQNgXx), achieved work | Milk-V Duo support, SpacemiT K3 boot debugging, page-table/cache/DMA analysis and merged fixes | Xcal provides the numerical library, current course AXI interface, official rv32emu execution and full CPU RTL measurements; RTMux additionally demonstrates physical-board operation and adoption in another maintained project |
+
+RTMux's [Milk-V support PR #9](https://github.com/rtmux/rtmux/pull/9) and
+[guard-page allocation fix #59](https://github.com/rtmux/rtmux/pull/59) were
+merged on December 4, 2026; its [bounded directory-read fix #64](https://github.com/rtmux/rtmux/pull/64)
+was merged on December 6. These are concrete engineering results. Xcal's
+distinct evidence is the derivation and independent checking of numerical
+bounds, matched public numerical comparisons, and reuse across calculus and
+complete solver applications. Board bring-up and numerical-algorithm results
+have no shared throughput metric, so the comparison does not assign a class
+ranking from unrelated speedup figures.
+
+Xcal's comparative advance is a compact certified real-calculus deployment
+and lower cold instruction cost on the specified public RV32IM workload,
+with measured accumulator reuse. FLINT is faster for repeated integration
+and difficult oscillation in this corpus. The cost analysis
+above identifies the expression-dispatch, analytic-domain and storage
+mechanisms behind that result. This is a concrete topic-registration case
+with source, experiments and an English report. The course's personally
+voiced presentation, recorded defense and instructor registration remain
+separate submission requirements.
 
 The [development log](DEVELOPMENT.md) records implementation decisions and
 the measurements that tested them. AI assisted implementation, testing and

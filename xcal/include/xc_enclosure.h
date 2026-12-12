@@ -31,7 +31,9 @@ typedef struct {
     int unique_root;
 } xc_enclosure_work;
 
-/* Order zero evaluates f; order k evaluates its kth derivative. Accuracy is
+/* Enclosed operations keep their input intervals for adaptive evaluation;
+ * result storage must be distinct from inputs and endpoints.
+ * Order zero evaluates f; order k evaluates its kth derivative. Accuracy is
  * checked after all arithmetic, with automatic working-precision increases. */
 int xc_evaluate_enclosed(xc_mp_context *context, xc_mp_interval *result,
                          xc_taylor_function function, void *user_data, const xc_mp_interval *x,

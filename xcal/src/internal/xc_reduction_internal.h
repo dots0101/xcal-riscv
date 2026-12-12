@@ -4,9 +4,6 @@
 #include "xc_acc.h"
 #if defined(XCAL_DOT_MMIO) && XCAL_DOT_MMIO
 #include "xc_acc_mmio.h"
-#ifndef XCAL_MMIO_BASE
-#define XCAL_MMIO_BASE UINT32_C(0x60000000)
-#endif
 #endif
 
 /* One uninterrupted reduction. No user callback runs while device state is
@@ -18,7 +15,7 @@ typedef struct {
 static inline void xc_reduction_begin(xc_reduction *r) {
 #if defined(XCAL_DOT_MMIO) && XCAL_DOT_MMIO
     (void)r;
-    xc_mmio_clear((xc_acc_mmio){(volatile uint32_t *)(uintptr_t)XCAL_MMIO_BASE});
+    xc_mmio_clear(xc_mmio_device());
 #elif defined(__riscv) && defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
     (void)r;
     xc_acc_hw_clear();
@@ -29,8 +26,7 @@ static inline void xc_reduction_begin(xc_reduction *r) {
 static inline void xc_reduction_product(xc_reduction *r, double a, double b) {
 #if defined(XCAL_DOT_MMIO) && XCAL_DOT_MMIO
     (void)r;
-    xc_mmio_product((xc_acc_mmio){(volatile uint32_t *)(uintptr_t)XCAL_MMIO_BASE},
-                    xc_double_bits(a), xc_double_bits(b));
+    xc_mmio_product(xc_mmio_device(), xc_double_bits(a), xc_double_bits(b));
 #elif defined(__riscv) && defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
     (void)r;
     xc_acc_hw_product(xc_double_bits(a), xc_double_bits(b));
@@ -41,8 +37,7 @@ static inline void xc_reduction_product(xc_reduction *r, double a, double b) {
 static inline double xc_reduction_round(xc_reduction *r, enum xc_round mode) {
 #if defined(XCAL_DOT_MMIO) && XCAL_DOT_MMIO
     (void)r;
-    return xc_bits_double(
-        xc_mmio_round((xc_acc_mmio){(volatile uint32_t *)(uintptr_t)XCAL_MMIO_BASE}, mode, NULL));
+    return xc_bits_double(xc_mmio_round(xc_mmio_device(), mode, NULL));
 #elif defined(__riscv) && defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
     (void)r;
     uint32_t lo, hi;

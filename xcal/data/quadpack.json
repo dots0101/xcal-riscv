@@ -1,0 +1,16 @@
+{
+  "source": "https://github.com/jacobwilliams/quadpack/blob/ab42d50794280a8e7996f2ee4cda1f8753dfde5b/test/quadpack_test_module.F90",
+  "selection": "Every primary test_qag, test_qagi, test_qagp, test_qags, test_qawc, test_qawf, test_qawo, test_qaws and test_qng problem in the pinned module; one mathematical problem per routine, not repeated rule settings.",
+  "contract": "Full enclosure width meets both absolute and relative 2^-bits requirements. Independent high-precision analytic references replace upstream rounded decimal answers.",
+  "cases": [
+    {"id": "qag", "kind": "finite oscillatory", "arguments": ["integrate", "2/(2+sin(10*pi*x))", "0", "1"], "reference": "2/sqrt(3)"},
+    {"id": "qagi", "kind": "improper algebraic/logarithmic", "arguments": ["integrate", "sqrt(x)*log(x)/((x+1)*(x+2))", "0", "inf"], "reference": "sqrt(2)*pi*log(2)"},
+    {"id": "qagp", "kind": "two supplied interior singularities", "original": "integral_0^1 abs(x-1/7)^(-1/4)*abs(x-2/3)^(-11/20) dx", "program": "split-integral", "reference": "Beta and Gauss hypergeometric antiderivatives", "normalization": "Split at 1/7, 17/42 and 2/3; orient each interval from its singular endpoint and scale it onto [0,1]. The four calls and outward sum execute in the C example on the target."},
+    {"id": "qags", "kind": "endpoint algebraic singularity", "arguments": ["integrate", "1/sqrt(x)", "0", "1"], "reference": "2"},
+    {"id": "qawc", "kind": "Cauchy principal value", "arguments": ["pv", "1/(x*x+0.0001)", "-1", "1", "0.5"], "reference": "(log(1/3)-100*atan(100))/0.2501"},
+    {"id": "qawf", "kind": "infinite oscillatory with endpoint singularity", "arguments": ["integrate", "sin(8*x)*sin(50*x)/(x*sqrt(x))", "0", "inf"], "reference": "sqrt(29*pi)-sqrt(21*pi)"},
+    {"id": "qawo", "kind": "finite oscillatory/logarithmic", "arguments": ["integrate", "exp(-x)*log(x)*cos(10*x)", "0", "1"], "reference": "Re((EulerGamma+log(c)-Ei(c))/c), c=-1+10i"},
+    {"id": "qaws", "kind": "two algebraic endpoint singularities", "arguments": ["integrate", "sin(10*x)/sqrt(x*(1-x))", "0", "1"], "reference": "pi*sin(5)*J_0(5)"},
+    {"id": "qng", "kind": "finite smooth", "arguments": ["integrate", "exp(x)/(1+x*x)", "0", "1"], "reference": "Exponential-integral antiderivative"}
+  ]
+}

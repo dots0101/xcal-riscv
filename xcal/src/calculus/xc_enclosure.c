@@ -372,9 +372,9 @@ static int panels_refresh(panel_sum *sum, panel *panels, size_t count, xc_taylor
                  BF_ST_MEM_ERROR;
     return status ? status : panels_sum(sum, panels, count, p);
 }
-int xc_integrate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function f, void *arg,
-                          const bf_t *a, const bf_t *b, limb_t bits, size_t capacity,
-                          xc_enclosure_work *work) {
+static int integrate(xc_mp_context *context, xi *result, xc_taylor_function f, void *arg,
+                     const bf_t *a, const bf_t *b, limb_t bits, size_t capacity,
+                     limb_t minimum_bits, xc_enclosure_work *work) {
     if (!context || !result || !f || !a || !b || !work || !capacity || bits < 2 ||
         bits > BF_PREC_MAX - 256 || capacity > SIZE_MAX / sizeof(panel) || !bf_is_finite(a) ||
         !bf_is_finite(b))
@@ -382,16 +382,20 @@ int xc_integrate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function
     memset(work, 0, sizeof(*work));
     bf_set_nan(&result->lower);
     bf_set_nan(&result->upper);
+    xi_precision p = {context, bits + 64};
+    if (p.bits < minimum_bits)
+        p.bits = minimum_bits;
+    /* Equal lower endpoints can still have different upper endpoints. The
+     * bounds wrapper needs this precision for their uncertainty correction. */
+    work->working_bits = p.bits;
     if (bf_cmp(a, b) == 0)
         return xi_integer(result, 0);
     int reverse = bf_cmp(a, b) > 0;
-    xi_precision p = {context, bits + 64};
     unsigned order = bits <= 64 ? 32 : bits <= 160 ? 64 : bits <= 640 ? 128 : 256;
     if (f != xc_expression_taylor && order > 128)
         order = 128;
     order += (order & 1);
     work->order = order;
-    work->working_bits = p.bits;
     size_t allocated = capacity < 16 ? capacity : 16;
     panel *panels = malloc(allocated * sizeof(*panels));
     if (!panels)
@@ -583,13 +587,18 @@ int xc_integrate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function
     free(panels);
     return s;
 }
-int xc_integrate_enclosed_bounds(xc_mp_context *context, xi *result, xc_taylor_function f,
-                                 void *arg, const xi *a, const xi *b, limb_t bits, size_t capacity,
-                                 xc_enclosure_work *work) {
+int xc_integrate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function f, void *arg,
+                          const bf_t *a, const bf_t *b, limb_t bits, size_t capacity,
+                          xc_enclosure_work *work) {
+    return integrate(context, result, f, arg, a, b, bits, capacity, 0, work);
+}
+int xi_integrate_bounds(xc_mp_context *context, xi *result, xc_taylor_function f, void *arg,
+                        const xi *a, const xi *b, limb_t bits, size_t capacity, limb_t minimum_bits,
+                        xc_enclosure_work *work) {
     if (!a || !b || !xi_valid(a) || !xi_valid(b) || bits < 2 || bits > BF_PREC_MAX / 4)
         return BF_ST_INVALID_OP;
-    int s = xc_integrate_enclosed(context, result, f, arg, &a->lower, &b->lower, bits + 8, capacity,
-                                  work);
+    int s = integrate(context, result, f, arg, &a->lower, &b->lower, bits + 8, capacity,
+                      minimum_bits, work);
     if (s)
         return s;
     xi_precision p = {context, work->working_bits};
@@ -619,6 +628,11 @@ int xc_integrate_enclosed_bounds(xc_mp_context *context, xi *result, xc_taylor_f
     xc_mp_interval_clear(&range);
     xc_mp_interval_clear(&correction);
     return s;
+}
+int xc_integrate_enclosed_bounds(xc_mp_context *context, xi *result, xc_taylor_function f,
+                                 void *arg, const xi *a, const xi *b, limb_t bits, size_t capacity,
+                                 xc_enclosure_work *work) {
+    return xi_integrate_bounds(context, result, f, arg, a, b, bits, capacity, 0, work);
 }
 static int interval_sign(const xi *a) {
     if (!xi_valid(a))

@@ -26,6 +26,8 @@ CASES = [
     ("sin(x*x)", "0", "3"),
     ("1/(1+25*x*x)", "-1", "1"),
     ("exp(sin(x))*log(1+x*x)", "0", "1"),
+    ("sin(10*x)/sqrt(x*(1-x))", "0", "1"),
+    ("pi*sin(5*(1-cos(pi*x)))", "0", "1"),
 ]
 
 
@@ -162,6 +164,7 @@ def run(args):
     runner = args.runner.resolve()
     report = dict(
         passed=False,
+        case_indices=args.cases,
         runner_sha256=digest(runner),
         build_sha256=digest(out / "build.json"),
         metric="rv32emu retired instructions",
@@ -179,10 +182,20 @@ def run(args):
 
     for bits in map(int, args.bits.split(",")):
         for index, (expression, a, b) in enumerate(CASES):
-            reference = integrate(expression, a, b, digits=bits // 3 + 80).report
-            rl, rh = Fraction(reference["exact_lower_bound"]), Fraction(
-                reference["exact_upper_bound"]
-            )
+            if index not in args.cases:
+                continue
+            if index >= 6:
+                from flint import ctx
+                from test_public_modes import rational, reference as public_reference
+
+                with ctx.workprec(bits + 512):
+                    value = public_reference("qaws")
+                    rl, rh = rational(value.lower()), rational(value.upper())
+            else:
+                reference = integrate(expression, a, b, digits=bits // 3 + 80).report
+                rl, rh = Fraction(reference["exact_lower_bound"]), Fraction(
+                    reference["exact_upper_bound"]
+                )
 
             def execute(method, repeats, guard=None):
                 program = out / (method + ".elf")
@@ -308,9 +321,13 @@ def main():
     )
     parser.add_argument("--runner", type=Path)
     parser.add_argument("--bits", default="128,512")
+    parser.add_argument("--cases", default=",".join(map(str, range(len(CASES)))))
     parser.add_argument("--timeout", type=float, default=1800)
     parser.add_argument("--output", type=Path, default=ROOT / "build/calculus-comparison")
     args = parser.parse_args()
+    args.cases = list(map(int, args.cases.split(",")))
+    if not args.cases or any(i < 0 or i >= len(CASES) for i in args.cases):
+        parser.error("invalid case index")
     args.output = args.output.resolve()
     if args.stage in ("build", "all"):
         build(args)

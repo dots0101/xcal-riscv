@@ -12,7 +12,10 @@ the generated RTL and links it to the official rv32emu process.
 Instantiate `new xcal.XaccPeripheral(base)` and connect its `io` to a slave
 port of the SoC's existing AXI interconnect. Use a free, 64-byte-aligned base
 address; the standalone Xcal platform uses `0x60000000`. Reserve a page in
-the address decoder, and configure `XCAL_MMIO_BASE` in the C driver to match.
+the address decoder, and compile the library with `XCAL_MMIO_BASE` set to
+match. Both binary64 reduction and multiprecision products use this address.
+The supplied standalone rv32emu adapter maps the default address; relocating
+the peripheral in another SoC also requires that SoC's matching address map.
 The course bundle does not carry AWPROT/ARPROT, and this device does not require
 them. It accepts separate AW and W handshakes in either order. The write
 response for a command occurs only when that command completes.

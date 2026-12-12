@@ -42,7 +42,7 @@ typedef struct {
 #endif
 } product_backend;
 #ifdef XCAL_MP_ACC_MMIO
-#define PRODUCT_DEVICE ((xc_acc_mmio){(volatile uint32_t *)(uintptr_t)UINT32_C(0x60000000)})
+#define PRODUCT_DEVICE xc_mmio_device()
 #endif
 static inline void product_begin(product_backend *device) {
 #ifdef XCAL_MP_ACC_MMIO
@@ -111,6 +111,11 @@ void xc_mp_acc_product(uint32_t *result, const uint32_t *a, uint32_t an, const u
      * product loop has no per-product zero test. */
     unsigned xn = pack(x, a, an);
     unsigned yn = square ? xn : pack(y, b, bn);
+    if (!xn || !yn) {
+        for (unsigned i = 0; i < an + bn; ++i)
+            result[i] = 0;
+        return;
+    }
     product_backend device;
     product_begin(&device);
     for (unsigned i = 0; i < xn; ++i) {

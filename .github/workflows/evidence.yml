@@ -69,6 +69,9 @@ jobs:
       - name: Check the coupled calculus and sparse-solver pipeline
         working-directory: xcal
         run: /tmp/xcal-oracles/bin/python tools/test_heat_pipeline.py --exe build/ci/heat-pipeline --output build/ci/heat-results.json
+      - name: Check the complete primary QUADPACK corpus and oscillatory regressions
+        working-directory: xcal
+        run: /tmp/xcal-oracles/bin/python tools/test_public_modes.py --exe build/ci/xcal --split-exe build/ci/split-integral --output build/ci/public-modes.json
       - name: Build with memory and undefined-behavior checks
         if: ${{ !cancelled() }}
         run: |
@@ -83,3 +86,7 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: xcal
         run: /tmp/xcal-oracles/bin/python tools/test_heat_pipeline.py --exe build/sanitized/heat-pipeline --output build/sanitized/heat-results.json
+      - name: Exercise singular and oscillatory integration with sanitizers
+        if: ${{ !cancelled() }}
+        working-directory: xcal
+        run: /tmp/xcal-oracles/bin/python tools/test_public_modes.py --exe build/sanitized/xcal --split-exe build/sanitized/split-integral --bits 128 --output build/sanitized/public-modes.json

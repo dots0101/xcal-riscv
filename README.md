@@ -6,14 +6,14 @@ and one command return checked lower and upper bounds on a host or RV32IM.
 
 Across 63 fixed public Genz/FLINT problems at 128 and 512 relative bits,
 Xcal and FLINT 3.6.0 satisfy every output contract in both matched RV32IM
-builds. Xcal's integration client uses **390,908 bytes of linked text and data,
-94.34% less than FLINT**; matched LTO preserves a 94.79%
+builds. Xcal's integration client uses **410,048 bytes of linked text and data,
+94.06% less than FLINT**; matched LTO preserves a 94.54%
 reduction. At 512 bits, FLINT's cold instruction count is **4.70 times
-Xcal's by geometric mean** (4.67 with LTO). The 128-bit cold ratio
-is 1.451; FLINT leads repeated-call throughput. On the complete clocked
+Xcal's by geometric mean** (4.68 with LTO). The 128-bit cold ratio
+is 1.456; FLINT leads repeated-call throughput. On the complete clocked
 CPU, reusing XACC for integer products
-reduces root-solving cycles by **20.97%** and Gaussian-integration cycles
-by **13.46%**, with identical output bounds.
+reduces root-solving cycles by **21.00%** and Gaussian-integration cycles
+by **13.51%**, with identical output bounds.
 
 The [public comparison](docs/REPORT.md#public-comparison) includes every case,
 cold and repeated calls, memory measurements and matched LTO builds.
@@ -38,6 +38,7 @@ cmake --build xcal/build/library-host --parallel 4
 ctest --test-dir xcal/build/library-host --output-on-failure
 xcal/build/library-host/xcal integrate 'exp(-x*x)' 0 1 128 --both
 xcal/build/library-host/xcal integrate '1/sqrt(x)' 0 1 128 --both
+xcal/build/library-host/xcal integrate 'sin(10*x)/sqrt(x*(1-x))' 0 1 128 --both
 xcal/build/library-host/xcal pv 'exp(x)' -1 1 0 128 --both
 xcal/build/library-host/xcal root 'x^3-2' 1 2 128 --both
 ```
@@ -62,8 +63,12 @@ independent FLINT enclosures. Python, SymPy and FLINT are development tools;
 the target library uses pinned libbf, musl routines and newlib.
 
 The library also exposes binary64 vector/matrix operations and the sparse-file
-`solve`/`verify` commands. Earlier power-system, thermal and hardware-ablation
-experiments remain available at their [measured revision](https://github.com/dots0101/xcal-riscv/blob/b4032e7d2b696028fc30cc491c06be194886ed3d/docs/REPORT.md).
+`solve`/`verify` commands. The [application inventory](docs/REPORT.md#applications-and-public-data)
+includes the current power-network, thermal, structural and 150,102-unknown
+circuit datasets, with the execution scope of each result. The
+[coverage inventory](docs/PUBLIC_BENCHMARK.md#public-coverage-outside-the-performance-corpus)
+also records the nine primary QUADPACK problems and public suites outside
+the performance claim.
 
 ## Attribution
 

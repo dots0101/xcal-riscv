@@ -1,7 +1,10 @@
-# Xcal version 1.0 — normative design contract
+# Xcal CUSTOM-0 fixed-point and limb instructions
 
-Xcal is a non-standard, stateless RV32 integer-register extension for numerical
-calculus. It supports arbitrary input data, not a particular expression.
+This document specifies the stateless CUSTOM-0 unit retained by the RV32 CPU.
+The current calculus library uses the [CUSTOM-1 exact accumulator](XACC_SPEC.md)
+for multiprecision products; its numerical API and software stack are described
+in the [project report](../docs/REPORT.md). CUSTOM-0 provides the fixed-point
+and unsigned-limb operations below for callers that select this CPU feature.
 
 ## Encoding
 
