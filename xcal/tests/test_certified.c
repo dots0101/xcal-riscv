@@ -81,9 +81,26 @@ static void attainable_certificate(void) {
                                      &result) == XC_OK);
     assert(result.iterations == 0);
 }
+static void late_row_failure(void) {
+    size_t row[] = {0, 1, 2, 3}, column[] = {0, 1, 2};
+    double value[] = {1, 1, 1}, b[] = {0, 1, 2}, x[] = {0, 1, 0}, work[18];
+    xc_csr_matrix a = {3, 3, row, column, value};
+    xc_certified_result result;
+    /* Two rows already satisfy the equation. The final row must prevent
+     * acceptance of the initial guess, and all rows must pass on return. */
+    assert(xc_sparse_solve_certified(&a, b, x, XC_JACOBI, 1e-12, 1, 0, work, 18, &result) == XC_OK);
+    assert(result.iterations == 1 && x[0] == 0 && x[1] == 1 && x[2] == 2);
+    xc_solution_certificate complete;
+    assert(xc_verify_solution(&a, b, x, &complete) == XC_OK);
+    assert(result.certificate.residual_inf_upper == complete.residual_inf_upper);
+    assert(result.certificate.componentwise_backward_error_upper ==
+           complete.componentwise_backward_error_upper);
+    assert(result.certificate.worst_row == complete.worst_row);
+}
 int main(void) {
     shared_jacobi_core();
     attainable_certificate();
+    late_row_failure();
     size_t row[] = {0, 1}, column[] = {0};
     double value[] = {0x1.0000000000001p0};
     double b[] = {1}, x[] = {0x1.ffffffffffffep-1}, work[9];
