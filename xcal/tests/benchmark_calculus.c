@@ -12,10 +12,16 @@ size_t xcal_heap_high_water(void);
 #include "xc_expression.h"
 #endif
 
-static const char *expressions[] = {"exp(-x*x)", "log(x)",       "1/(1+x*x)",
-                                    "sin(x*x)",  "1/(1+25*x*x)", "exp(sin(x))*log(1+x*x)"};
-static const char *left[] = {"0", "0.5", "0", "0", "-1", "0"};
-static const char *right[] = {"1", "2", "1", "3", "1", "1"};
+static const char *expressions[] = {"exp(-x*x)",
+                                    "log(x)",
+                                    "1/(1+x*x)",
+                                    "sin(x*x)",
+                                    "1/(1+25*x*x)",
+                                    "exp(sin(x))*log(1+x*x)",
+                                    "sin(10*x)/sqrt(x*(1-x))",
+                                    "pi*sin(5*(1-cos(pi*x)))"};
+static const char *left[] = {"0", "0.5", "0", "0", "-1", "0", "0", "0"};
+static const char *right[] = {"1", "2", "1", "3", "1", "1", "1", "1"};
 #ifdef USE_FLINT
 typedef struct {
     int which;
@@ -57,6 +63,44 @@ static int function(acb_ptr out, const acb_t x, void *argument, slong order, slo
         acb_log_analytic(temporary, temporary, order != 0, precision);
         acb_mul(out, out, temporary, precision);
         break;
+    case 6:
+        /* QAWS: split at 1/2 and set x=u^2/2 or 1-u^2/2.
+         * Combine the two regularized halves in one callback; FLINT gets
+         * the same endpoint information as Xcal's structural recognizer. */
+        acb_mul(temporary, x, x, precision);
+        acb_mul_2exp_si(temporary, temporary, -1);
+        acb_mul_ui(out, temporary, 10, precision);
+        acb_sin(out, out, precision);
+        acb_neg(temporary, temporary);
+        acb_add_ui(temporary, temporary, 1, precision);
+        {
+            acb_t other, factor;
+            acb_init(other);
+            acb_init(factor);
+            acb_mul_ui(other, temporary, 10, precision);
+            acb_sin(other, other, precision);
+            acb_add(out, out, other, precision);
+            acb_sqrt_analytic(temporary, temporary, order != 0, precision);
+            acb_set_ui(factor, 2);
+            acb_sqrt(factor, factor, precision);
+            acb_div(factor, factor, temporary, precision);
+            acb_mul(out, out, factor, precision);
+            acb_clear(other);
+            acb_clear(factor);
+        }
+        break;
+    case 7:
+        /* The Chebyshev substitution x=(1-cos(pi*u))/2 removes both
+         * square-root endpoint weights for any regular factor g(x). */
+        acb_const_pi(temporary, precision);
+        acb_mul(out, temporary, x, precision);
+        acb_cos(out, out, precision);
+        acb_neg(out, out);
+        acb_add_ui(out, out, 1, precision);
+        acb_mul_ui(out, out, 5, precision);
+        acb_sin(out, out, precision);
+        acb_mul(out, out, temporary, precision);
+        break;
     }
     acb_clear(temporary);
     return 0;
@@ -74,7 +118,8 @@ int main(int argc, char **argv) {
         return 2;
 #endif
     int which = atoi(argv[1]), bits = atoi(argv[2]), repeats = atoi(argv[3]);
-    if (which < 0 || which >= 6 || bits < 32 || bits > 4096 || repeats < 1 || repeats > 16)
+    if (which < 0 || which >= (int)(sizeof(expressions) / sizeof(*expressions)) || bits < 32 ||
+        bits > 4096 || repeats < 1 || repeats > 16)
         return 2;
     unsigned digits = (unsigned)(((uint64_t)bits + 64) * 30103 / 100000);
 #ifdef USE_FLINT

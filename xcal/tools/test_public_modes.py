@@ -37,6 +37,8 @@ def reference(name):
     from flint import acb, arb
 
     pi = arb.pi()
+    if name.startswith("automatic_"):
+        name = name[len("automatic_"):]
     if name.startswith("weight_"):
         p, q, r, s, degree, frequency = WEIGHTS[int(name[7:])]
         a, b = 1 + degree + arb(p) / q, 1 + arb(r) / s
@@ -145,6 +147,13 @@ def public_cases(corpus):
                 id=f"weight_{index}",
                 suite="rational_weights",
                 arguments=["integrate-weighted", regular, *map(str, (p, q, r, s))],
+            )
+        )
+        cases.append(
+            dict(
+                id=f"automatic_weight_{index}",
+                suite="automatic_weights",
+                arguments=["integrate", f"({regular})*x^({p}/{q})*(1-x)^({r}/{s})", "0", "1"],
             )
         )
     for name, expression, a, b in (

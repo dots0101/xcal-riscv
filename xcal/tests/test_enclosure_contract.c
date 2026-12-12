@@ -234,6 +234,38 @@ static void run_contracts(void) {
     CHECK(!xc_mp_interval_parse(&x, "2", 128));
     CHECK(bf_cmp(&result.lower, &x.lower) == 0 && bf_cmp(&result.upper, &x.upper) == 0);
     xc_expression_destroy(e);
+    /* Endpoint extraction acts on factors, including a shared x node that
+     * remains inside a nonlinear function. These are exact algebraic
+     * integrals, independent of the quadrature implementation. */
+    const char *weighted_forms[] = {"1/sqrt(x)",
+                                    "root(x,3)",
+                                    "x^(-1/3)",
+                                    "x*(1-x)/sqrt(x)",
+                                    "(x+1)/(sqrt(x)*(x+1))",
+                                    "x^(-5.000000000000e-1)"};
+    const unsigned exact_numerator[] = {2, 3, 3, 4, 2, 2};
+    const unsigned exact_denominator[] = {1, 4, 2, 15, 1, 1};
+    CHECK(!xc_mp_interval_parse(&a, "0", 128));
+    CHECK(!xc_mp_interval_parse(&b, "1", 128));
+    for (unsigned i = 0; i < sizeof(weighted_forms) / sizeof(*weighted_forms); ++i) {
+        e = xc_expression_create(&c, weighted_forms[i], NULL);
+        CHECK(e != NULL);
+        CHECK(!xc_expression_integrate_enclosed(&c, &result, e, &a, &b, 128, 32, &work));
+        CHECK(work.evaluations < 2048);
+        CHECK(!bf_set_ui(&x.lower, exact_numerator[i]));
+        CHECK(!bf_set_ui(&x.upper, exact_denominator[i]));
+        bf_div(&x.lower, &x.lower, &x.upper, 320, BF_RNDN);
+        CHECK(bf_cmp(&result.lower, &x.lower) <= 0 && bf_cmp(&result.upper, &x.lower) >= 0);
+        CHECK(xc_enclosure_meets_accuracy(&c, &result, 128));
+        xc_expression_destroy(e);
+    }
+    const char *invalid_weights[] = {"1/sqrt(-x)", "1/(x*sqrt(x))", "1/(sqrt(x)*(2*x-1))"};
+    for (unsigned i = 0; i < 3; ++i) {
+        e = xc_expression_create(&c, invalid_weights[i], NULL);
+        CHECK(e != NULL);
+        CHECK(xc_expression_integrate_enclosed(&c, &result, e, &a, &b, 64, 16, &work) != 0);
+        xc_expression_destroy(e);
+    }
     /* A zero-containing interval may meet an absolute target, but cannot
      * establish relative accuracy for an unknown nonzero value. */
     CHECK(!xc_mp_interval_parse(&result, "1e-100", 256));

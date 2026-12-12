@@ -1487,14 +1487,18 @@ int xc_expression_integrate_weighted_enclosed(xc_mp_context *context, xi *result
     }
     int split =
         left_numerator && right_numerator && (left_denominator != 1 || right_denominator != 1);
-    unsigned pieces = split ? 2 : 1;
+    /* Equal endpoint weights share the transformed Jacobian and opposite
+     * weight. Evaluate g(u^q/2)+g(1-u^q/2) under that single factor. */
+    int paired =
+        split && left_numerator == right_numerator && left_denominator == right_denominator;
+    unsigned pieces = split && !paired ? 2 : 1;
     xi_precision p = {context, bits + 96};
     for (unsigned i = 0; i < pieces && !s; ++i) {
         int right = split ? (int)i : !left_numerator && right_numerator;
         xc_expression *mapped = xc_expression_weighted_piece(
             regular, right ? right_numerator : left_numerator,
             right ? right_denominator : left_denominator, right ? left_numerator : right_numerator,
-            right ? left_denominator : right_denominator, right, split);
+            right ? left_denominator : right_denominator, right, split, paired);
         xc_enclosure_work piece = {0};
         s = mapped ? xc_integrate_enclosed(context, &part, xc_expression_taylor, mapped, &a.lower,
                                            &b.upper, bits + 4, capacity, &piece)
@@ -1525,6 +1529,36 @@ static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expre
     for (unsigned i = 0; i < 11; ++i)
         xc_mp_interval_init(context, v[i]);
     int s = xi_set(&left, a) | xi_set(&right, b) | xi_integer(&one, 1) | xi_integer(&tails, 0);
+    /* Exact unit endpoints admit x^alpha (1-x)^beta extraction. The
+     * exponent identities hold on (0,1), where both bases are positive.
+     * Uncertain endpoints and nonregular remaining factors keep the general
+     * endpoint-bound path, including logarithmic singularities. */
+    if (!s && zero(a) && !bf_cmp(&b->lower, &one.lower) && !bf_cmp(&b->upper, &one.upper)) {
+        xc_expression *regular = NULL;
+        int numerator[2];
+        unsigned denominator[2];
+        s = xc_expression_endpoint_weights(expression, &regular, numerator, denominator);
+        if (!s && regular) {
+            int domain = xc_expression_taylor(context, coefficients, a, 0, p.bits, regular);
+            ++work->evaluations;
+            if (!domain) {
+                domain = xc_expression_taylor(context, coefficients, b, 0, p.bits, regular);
+                ++work->evaluations;
+            }
+            if (domain & BF_ST_MEM_ERROR)
+                s = domain;
+            else if (!domain) {
+                xc_enclosure_work mapped = {0};
+                s = xc_expression_integrate_weighted_enclosed(
+                    context, result, regular, numerator[0], denominator[0], numerator[1],
+                    denominator[1], bits, capacity, &mapped);
+                add_work(work, &mapped);
+                xc_expression_destroy(regular);
+                goto finished;
+            }
+        }
+        xc_expression_destroy(regular);
+    }
     if (!s)
         s = xi_sub(&width, b, a, p);
     int trim[2] = {0, 0};
@@ -1581,6 +1615,7 @@ static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expre
     add_work(work, &part);
     if (!s)
         s = xi_add(result, result, &tails, p);
+finished:
     for (unsigned i = 0; i < 11; ++i)
         xc_mp_interval_clear(v[i]);
     return s;

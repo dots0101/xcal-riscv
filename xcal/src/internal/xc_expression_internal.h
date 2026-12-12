@@ -42,5 +42,10 @@ xc_expression *xc_expression_symmetric_pair(const xc_expression *source);
 int xc_expression_parity(const xc_expression *source);
 xc_expression *xc_expression_weighted_piece(const xc_expression *source, int numerator,
                                             unsigned denominator, int other_numerator,
-                                            unsigned other_denominator, int right, int split);
+                                            unsigned other_denominator, int right, int split,
+                                            int paired);
+/* Factor x^(p/q)*(1-x)^(r/s) on (0,1). A null regular factor means that
+ * no admissible fractional weight was proved. Never changes the source DAG. */
+int xc_expression_endpoint_weights(const xc_expression *source, xc_expression **regular,
+                                   int numerator[2], unsigned denominator[2]);
 #endif

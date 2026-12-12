@@ -464,7 +464,8 @@ xc_expression *xc_expression_symmetric_pair(const xc_expression *source) {
  * The opposite endpoint is at distance 1-h*u^q. */
 xc_expression *xc_expression_weighted_piece(const xc_expression *source, int numerator,
                                             unsigned denominator, int other_numerator,
-                                            unsigned other_denominator, int right, int split) {
+                                            unsigned other_denominator, int right, int split,
+                                            int paired) {
     char power[40], distance[64], mapping[80], weight[256];
     if (denominator == 1)
         strcpy(power, "x");
@@ -489,6 +490,13 @@ xc_expression *xc_expression_weighted_piece(const xc_expression *source, int num
     parser p = {.expression = e, .start = mapping, .cursor = mapping};
     int variable = source->nodes[source->count - 1].constant ? -1 : sum(&p);
     int function = copy_expression(&p, source, variable);
+    if (paired) {
+        snprintf(mapping, sizeof(mapping), "1-%s", distance);
+        p.start = p.cursor = mapping;
+        variable = source->nodes[source->count - 1].constant ? -1 : sum(&p);
+        int opposite = copy_expression(&p, source, variable);
+        function = node(&p, XCMP_ADD, function, opposite, NULL, 0);
+    }
     p.start = p.cursor = weight;
     int factor = sum(&p);
     node(&p, XCMP_MUL, function, factor, NULL, 0);
@@ -499,6 +507,232 @@ xc_expression *xc_expression_weighted_piece(const xc_expression *source, int num
     }
     return e;
 }
+typedef struct {
+    int numerator;
+    unsigned denominator; /* zero means not representable */
+} rational_weight;
+
+static rational_weight weight_ratio(int64_t numerator, int64_t denominator) {
+    if (!denominator)
+        return (rational_weight){0, 0};
+    if (denominator < 0) {
+        numerator = -numerator;
+        denominator = -denominator;
+    }
+    uint64_t a = numerator < 0 ? (uint64_t)-numerator : (uint64_t)numerator;
+    uint64_t b = (uint64_t)denominator;
+    while (b) {
+        uint64_t remainder = a % b;
+        a = b;
+        b = remainder;
+    }
+    numerator /= (int64_t)a;
+    denominator /= (int64_t)a;
+    if (numerator < -INT32_MAX || numerator > INT32_MAX || denominator > INT32_MAX)
+        return (rational_weight){0, 0};
+    return (rational_weight){(int)numerator, (unsigned)denominator};
+}
+
+/* All operands fit signed 31 bits; two products and their sum fit int64_t.
+ * An unrepresentable exponent declines the optimization, never rounds it. */
+static rational_weight weight_operation(int operation, rational_weight a, rational_weight b) {
+    if (!a.denominator || !b.denominator)
+        return (rational_weight){0, 0};
+    int64_t an = a.numerator, ad = a.denominator, bn = b.numerator, bd = b.denominator;
+    if (operation == XCMP_ADD || operation == XCMP_SUB)
+        return weight_ratio(an * bd + (operation == XCMP_ADD ? bn : -bn) * ad, ad * bd);
+    if (operation == XCMP_MUL)
+        return weight_ratio(an * bn, ad * bd);
+    return weight_ratio(an * bd, ad * bn);
+}
+
+static rational_weight weight_literal(const char *text) {
+    const char *end = text + strcspn(text, "eE"), *decimal = strchr(text, '.');
+    int scale = decimal && decimal < end ? -(int)(end - decimal - 1) : 0;
+    int exponent = 0, negative = 0;
+    if (*end) {
+        const char *digit = end + 1;
+        if (*digit == '+' || *digit == '-')
+            negative = *digit++ == '-';
+        for (; *digit; ++digit) {
+            if (exponent > 131072)
+                return (rational_weight){0, 0};
+            exponent = 10 * exponent + (*digit - '0');
+        }
+        scale += negative ? -exponent : exponent;
+    }
+    while (end > text && (end[-1] == '0' || end[-1] == '.')) {
+        if (*--end != '.')
+            ++scale;
+    }
+    int64_t numerator = 0, denominator = 1;
+    for (; text < end; ++text) {
+        if (*text == '.')
+            continue;
+        if (numerator > (INT32_MAX - (*text - '0')) / 10)
+            return (rational_weight){0, 0};
+        numerator = 10 * numerator + (*text - '0');
+    }
+    if (!numerator)
+        return (rational_weight){0, 1};
+    if (scale < -18 || scale > 9)
+        return (rational_weight){0, 0};
+    for (; scale < 0; ++scale)
+        denominator *= 10;
+    for (; scale > 0; --scale)
+        numerator *= 10;
+    return weight_ratio(numerator, denominator);
+}
+
+typedef struct {
+    rational_weight exponent[2], number;
+    int pure, needed, original, stripped;
+} endpoint_node;
+
+static int weight_product(int operation) {
+    return operation == XCMP_MUL || operation == XCMP_DIV || operation == EX_NEGATE;
+}
+
+int xc_expression_endpoint_weights(const xc_expression *source, xc_expression **regular,
+                                   int numerator[2], unsigned denominator[2]) {
+    *regular = NULL;
+    /* Polynomial expressions have no fractional endpoint branch to remove. */
+    if (source->nodes[source->count - 1].degree >= 0)
+        return 0;
+    endpoint_node *weights = malloc(source->count * sizeof(*weights));
+    if (!weights)
+        return BF_ST_MEM_ERROR;
+    const rational_weight zero = {0, 1}, one = {1, 1};
+    for (size_t i = 0; i < source->count; ++i) {
+        const expression_node *n = source->nodes + i;
+        endpoint_node *w = weights + i;
+        const endpoint_node *a = n->left < 0 ? NULL : weights + n->left;
+        const endpoint_node *b = n->right < 0 ? NULL : weights + n->right;
+        *w = (endpoint_node){.exponent = {zero, zero}, .original = -1, .stripped = -1};
+        if (n->operation == EX_NUMBER)
+            w->number = weight_literal(n->literal);
+        else if (n->operation == EX_NEGATE) {
+            w->number = a->number;
+            w->number.numerator = -w->number.numerator;
+        } else if (n->operation >= XCMP_ADD && n->operation <= XCMP_DIV)
+            w->number = weight_operation(n->operation, a->number, b->number);
+        if (n->operation == EX_X) {
+            w->exponent[0] = one;
+            w->pure = 1;
+        } else if (w->number.denominator == 1 && w->number.numerator == 1)
+            w->pure = 1;
+        else if (n->operation == XCMP_SUB && a->number.denominator == 1 &&
+                 a->number.numerator == 1 && source->nodes[n->right].operation == EX_X) {
+            w->exponent[1] = one;
+            w->pure = 1;
+        } else if (weight_product(n->operation)) {
+            for (unsigned k = 0; k < 2; ++k)
+                w->exponent[k] =
+                    n->operation == EX_NEGATE
+                        ? a->exponent[k]
+                        : weight_operation(n->operation == XCMP_MUL ? XCMP_ADD : XCMP_SUB,
+                                           a->exponent[k], b->exponent[k]);
+            w->pure = n->operation != EX_NEGATE && a->pure && b->pure;
+        } else if (a && a->pure) {
+            rational_weight power = {0, 0};
+            if (n->operation == XCMP_SQRT)
+                power = (rational_weight){1, 2};
+            else if (n->operation == EX_CBRT)
+                power = (rational_weight){1, 3};
+            else if (n->operation == XCMP_POW)
+                power = b->number;
+            else if (n->operation == EX_ROOTN && b->number.denominator == 1 &&
+                     b->number.numerator > 0)
+                power = (rational_weight){1, (unsigned)b->number.numerator};
+            if (power.denominator) {
+                for (unsigned k = 0; k < 2; ++k)
+                    w->exponent[k] = weight_operation(XCMP_MUL, a->exponent[k], power);
+                w->pure = 1;
+            }
+        }
+    }
+    endpoint_node *root = weights + source->count - 1;
+    for (unsigned k = 0; k < 2; ++k) {
+        rational_weight w = root->exponent[k];
+        if (!w.denominator || (int64_t)w.numerator <= -(int64_t)w.denominator ||
+            (int64_t)w.numerator + w.denominator - 1 > INT32_MAX) {
+            free(weights);
+            return 0;
+        }
+        numerator[k] = w.numerator;
+        denominator[k] = w.denominator;
+    }
+    if (denominator[0] == 1 && denominator[1] == 1) {
+        free(weights);
+        return 0;
+    }
+    /* Mark original and stripped uses separately. For x*sin(x)/sqrt(x),
+     * sin's argument stays x while only the outer factors are combined.
+     * Removed singular nodes must not survive as dead evaluator instructions. */
+    root->needed = 2;
+    for (size_t i = source->count; i-- > 0;) {
+        const expression_node *n = source->nodes + i;
+        endpoint_node *w = weights + i;
+        if ((w->needed & 2) && !w->pure) {
+            if (weight_product(n->operation)) {
+                weights[n->left].needed |= 2;
+                if (n->right >= 0)
+                    weights[n->right].needed |= 2;
+            } else
+                w->needed |= 1;
+        }
+        if (w->needed & 1) {
+            if (n->left >= 0)
+                weights[n->left].needed |= 1;
+            if (n->right >= 0)
+                weights[n->right].needed |= 1;
+        }
+    }
+    xc_expression *e = calloc(1, sizeof(*e));
+    if (!e) {
+        free(weights);
+        return BF_ST_MEM_ERROR;
+    }
+    e->owner = source->owner;
+    parser p = {.expression = e};
+    for (size_t i = 0; i < source->count && !p.failed; ++i) {
+        const expression_node *n = source->nodes + i;
+        endpoint_node *w = weights + i;
+        if (w->needed & 1)
+            w->original = node(&p, n->operation, n->left < 0 ? -1 : weights[n->left].original,
+                               n->right < 0 ? -1 : weights[n->right].original, n->literal,
+                               n->literal ? strlen(n->literal) : 0);
+        if (!(w->needed & 2))
+            continue;
+        if (w->pure)
+            continue; /* -1 denotes the unit residual; emit no dead node. */
+        if (weight_product(n->operation)) {
+            int left = weights[n->left].stripped;
+            int right = n->right < 0 ? -1 : weights[n->right].stripped;
+            if (n->operation == XCMP_MUL && left < 0)
+                w->stripped = right;
+            else if ((n->operation == XCMP_MUL || n->operation == XCMP_DIV) && right < 0)
+                w->stripped = left;
+            else {
+                if (left < 0)
+                    left = node(&p, EX_NUMBER, -1, -1, "1", 1);
+                w->stripped = node(&p, n->operation, left, right, NULL, 0);
+            }
+        } else
+            w->stripped = w->original;
+    }
+    if (!p.failed && root->stripped < 0)
+        node(&p, EX_NUMBER, -1, -1, "1", 1);
+    free(p.intern);
+    free(weights);
+    if (p.failed) {
+        xc_expression_destroy(e);
+        return BF_ST_MEM_ERROR;
+    }
+    *regular = e;
+    return 0;
+}
+
 int xc_expression_eval(xc_mp_context *context, bf_t *result, const bf_t *x, limb_t precision,
                        void *opaque) {
     xc_expression *e = opaque;
