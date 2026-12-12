@@ -32,6 +32,20 @@ static void shared_jacobi_core(void) {
     assert(legacy.iterations == current.iterations);
     for (size_t i = 0; i < N; ++i)
         assert(x[i] == other[i] && xc_fabs(x[i] - 1) < 1e-12);
+    /* The public certified Jacobi API needs no IC(0) factors or correction
+     * vectors when refinement is disabled. Poison the workspace to expose
+     * any dependence on caller zero-initialization. */
+    for (size_t i = 0; i < 6 * N; ++i)
+        work[i] = xc_bits_double(UINT64_C(0x7ff8000000000000));
+    for (size_t i = 0; i < N; ++i)
+        other[i] = 0;
+    xc_certified_result certified;
+    assert(xc_sparse_solve_certified(&matrix, b, other, XC_JACOBI, 1e-12, 4, 0, work, 6 * N - 1,
+                                     &certified) == XC_BAD_ARGUMENT);
+    assert(xc_sparse_solve_certified(&matrix, b, other, XC_JACOBI, 1e-12, 4, 0, work, 6 * N,
+                                     &certified) == XC_OK);
+    for (size_t i = 0; i < N; ++i)
+        assert(xc_fabs(other[i] - 1) < 1e-12);
     assert(xc_sparse_pcg(&matrix, b, other, XC_IC0, 1e-12, 1e-12, 4, work, 6 * N + NNZ, &current) ==
            XC_BAD_ARGUMENT);
 }
@@ -84,7 +98,7 @@ int main(void) {
     assert(xc_sparse_solve_certified(&a, b, x, XC_JACOBI, 1e-33, 20, 4, work, 9, &result) ==
            XC_PRECISION);
     assert(result.refinement_steps == 1);
-    assert(xc_sparse_solve_certified(&a, b, x, XC_JACOBI, 1e-8, 20, 4, work, 8, &result) ==
+    assert(xc_sparse_solve_certified(&a, b, x, XC_JACOBI, 1e-8, 20, 4, work, 7, &result) ==
            XC_BAD_ARGUMENT);
     assert(xc_sparse_solve_certified(&a, b, x, XC_JACOBI, 0, 20, 4, work, 9, &result) ==
            XC_BAD_ARGUMENT);

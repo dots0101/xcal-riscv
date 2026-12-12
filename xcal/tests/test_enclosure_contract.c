@@ -82,6 +82,29 @@ static void run_contracts(void) {
     CHECK(!bf_mul_2exp(&a.lower, 8192, BF_PREC_INF, BF_RNDN));
     CHECK(!bf_add_si(&a.lower, &a.lower, -1, BF_PREC_INF, BF_RNDN));
     CHECK(bf_cmp(&result.lower, &a.lower) == 0);
+    /* Equal lower endpoints do not erase uncertainty in the upper endpoints.
+     * Integrating 1 must retain the exact interval of possible lengths. */
+    literal = xc_expression_create(&c, "1", NULL);
+    CHECK(literal != NULL);
+    CHECK(!xc_mp_interval_parse(&a, "0", 256));
+    CHECK(!xc_mp_interval_parse(&b, "0", 256));
+    CHECK(!bf_set_ui(&b.upper, 1));
+    CHECK(!bf_mul_2exp(&b.upper, -200, BF_PREC_INF, BF_RNDN));
+    CHECK(!xc_integrate_enclosed_bounds(&c, &result, xc_expression_taylor, literal, &a, &b, 128, 32,
+                                        &work));
+    CHECK(work.working_bits >= 128 && bf_is_zero(&result.lower));
+    CHECK(bf_cmp(&result.upper, &b.upper) == 0);
+    CHECK(!bf_set(&x.lower, &b.upper));
+    bf_neg(&x.lower);
+    CHECK(!xc_integrate_enclosed_bounds(&c, &result, xc_expression_taylor, literal, &b, &a, 128, 32,
+                                        &work));
+    CHECK(bf_cmp(&result.lower, &x.lower) == 0 && bf_is_zero(&result.upper));
+    CHECK(!bf_set(&a.upper, &b.upper));
+    CHECK(!bf_mul_2exp(&b.upper, 1, BF_PREC_INF, BF_RNDN));
+    CHECK(!xc_integrate_enclosed_bounds(&c, &result, xc_expression_taylor, literal, &a, &b, 128, 32,
+                                        &work));
+    CHECK(bf_cmp(&result.lower, &x.lower) == 0 && bf_cmp(&result.upper, &b.upper) == 0);
+    xc_expression_destroy(literal);
     xc_expression *e = xc_expression_create(&c, "abs(x)", NULL);
     CHECK(e != NULL);
     CHECK(!xc_mp_interval_parse(&x, "0", 128));
@@ -184,6 +207,33 @@ static void run_contracts(void) {
     xc_expression_destroy(e);
     bf_delete(&atan_lower);
     bf_delete(&atan_upper);
+    /* Parity reduces work only after ordinary convergence is established.
+     * Neither an interior pole nor cancelling divergent tails becomes a PV. */
+    const char *odd_singular[] = {"1/x", "x/(1+x*x)"};
+    for (unsigned i = 0; i < 2; ++i) {
+        e = xc_expression_create(&c, odd_singular[i], NULL);
+        CHECK(e != NULL);
+        CHECK(!xc_mp_interval_parse(&a, i ? "-inf" : "-1", 128));
+        CHECK(!xc_mp_interval_parse(&b, i ? "inf" : "1", 128));
+        CHECK(xc_expression_integrate_enclosed(&c, &result, e, &a, &b, 64, 32, &work) != 0);
+        xc_expression_destroy(e);
+    }
+    /* Sharing an identical subtree must preserve its domain restrictions. */
+    e = xc_expression_create(&c, "log(x)-log(x)", NULL);
+    CHECK(e != NULL);
+    CHECK(!xc_mp_interval_parse(&x, "-1", 128));
+    CHECK(xc_expression_taylor(&c, &result, &x, 0, 128, e) != 0);
+    xc_expression_destroy(e);
+    e = xc_expression_create(&c, "1", NULL);
+    CHECK(e != NULL);
+    CHECK(xc_expression_integrate_weighted_enclosed(&c, &result, e, -1, 1, 0, 1, 64, 32, &work) ==
+          BF_ST_INVALID_OP);
+    CHECK(xc_expression_integrate_weighted_enclosed(&c, &result, e, 0, 0, 0, 1, 64, 32, &work) ==
+          BF_ST_INVALID_OP);
+    CHECK(!xc_expression_integrate_weighted_enclosed(&c, &result, e, -2, 4, 0, 1, 128, 32, &work));
+    CHECK(!xc_mp_interval_parse(&x, "2", 128));
+    CHECK(bf_cmp(&result.lower, &x.lower) == 0 && bf_cmp(&result.upper, &x.upper) == 0);
+    xc_expression_destroy(e);
     /* A zero-containing interval may meet an absolute target, but cannot
      * establish relative accuracy for an unknown nonzero value. */
     CHECK(!xc_mp_interval_parse(&result, "1e-100", 256));

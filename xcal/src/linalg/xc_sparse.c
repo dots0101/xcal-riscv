@@ -232,11 +232,12 @@ enum xc_status xc_sparse_solve_certified(const xc_csr_matrix *a, const double *b
         return XC_BAD_ARGUMENT;
     *out = (xc_certified_result){0};
     out->status = XC_BAD_ARGUMENT;
+    size_t factor_count = a && mode == XC_IC0 ? a->nnz : 0;
+    size_t vectors = max_refinements ? 8 : 6;
     if (!a || !a->n || !b || !x || !work || !limit || !xc_finite(tolerance) || !(tolerance > 0) ||
-        a->n > (SIZE_MAX - a->nnz) / 8 || count < 8 * a->n + a->nnz)
+        a->n > (SIZE_MAX - factor_count) / vectors || count < vectors * a->n + factor_count)
         return out->status;
-    size_t base_count = 6 * a->n + a->nnz;
-    double *r = work + base_count, *delta = r + a->n;
+    size_t base_count = 6 * a->n + factor_count;
     xc_solver_result inner;
     enum xc_status status = pcg(a, b, x, mode, 0, tolerance, limit, work, base_count, &inner,
                                 tolerance, &out->certificate);
@@ -249,6 +250,7 @@ enum xc_status xc_sparse_solve_certified(const xc_csr_matrix *a, const double *b
             return out->status = XC_OK;
         if (step >= max_refinements || out->iterations >= limit)
             return out->status = XC_CAPACITY;
+        double *r = work + base_count, *delta = r + a->n;
         status = xc_residual_exact(a, b, x, r);
         if (status != XC_OK)
             return out->status = status;

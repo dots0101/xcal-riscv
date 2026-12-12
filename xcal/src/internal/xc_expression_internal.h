@@ -38,4 +38,9 @@ int xc_expression_point(xc_mp_context *context, xc_mp_interval *result, const xc
 void xc_expression_point_clear(xc_expression *expression);
 void xc_expression_analytic_clear(xc_expression *expression);
 xc_expression *xc_expression_symmetric_pair(const xc_expression *source);
+/* 0 even, 1 odd, -1 unproved. Parity does not establish domain/convergence. */
+int xc_expression_parity(const xc_expression *source);
+xc_expression *xc_expression_weighted_piece(const xc_expression *source, int numerator,
+                                            unsigned denominator, int other_numerator,
+                                            unsigned other_denominator, int right, int split);
 #endif

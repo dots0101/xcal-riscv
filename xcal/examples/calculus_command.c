@@ -2,6 +2,7 @@
 #include "calculus_command.h"
 #include "xc_expression.h"
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +11,7 @@ void xc_calculus_usage(void) {
     fputs("  xcal eval EXPRESSION X [bits]\n"
           "  xcal differentiate EXPRESSION X [bits [ORDER]]\n"
           "  xcal integrate EXPRESSION A B [bits]\n"
+          "  xcal integrate-weighted REGULAR LEFT_NUM LEFT_DEN RIGHT_NUM RIGHT_DEN [bits]\n"
           "  xcal root EXPRESSION LO HI [bits [DERIVATIVE]]\n"
           "  xcal pv NUMERATOR A B POLE [bits [REGULARIZED_QUOTIENT]]\n"
           "  xcal pv-infinity EXPRESSION [bits]\n"
@@ -61,7 +63,7 @@ int xc_calculus_command(int argc, char **argv) {
         fputs("Accuracy policies require certified enclosures.\n", stderr);
         return 2;
     }
-    enum { EVAL, INTEGRATE, ROOT, PV, INFINITY_PV, DERIVATIVE } mode;
+    enum { EVAL, INTEGRATE, ROOT, PV, INFINITY_PV, DERIVATIVE, WEIGHTED } mode;
     int required;
     if (!strcmp(argv[1], "eval")) {
         mode = EVAL;
@@ -76,6 +78,13 @@ int xc_calculus_command(int argc, char **argv) {
     } else if (!strcmp(argv[1], "root")) {
         mode = ROOT;
         required = 5;
+    } else if (!strcmp(argv[1], "integrate-weighted")) {
+        mode = WEIGHTED;
+        required = 7;
+        if (!certified) {
+            fputs("Weighted integration returns certified enclosures.\n", stderr);
+            return 2;
+        }
     } else if (!strcmp(argv[1], "pv")) {
         mode = PV;
         required = 6;
@@ -104,6 +113,19 @@ int xc_calculus_command(int argc, char **argv) {
             return 2;
         }
     }
+    int weights[4] = {0, 1, 0, 1};
+    if (mode == WEIGHTED)
+        for (unsigned i = 0; i < 4; ++i) {
+            char *end;
+            errno = 0;
+            long n = strtol(argv[3 + i], &end, 10);
+            if (errno || end == argv[3 + i] || *end || n < INT_MIN || n > INT_MAX ||
+                ((i & 1) && n <= 0)) {
+                fputs("Weights require integer numerators and positive denominators.\n", stderr);
+                return 2;
+            }
+            weights[i] = (int)n;
+        }
     xc_mp_context c;
     xc_mp_init(&c);
     c.accuracy = accuracy;
@@ -151,13 +173,18 @@ int xc_calculus_command(int argc, char **argv) {
         limb_t maximum_working_bits = 0;
         for (unsigned attempt = 0; attempt < 4; ++attempt) {
             status = 0;
-            if (mode != INFINITY_PV)
+            if (mode != INFINITY_PV && mode != WEIGHTED)
                 status = xc_mp_interval_parse(&left, argv[3], input_bits);
-            if (!status && mode != EVAL && mode != DERIVATIVE && mode != INFINITY_PV)
+            if (!status && mode != EVAL && mode != DERIVATIVE && mode != INFINITY_PV &&
+                mode != WEIGHTED)
                 status = xc_mp_interval_parse(&right, argv[4], input_bits);
             if (!status && mode == PV)
                 status = xc_mp_interval_parse(&center, argv[5], input_bits);
-            if (!status && mode == INFINITY_PV)
+            if (!status && mode == WEIGHTED)
+                status = xc_expression_integrate_weighted_enclosed(
+                    &c, &enclosure, expressions.function, weights[0], (unsigned)weights[1],
+                    weights[2], (unsigned)weights[3], solve_bits, 4096, &work);
+            else if (!status && mode == INFINITY_PV)
                 status = xc_expression_infinity_pv_enclosed(&c, &enclosure, expressions.function,
                                                             solve_bits, 4096, &work);
             else if (!status && mode == INTEGRATE)

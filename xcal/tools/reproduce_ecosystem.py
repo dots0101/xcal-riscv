@@ -197,7 +197,7 @@ def main():
         ]
     )
     run([sys.executable, "tools/fetch_datasets.py"])
-    for name in ("1138_bus", "thermal1", "bcsstk18"):
+    for name in ("1138_bus", "thermal1", "bcsstk18", "G2_circuit"):
         archive = ROOT / f"build/datasets/{name}.tar.gz"
         if not archive.exists():
             raise FileNotFoundError(

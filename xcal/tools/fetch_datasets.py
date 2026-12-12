@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download the three published Matrix Market inputs and verify pinned bytes."""
+"""Download the published Matrix Market inputs and verify pinned bytes."""
 import hashlib
 from pathlib import Path
 import urllib.request
@@ -9,6 +9,7 @@ DATASETS = {
     "1138_bus": ("HB", "c746097ff48303b4eeb170cd010283c8eb3d8e8f212132cd91d22228c42c28c2"),
     "thermal1": ("Schmid", "4ebbb19456524192a32195108954a4442db45833088e1c016a5ebc05b7d0a444"),
     "bcsstk18": ("HB", "ebd14190b838f623f7a3ab9c73ff88badc9f9c084b8f12862891929a7bbb8fc8"),
+    "G2_circuit": ("AMD", "60dea2824fa60e2354b49c6cf41b3e40416b699d6bee2664a5f03f9f2911bddd"),
 }
 
 
