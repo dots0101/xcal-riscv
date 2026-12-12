@@ -40,7 +40,9 @@ typedef struct {
 
 /* PCG for SPD matrices, followed by exact-residual iterative refinement.
  * Success means the componentwise backward-error bound <= tolerance.
- * Uses 8*n+nnz caller-owned doubles; no allocation. x is an initial guess.
+ * Uses caller-owned workspace: 6*n doubles, plus nnz for IC(0), plus 2*n
+ * when max_refinements is nonzero. Workspace need not be initialized.
+ * No allocation; x supplies the initial guess and receives the solution.
  * The original solve checks this certificate after every iterate, so it can
  * accept a valid result even when a normwise residual target is unattainable.
  * max_iterations limits the total across the original and correction solves.

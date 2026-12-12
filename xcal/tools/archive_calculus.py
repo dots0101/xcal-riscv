@@ -20,13 +20,9 @@ def main():
     parser.add_argument("--pipeline", type=Path, default=ROOT / "build/heat-pipeline")
     parser.add_argument("--public", type=Path, default=ROOT / "build/public-final")
     parser.add_argument("--public-lto", type=Path, default=ROOT / "build/public-lto")
+    parser.add_argument("--public-modes", type=Path, required=True)
     parser.add_argument("--ablation-base", type=Path)
     parser.add_argument("--ablation-direct", type=Path)
-    parser.add_argument(
-        "--software-library",
-        type=Path,
-        help="Exact archive consumed by the measurements, if a later rebuild changed ar timestamps",
-    )
     parser.add_argument(
         "--host-exe",
         type=Path,
@@ -80,6 +76,15 @@ def main():
         ("applications.zip", ROOT / "results/replay/applications.zip"),
     ]:
         files["validation/" + name] = path
+    for backend, directory, suffix in (
+        ("host", "library-host", ".exe" if os.name == "nt" else ""),
+        ("software", "library-rv32im-software", ".elf"),
+        ("mmio", "library-rv32im-mmio", ".elf"),
+    ):
+        files[f"public-modes/{backend}.json"] = args.public_modes / f"{backend}.json"
+        files[f"public-modes/{backend}-split"] = (
+            ROOT / "build" / directory / ("split-integral" + suffix)
+        )
     generated = ROOT / "build/ecosystem/mycpu/build/generated"
     for name in ("xc_acc_v13_unit.sv", "xc_acc_axi.sv", "XaccPeripheral.sv"):
         files["validation/generated/" + name] = generated / name
@@ -109,9 +114,6 @@ def main():
                 files["ablations/" + label + "/" + path.name] = path
     for backend in ("software", "custom1", "software-lto"):
         files["validation/" + backend + ".a"] = ROOT / f"build/library-rv32im-{backend}/libxcal.a"
-    if args.software_library:
-        files["validation/software-current.a"] = files["validation/software.a"]
-        files["validation/software.a"] = args.software_library
     for label, directory in [
         ("comparison", args.comparison),
         ("hardware", args.hardware),

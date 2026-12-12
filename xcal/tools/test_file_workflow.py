@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Check public CLI files, certified bounds, RV32 execution and bad answers."""
 import argparse, hashlib, json, math, os, re, struct, subprocess, time, zipfile
+from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction as F
 from pathlib import Path
 from ecosystem_isa import ISAS, library_directory, check_isa
+from matrix_reference import binary64 as binary, solution, exact
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build/ecosystem/files"
@@ -14,47 +16,12 @@ def sha(p):
 
 
 def values(p):
-    lines = [
-        line
-        for line in Path(p).read_text().splitlines()
-        if line.strip() and not line.lstrip().startswith("%")
-    ]
-    n, cols = map(int, lines[0].split())
-    v = [float(x) for line in lines[1:] for x in line.split()]
-    assert cols == 1 and len(v) == n
-    return v
-
-
-def binary(v):
-    return struct.pack("<" + "d" * len(v), *v)
-
-
-def read_problem(p):
-    raw = p.read_bytes()
-    n, nz = struct.unpack_from("<II", raw, 8)
-    offset = 16
-
-    def get(kind, count):
-        nonlocal offset
-        v = struct.unpack_from("<" + str(count) + kind, raw, offset)
-        offset += struct.calcsize(kind) * count
-        return v
-
-    return n, get("I", n + 1), get("I", nz), get("d", nz), get("d", n)
+    return solution(Path(p).read_bytes())
 
 
 def exact_bounds(p, x):
-    n, row, col, val, b = read_problem(p)
-    x = list(map(F, x))
-    highest = F(0)
-    residual = F(0)
-    for i in range(n):
-        products = [F(val[k]) * x[col[k]] for k in range(row[i], row[i + 1])]
-        r = abs(F(b[i]) - sum(products, F(0)))
-        d = abs(F(b[i])) + sum(map(abs, products), F(0))
-        residual = max(residual, r)
-        highest = max(highest, r / d if d else F(0))
-    return residual, highest
+    _, residual, backward = exact(p.read_bytes(), x)
+    return residual, backward
 
 
 def main():
@@ -92,7 +59,7 @@ def main():
         start = time.monotonic()
         env = os.environ.copy()
         env["XCAL_BUS_SEED"] = "2"
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, timeout=3600, env=env)
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, timeout=86400, env=env)
         stdout = BUILD / (label + ".stdout")
         stderr = BUILD / (label + ".stderr")
         stdout.write_bytes(r.stdout)
@@ -133,7 +100,26 @@ def main():
         )
         return report
 
-    matrices = ("1138_bus", "thermal1", "bcsstk18")
+    matrices = ("1138_bus", "thermal1", "bcsstk18", "G2_circuit")
+    # Each target starts from the CLI's zero initial vector. Independent
+    # simulations can overlap; host wall time is not a performance metric.
+    pool = ThreadPoolExecutor(max_workers=8)
+    target_solves = {
+        (name, target): pool.submit(
+            run,
+            name + "_" + target + "_solve",
+            target,
+            [
+                "solve",
+                ROOT / f"build/sparse/{name}.xcsr",
+                BUILD / f"{name}_{target}.mtx",
+                "jacobi" if name == "bcsstk18" else "ic0",
+                "1e-8",
+            ],
+        )
+        for name in matrices
+        for target in ("software", "mmio")
+    }
     certificates = []
     for name in matrices:
         data = ROOT / f"build/sparse/{name}.xcsr"
@@ -175,16 +161,13 @@ def main():
             assert {
                 k: v for k, v in report.items() if k not in ("iterations", "refinement_steps")
             } == {k: v for k, v in verified.items() if k not in ("iterations", "refinement_steps")}
-        if name == "1138_bus":
-            for target in ("software", "mmio"):
-                rv_solution = BUILD / (name + "_" + target + ".mtx")
-                actual = run(
-                    name + "_" + target + "_solve",
-                    target,
-                    ["solve", data, rv_solution, "ic0", "1e-8"],
-                )
-                assert actual == report and binary(values(rv_solution)) == binary(x)
-                files.append(rv_solution)
+        for target in ("software", "mmio"):
+            rv_solution = BUILD / (name + "_" + target + ".mtx")
+            actual = target_solves[name, target].result()
+            assert actual == report and binary(values(rv_solution)) == binary(x)
+            files.append(rv_solution)
+    pool.shutdown()
+    rows.sort(key=lambda row: row["label"])
     # A changed answer must produce a failed certificate and a nonzero status.
     good = BUILD / "1138_bus_host.mtx"
     bad = BUILD / "corrupted.mtx"
@@ -231,6 +214,7 @@ def main():
         "integrations/rv32emu/syscalls.c",
         "integrations/rv32emu/linker.ld",
         "tools/test_file_workflow.py",
+        "tools/matrix_reference.py",
     ]
     result = {
         "passed": True,

@@ -57,6 +57,11 @@ enum xc_status xc_verify_solution(const xc_csr_matrix *a, const double *b, const
 }
 void xc_verify_solution_validated(const xc_csr_matrix *a, const double *b, const double *x,
                                   xc_solution_certificate *out) {
+    xc_verify_solution_bounded_validated(a, b, x, xc_bits_double(UINT64_C(0x7ff0000000000000)),
+                                         out);
+}
+int xc_verify_solution_bounded_validated(const xc_csr_matrix *a, const double *b, const double *x,
+                                         double tolerance, xc_solution_certificate *out) {
     *out = (xc_solution_certificate){0};
     for (size_t i = 0; i < a->n; ++i) {
         xc_reduction s;
@@ -72,6 +77,14 @@ void xc_verify_solution_validated(const xc_csr_matrix *a, const double *b, const
         double bound = numerator == 0     ? 0
                        : denominator == 0 ? xc_bits_double(UINT64_C(0x7ff0000000000000))
                                           : up(numerator / denominator);
+        /* max(row bounds) <= tolerance requires every row to pass. One
+         * failing row rejects this iterate without examining the rest. */
+        if (bound > tolerance) {
+            out->residual_inf_upper = xc_bits_double(UINT64_C(0x7ff0000000000000));
+            out->componentwise_backward_error_upper = out->residual_inf_upper;
+            out->worst_row = i;
+            return 0;
+        }
         if (numerator > out->residual_inf_upper)
             out->residual_inf_upper = numerator;
         if (bound > out->componentwise_backward_error_upper) {
@@ -79,4 +92,5 @@ void xc_verify_solution_validated(const xc_csr_matrix *a, const double *b, const
             out->worst_row = i;
         }
     }
+    return 1;
 }

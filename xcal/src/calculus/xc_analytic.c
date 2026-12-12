@@ -24,8 +24,11 @@ static int magnitude(xi *r, const xi *a) {
     return s ? s : bf_set(&r->lower, &r->upper);
 }
 static int radius_up(disk *d) {
-    if (!xi_valid(&d->radius) || d->radius.upper.sign)
+    if (!xi_valid(&d->radius) || (d->radius.upper.sign && !bf_is_zero(&d->radius.upper)))
         return BF_ST_INVALID_OP;
+    /* -log(1) is negative zero, which is still a valid zero disk radius. */
+    if (bf_is_zero(&d->radius.upper))
+        d->radius.upper.sign = 0;
     return bf_set(&d->radius.lower, &d->radius.upper);
 }
 static int disk_copy(disk *r, const disk *a) {

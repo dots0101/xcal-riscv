@@ -3,11 +3,17 @@
 #define XC_ACC_MMIO_H
 #include <stdint.h>
 #include <stddef.h>
+#ifndef XCAL_MMIO_BASE
+#define XCAL_MMIO_BASE UINT32_C(0x60000000)
+#endif
 /* Device writes complete only after the requested operation. A platform with
  * posted writes must supply an MMIO barrier/readback in its access layer. */
 typedef struct {
     volatile uint32_t *registers;
 } xc_acc_mmio;
+static inline xc_acc_mmio xc_mmio_device(void) {
+    return (xc_acc_mmio){(volatile uint32_t *)(uintptr_t)XCAL_MMIO_BASE};
+}
 /* Like the CUSTOM-1 API, this consumes the peripheral's complete context.
  * The caller must serialize other users (including interrupt handlers).
  * n=0 accepts null inputs; arbitrary positive/negative/zero strides work. */

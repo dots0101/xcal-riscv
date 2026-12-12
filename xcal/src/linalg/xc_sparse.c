@@ -113,12 +113,13 @@ static void apply(const xc_csr_matrix *a, const double *factor, const double *di
 static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
                           enum xc_preconditioner mode, double at, double rt, size_t limit,
                           double *w, size_t count, xc_solver_result *result,
-                          double backward_tolerance, xc_solution_certificate *certificate) {
+                          double backward_tolerance, xc_solution_certificate *certificate,
+                          int reuse_preconditioner) {
     if (!result)
         return XC_BAD_ARGUMENT;
     *result = (xc_solver_result){0, 0, XC_BAD_ARGUMENT};
     size_t factor_count = a && mode == XC_IC0 ? a->nnz : 0;
-    if (!valid_csr(a) || !b || !x || !w || a->n > UINT32_MAX ||
+    if ((!reuse_preconditioner && !valid_csr(a)) || !b || !x || !w || a->n > UINT32_MAX ||
         a->n > (SIZE_MAX - factor_count) / 6 || count < 6 * a->n + factor_count ||
         (mode != XC_JACOBI && mode != XC_IC0) || !limit || !finite(at) || !finite(rt) || at < 0 ||
         rt < 0 || (!at && !rt))
@@ -130,6 +131,10 @@ static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
         int found = 0;
         if (!finite(b[i]) || !finite(x[i]))
             return result->status;
+        /* Refinement changes only the RHS and initial guess. A, diag and
+         * the IC(0) factors remain in the same caller-owned workspace. */
+        if (reuse_preconditioner)
+            continue;
         for (size_t k = a->row[i]; k < a->row[i + 1]; ++k) {
             if (mode == XC_IC0 && k > a->row[i] && a->column[k - 1] >= a->column[k])
                 return result->status;
@@ -144,7 +149,7 @@ static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
         if (!found || !(diag[i] > 0) || !finite(diag[i]))
             return result->status = XC_DOMAIN;
     }
-    if (mode == XC_IC0 && !ic0(a, factor, diag))
+    if (!reuse_preconditioner && mode == XC_IC0 && !ic0(a, factor, diag))
         return result->status = XC_DOMAIN;
     double tolerance = rt * norm(b, n);
     if (at > tolerance)
@@ -154,14 +159,15 @@ static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
     multiply(a, x, ap);
     for (size_t i = 0; i < n; ++i)
         r[i] = b[i] - ap[i];
-    if (certificate) {
-        xc_verify_solution_validated(a, b, x, certificate);
-        if (certificate->componentwise_backward_error_upper <= backward_tolerance)
-            return result->status = XC_OK;
-    }
-    result->residual = norm(r, n);
-    if (result->residual <= tolerance)
+    if (certificate &&
+        xc_verify_solution_bounded_validated(a, b, x, backward_tolerance, certificate))
         return result->status = XC_OK;
+    result->residual = norm(r, n);
+    if (result->residual <= tolerance) {
+        if (certificate)
+            xc_verify_solution_validated(a, b, x, certificate);
+        return result->status = XC_OK;
+    }
     apply(a, factor, diag, mode, r, z);
     for (size_t i = 0; i < n; ++i)
         p[i] = z[i];
@@ -172,24 +178,20 @@ static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
         if (!(curvature > 0) || !(rho > 0) || !finite(curvature) || !finite(rho))
             return result->status = XC_DOMAIN;
         double alpha = rho / curvature;
+        result->iterations = it + 1;
         for (size_t i = 0; i < n; ++i) {
             x[i] += alpha * p[i];
             r[i] -= alpha * ap[i];
+            if (certificate && !finite(x[i]))
+                return result->status = XC_DOMAIN;
         }
-        result->iterations = it + 1;
         double residual = norm(r, n);
         int restart = 0;
-        /* The certified API promises a backward-error bound, not a tiny
-         * normwise residual relative to b. Check that actual contract before
-         * roundoff can force unnecessary restarts or exhaust the budget. */
-        if (certificate) {
-            for (size_t i = 0; i < n; ++i)
-                if (!finite(x[i]))
-                    return result->status = XC_DOMAIN;
-            xc_verify_solution_validated(a, b, x, certificate);
-            if (certificate->componentwise_backward_error_upper <= backward_tolerance)
-                return result->status = XC_OK;
-        }
+        /* Check the promised backward error at every iterate. A failing row
+         * ends the check; a successful result still includes every row. */
+        if (certificate &&
+            xc_verify_solution_bounded_validated(a, b, x, backward_tolerance, certificate))
+            return result->status = XC_OK;
         if ((it + 1) % 32 == 0 || residual <= tolerance || it + 1 == limit) {
             multiply(a, x, ap);
             for (size_t i = 0; i < n; ++i)
@@ -197,8 +199,11 @@ static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
             result->residual = norm(true_r, n);
             if (!finite(result->residual))
                 return result->status = XC_DOMAIN;
-            if (result->residual <= tolerance)
+            if (result->residual <= tolerance) {
+                if (certificate)
+                    xc_verify_solution_validated(a, b, x, certificate);
                 return result->status = XC_OK;
+            }
             for (size_t i = 0; i < n; ++i)
                 ap[i] = true_r[i] - r[i];
             restart = residual <= tolerance || norm(ap, n) > .1 * result->residual;
@@ -215,13 +220,15 @@ static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
             p[i] = z[i] + beta * p[i];
         rho = next;
     }
+    if (certificate)
+        xc_verify_solution_validated(a, b, x, certificate);
     return result->status = XC_CAPACITY;
 }
 
 enum xc_status xc_sparse_pcg(const xc_csr_matrix *a, const double *b, double *x,
                              enum xc_preconditioner mode, double at, double rt, size_t limit,
                              double *w, size_t count, xc_solver_result *result) {
-    return pcg(a, b, x, mode, at, rt, limit, w, count, result, 0, NULL);
+    return pcg(a, b, x, mode, at, rt, limit, w, count, result, 0, NULL, 0);
 }
 
 enum xc_status xc_sparse_solve_certified(const xc_csr_matrix *a, const double *b, double *x,
@@ -232,14 +239,15 @@ enum xc_status xc_sparse_solve_certified(const xc_csr_matrix *a, const double *b
         return XC_BAD_ARGUMENT;
     *out = (xc_certified_result){0};
     out->status = XC_BAD_ARGUMENT;
+    size_t factor_count = a && mode == XC_IC0 ? a->nnz : 0;
+    size_t vectors = max_refinements ? 8 : 6;
     if (!a || !a->n || !b || !x || !work || !limit || !xc_finite(tolerance) || !(tolerance > 0) ||
-        a->n > (SIZE_MAX - a->nnz) / 8 || count < 8 * a->n + a->nnz)
+        a->n > (SIZE_MAX - factor_count) / vectors || count < vectors * a->n + factor_count)
         return out->status;
-    size_t base_count = 6 * a->n + a->nnz;
-    double *r = work + base_count, *delta = r + a->n;
+    size_t base_count = 6 * a->n + factor_count;
     xc_solver_result inner;
     enum xc_status status = pcg(a, b, x, mode, 0, tolerance, limit, work, base_count, &inner,
-                                tolerance, &out->certificate);
+                                tolerance, &out->certificate, 0);
     out->iterations = inner.iterations;
     out->status = status;
     if (status != XC_OK)
@@ -249,13 +257,14 @@ enum xc_status xc_sparse_solve_certified(const xc_csr_matrix *a, const double *b
             return out->status = XC_OK;
         if (step >= max_refinements || out->iterations >= limit)
             return out->status = XC_CAPACITY;
+        double *r = work + base_count, *delta = r + a->n;
         status = xc_residual_exact(a, b, x, r);
         if (status != XC_OK)
             return out->status = status;
         for (size_t i = 0; i < a->n; ++i)
             delta[i] = 0;
         status = pcg(a, r, delta, mode, 0, .1, limit - out->iterations, work, base_count, &inner, 0,
-                     NULL);
+                     NULL, 1);
         out->iterations += inner.iterations;
         if (status != XC_OK)
             return out->status = status;

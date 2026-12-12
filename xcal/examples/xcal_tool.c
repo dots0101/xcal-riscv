@@ -182,11 +182,11 @@ int main(int argc, char **argv) {
     xc_solution_certificate cert;
     size_t refinements = 0;
     if (solve) {
-        size_t n = p.matrix.n, nnz = p.matrix.nnz;
-        if (n > (SIZE_MAX - nnz) / 8 || (8 * n + nnz) > SIZE_MAX / sizeof(double))
+        size_t n = p.matrix.n, factor_count = mode == XC_IC0 ? p.matrix.nnz : 0;
+        if (n > (SIZE_MAX - factor_count) / 8 || (8 * n + factor_count) > SIZE_MAX / sizeof(double))
             goto done;
-        size_t count = 8 * n + nnz;
-        double *work = calloc(count, sizeof(double));
+        size_t count = 8 * n + factor_count;
+        double *work = malloc(count * sizeof(double));
         if (!work)
             goto done;
         xc_certified_result solved;

@@ -2,23 +2,94 @@
 #include "xc_expression_internal.h"
 #include <ctype.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
-enum { MAX_NODES = 4096, MAX_DEPTH = 64 };
+enum { MAX_NODES = XC_EXPRESSION_MAX_NODES, MAX_DEPTH = 64 };
 typedef struct {
     const char *start, *cursor;
     xc_expression *expression;
+    unsigned *intern;
+    size_t intern_capacity;
     unsigned depth;
     int failed;
 } parser;
+
+static uint32_t node_hash(int operation, int left, int right, const char *text, size_t length) {
+    uint32_t hash = (uint32_t)operation * 0x9e3779b9u;
+    hash = (hash ^ (uint32_t)(left + 1)) * 16777619u;
+    hash = (hash ^ (uint32_t)(right + 1)) * 16777619u;
+    for (size_t i = 0; i < length; ++i)
+        hash = (hash ^ (unsigned char)text[i]) * 16777619u;
+    return hash ^ (hash >> 16);
+}
+
+static int intern_grow(parser *p) {
+    size_t capacity = p->intern_capacity ? 2 * p->intern_capacity : 64;
+    while (capacity <= 2 * p->expression->count)
+        capacity *= 2;
+    unsigned *table = calloc(capacity, sizeof(*table));
+    if (!table)
+        return p->failed = 1;
+    for (size_t i = 0; i < p->expression->count; ++i) {
+        const expression_node *n = p->expression->nodes + i;
+        size_t slot = node_hash(n->operation, n->left, n->right, n->literal,
+                                n->literal ? strlen(n->literal) : 0) &
+                      (capacity - 1);
+        while (table[slot])
+            slot = (slot + 1) & (capacity - 1);
+        table[slot] = (unsigned)i + 1;
+    }
+    free(p->intern);
+    p->intern = table;
+    p->intern_capacity = capacity;
+    return 0;
+}
 
 static void spaces(parser *p) {
     while (isspace((unsigned char)*p->cursor))
         ++p->cursor;
 }
+static int integer_literal(const xc_expression *e, int index, int *value) {
+    int sign = 1;
+    if (e->nodes[index].operation == EX_NEGATE) {
+        sign = -1;
+        index = e->nodes[index].left;
+    }
+    const expression_node *n = e->nodes + index;
+    if (n->operation != EX_NUMBER)
+        return 0;
+    unsigned number = 0;
+    for (const char *p = n->literal; *p; ++p) {
+        if (*p < '0' || *p > '9' || number > (INT32_MAX - (unsigned)(*p - '0')) / 10)
+            return 0;
+        number = 10 * number + (unsigned)(*p - '0');
+    }
+    *value = sign * (int)number;
+    return 1;
+}
 static int node(parser *p, int operation, int left, int right, const char *literal, size_t length) {
     xc_expression *e = p->expression;
-    if (p->failed || e->count == MAX_NODES) {
+    if (p->failed)
+        return -1;
+    if ((operation == XCMP_ADD || operation == XCMP_MUL) && left > right) {
+        int swap = left;
+        left = right;
+        right = swap;
+    }
+    if (2 * e->count >= p->intern_capacity && intern_grow(p))
+        return -1;
+    size_t slot = node_hash(operation, left, right, literal, length) & (p->intern_capacity - 1);
+    while (p->intern[slot]) {
+        unsigned index = p->intern[slot] - 1;
+        const expression_node *n = e->nodes + index;
+        if (n->operation == operation && n->left == left && n->right == right &&
+            ((!literal && !n->literal) || (literal && n->literal && strlen(n->literal) == length &&
+                                           !memcmp(literal, n->literal, length))))
+            return (int)index;
+        slot = (slot + 1) & (p->intern_capacity - 1);
+    }
+    if (e->count == MAX_NODES) {
         p->failed = 1;
         return -1;
     }
@@ -47,6 +118,14 @@ static int node(parser *p, int operation, int left, int right, const char *liter
         n->degree = da + db;
     else if (operation == XCMP_DIV && da >= 0 && db == 0)
         n->degree = da;
+    else if (operation == XCMP_POW && da >= 0) {
+        int exponent;
+        if (integer_literal(e, right, &exponent) && exponent >= 0)
+            n->degree = !da || !exponent ? 0
+                        : exponent > 256 || da > 256 || (int64_t)da * exponent > 256
+                            ? 257
+                            : da * exponent;
+    }
     if (n->degree > 256)
         n->degree = 257;
     if (literal) {
@@ -59,6 +138,7 @@ static int node(parser *p, int operation, int left, int right, const char *liter
         n->literal[length] = 0;
     }
     bf_init(&e->owner->bf, &n->value);
+    p->intern[slot] = (unsigned)e->count + 1;
     return (int)e->count++;
 }
 static int named(const char *name, size_t length, const char *candidate) {
@@ -248,6 +328,7 @@ xc_expression *xc_expression_create(xc_mp_context *owner, const char *text, size
     parser p = {.start = text, .cursor = text, .expression = e};
     int result = sum(&p);
     spaces(&p);
+    free(p.intern);
     if (p.failed || *p.cursor || result < 0 || (size_t)result + 1 != e->count) {
         if (error_offset)
             *error_offset = (size_t)(p.cursor - text);
@@ -271,16 +352,89 @@ void xc_expression_destroy(xc_expression *e) {
     free(e->nodes);
     free(e);
 }
-static int copy_expression_node(parser *p, const xc_expression *source, int index, int reflected) {
+/* Copy a DAG once in topological order. Repeated subexpressions retain one
+ * node, including after substitution; recursion would revisit shared trees. */
+static int copy_expression(parser *p, const xc_expression *source, int variable) {
     if (p->failed)
         return -1;
-    const expression_node *n = source->nodes + index;
-    int left = n->left < 0 ? -1 : copy_expression_node(p, source, n->left, reflected);
-    int right = n->right < 0 ? -1 : copy_expression_node(p, source, n->right, reflected);
-    int result =
-        node(p, n->operation, left, right, n->literal, n->literal ? strlen(n->literal) : 0);
-    if (reflected && n->operation == EX_X)
-        result = node(p, EX_NEGATE, result, -1, NULL, 0);
+    int *map = malloc(source->count * sizeof(*map));
+    if (!map) {
+        p->failed = 1;
+        return -1;
+    }
+    for (size_t i = 0; i < source->count && !p->failed; ++i) {
+        const expression_node *n = source->nodes + i;
+        map[i] = n->operation == EX_X && variable >= 0
+                     ? variable
+                     : node(p, n->operation, n->left < 0 ? -1 : map[n->left],
+                            n->right < 0 ? -1 : map[n->right], n->literal,
+                            n->literal ? strlen(n->literal) : 0);
+    }
+    int result = p->failed ? -1 : map[source->count - 1];
+    free(map);
+    return result;
+}
+
+int xc_expression_parity(const xc_expression *e) {
+    signed char *parity = malloc(e->count);
+    if (!parity)
+        return -1;
+    for (size_t i = 0; i < e->count; ++i) {
+        const expression_node *n = e->nodes + i;
+        int a = n->left < 0 ? -1 : parity[n->left];
+        int b = n->right < 0 ? -1 : parity[n->right];
+        int value = n->constant ? 0 : n->operation == EX_X ? 1 : -1;
+        if (n->operation == XCMP_ADD || n->operation == XCMP_SUB)
+            value = a == b ? a : -1;
+        else if (n->operation == XCMP_MUL || n->operation == XCMP_DIV)
+            value = a >= 0 && b >= 0 ? a ^ b : -1;
+        else if (n->operation == XCMP_POW) {
+            int exponent;
+            if (a == 0 && b == 0)
+                value = 0;
+            else if (a >= 0 && integer_literal(e, n->right, &exponent))
+                value = a && exponent % 2 != 0;
+        } else if (n->left >= 0 && n->right < 0) {
+            if (a == 0)
+                value = 0;
+            else if (a == 1) {
+                switch (n->operation) {
+                case EX_NEGATE:
+                case EX_CBRT:
+                case XCMP_SIN:
+                case XCMP_TAN:
+                case XCMP_ASIN:
+                case XCMP_ATAN:
+                case XCMP_SINH:
+                case XCMP_TANH:
+                case XCMP_ASINH:
+                case XCMP_ATANH:
+                case XCMP_CSC:
+                case XCMP_COT:
+                case XCMP_ACSC:
+                case XCMP_CSCH:
+                case XCMP_COTH:
+                case XCMP_ACSCH:
+                case XCMP_ACOTH:
+                    value = 1;
+                    break;
+                case EX_ABS:
+                case EX_SINC:
+                case XCMP_COS:
+                case XCMP_COSH:
+                case XCMP_SEC:
+                case XCMP_SECH:
+                    value = 0;
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+        parity[i] = (signed char)value;
+    }
+    int result = parity[e->count - 1];
+    free(parity);
     return result;
 }
 xc_expression *xc_expression_symmetric_pair(const xc_expression *source) {
@@ -291,15 +445,294 @@ xc_expression *xc_expression_symmetric_pair(const xc_expression *source) {
         return NULL;
     e->owner = source->owner;
     parser p = {.expression = e};
-    int left = copy_expression_node(&p, source, (int)source->count - 1, 0);
-    int right = copy_expression_node(&p, source, (int)source->count - 1, 1);
+    int left = copy_expression(&p, source, -1);
+    int variable = source->nodes[source->count - 1].constant
+                       ? -1
+                       : node(&p, EX_NEGATE, node(&p, EX_X, -1, -1, NULL, 0), -1, NULL, 0);
+    int right = copy_expression(&p, source, variable);
     node(&p, XCMP_ADD, left, right, NULL, 0);
+    free(p.intern);
     if (p.failed) {
         xc_expression_destroy(e);
         return NULL;
     }
     return e;
 }
+
+/* x=a+h*u^q, with a=0 or 1 and h=1 or 1/2. Combining the rational
+ * endpoint weight with the Jacobian gives q*h^(1+p/q)*u^(p+q-1).
+ * The opposite endpoint is at distance 1-h*u^q. */
+xc_expression *xc_expression_weighted_piece(const xc_expression *source, int numerator,
+                                            unsigned denominator, int other_numerator,
+                                            unsigned other_denominator, int right, int split,
+                                            int paired) {
+    char power[40], distance[64], mapping[80], weight[256];
+    if (denominator == 1)
+        strcpy(power, "x");
+    else
+        snprintf(power, sizeof(power), "x^%u", denominator);
+    snprintf(distance, sizeof(distance), split ? "(%s/2)" : "(%s)", power);
+    snprintf(mapping, sizeof(mapping), right ? "1-%s" : "%s", distance);
+    unsigned degree = (unsigned)((int64_t)numerator + denominator - 1);
+    int length = snprintf(weight, sizeof(weight), "%u", denominator);
+    if (degree)
+        length += snprintf(weight + length, sizeof(weight) - (size_t)length, "*x^%u", degree);
+    if (split)
+        length += snprintf(weight + length, sizeof(weight) - (size_t)length, "*2^(-%llu/%u)",
+                           (unsigned long long)degree + 1, denominator);
+    if (other_numerator)
+        snprintf(weight + length, sizeof(weight) - (size_t)length, "*(1-%s)^(%d/%u)", distance,
+                 other_numerator, other_denominator);
+    xc_expression *e = calloc(1, sizeof(*e));
+    if (!e)
+        return NULL;
+    e->owner = source->owner;
+    parser p = {.expression = e, .start = mapping, .cursor = mapping};
+    int variable = source->nodes[source->count - 1].constant ? -1 : sum(&p);
+    int function = copy_expression(&p, source, variable);
+    if (paired) {
+        snprintf(mapping, sizeof(mapping), "1-%s", distance);
+        p.start = p.cursor = mapping;
+        variable = source->nodes[source->count - 1].constant ? -1 : sum(&p);
+        int opposite = copy_expression(&p, source, variable);
+        function = node(&p, XCMP_ADD, function, opposite, NULL, 0);
+    }
+    p.start = p.cursor = weight;
+    int factor = sum(&p);
+    node(&p, XCMP_MUL, function, factor, NULL, 0);
+    free(p.intern);
+    if (p.failed || *p.cursor) {
+        xc_expression_destroy(e);
+        return NULL;
+    }
+    return e;
+}
+typedef struct {
+    int numerator;
+    unsigned denominator; /* zero means not representable */
+} rational_weight;
+
+static rational_weight weight_ratio(int64_t numerator, int64_t denominator) {
+    if (!denominator)
+        return (rational_weight){0, 0};
+    if (denominator < 0) {
+        numerator = -numerator;
+        denominator = -denominator;
+    }
+    uint64_t a = numerator < 0 ? (uint64_t)-numerator : (uint64_t)numerator;
+    uint64_t b = (uint64_t)denominator;
+    while (b) {
+        uint64_t remainder = a % b;
+        a = b;
+        b = remainder;
+    }
+    numerator /= (int64_t)a;
+    denominator /= (int64_t)a;
+    if (numerator < -INT32_MAX || numerator > INT32_MAX || denominator > INT32_MAX)
+        return (rational_weight){0, 0};
+    return (rational_weight){(int)numerator, (unsigned)denominator};
+}
+
+/* All operands fit signed 31 bits; two products and their sum fit int64_t.
+ * An unrepresentable exponent declines the optimization, never rounds it. */
+static rational_weight weight_operation(int operation, rational_weight a, rational_weight b) {
+    if (!a.denominator || !b.denominator)
+        return (rational_weight){0, 0};
+    int64_t an = a.numerator, ad = a.denominator, bn = b.numerator, bd = b.denominator;
+    if (operation == XCMP_ADD || operation == XCMP_SUB)
+        return weight_ratio(an * bd + (operation == XCMP_ADD ? bn : -bn) * ad, ad * bd);
+    if (operation == XCMP_MUL)
+        return weight_ratio(an * bn, ad * bd);
+    return weight_ratio(an * bd, ad * bn);
+}
+
+static rational_weight weight_literal(const char *text) {
+    const char *end = text + strcspn(text, "eE"), *decimal = strchr(text, '.');
+    int scale = decimal && decimal < end ? -(int)(end - decimal - 1) : 0;
+    int exponent = 0, negative = 0;
+    if (*end) {
+        const char *digit = end + 1;
+        if (*digit == '+' || *digit == '-')
+            negative = *digit++ == '-';
+        for (; *digit; ++digit) {
+            if (exponent > 131072)
+                return (rational_weight){0, 0};
+            exponent = 10 * exponent + (*digit - '0');
+        }
+        scale += negative ? -exponent : exponent;
+    }
+    while (end > text && (end[-1] == '0' || end[-1] == '.')) {
+        if (*--end != '.')
+            ++scale;
+    }
+    int64_t numerator = 0, denominator = 1;
+    for (; text < end; ++text) {
+        if (*text == '.')
+            continue;
+        if (numerator > (INT32_MAX - (*text - '0')) / 10)
+            return (rational_weight){0, 0};
+        numerator = 10 * numerator + (*text - '0');
+    }
+    if (!numerator)
+        return (rational_weight){0, 1};
+    if (scale < -18 || scale > 9)
+        return (rational_weight){0, 0};
+    for (; scale < 0; ++scale)
+        denominator *= 10;
+    for (; scale > 0; --scale)
+        numerator *= 10;
+    return weight_ratio(numerator, denominator);
+}
+
+typedef struct {
+    rational_weight exponent[2], number;
+    int pure, needed, original, stripped;
+} endpoint_node;
+
+static int weight_product(int operation) {
+    return operation == XCMP_MUL || operation == XCMP_DIV || operation == EX_NEGATE;
+}
+
+int xc_expression_endpoint_weights(const xc_expression *source, xc_expression **regular,
+                                   int numerator[2], unsigned denominator[2]) {
+    *regular = NULL;
+    /* Polynomial expressions have no fractional endpoint branch to remove. */
+    if (source->nodes[source->count - 1].degree >= 0)
+        return 0;
+    endpoint_node *weights = malloc(source->count * sizeof(*weights));
+    if (!weights)
+        return BF_ST_MEM_ERROR;
+    const rational_weight zero = {0, 1}, one = {1, 1};
+    for (size_t i = 0; i < source->count; ++i) {
+        const expression_node *n = source->nodes + i;
+        endpoint_node *w = weights + i;
+        const endpoint_node *a = n->left < 0 ? NULL : weights + n->left;
+        const endpoint_node *b = n->right < 0 ? NULL : weights + n->right;
+        *w = (endpoint_node){.exponent = {zero, zero}, .original = -1, .stripped = -1};
+        if (n->operation == EX_NUMBER)
+            w->number = weight_literal(n->literal);
+        else if (n->operation == EX_NEGATE) {
+            w->number = a->number;
+            w->number.numerator = -w->number.numerator;
+        } else if (n->operation >= XCMP_ADD && n->operation <= XCMP_DIV)
+            w->number = weight_operation(n->operation, a->number, b->number);
+        if (n->operation == EX_X) {
+            w->exponent[0] = one;
+            w->pure = 1;
+        } else if (w->number.denominator == 1 && w->number.numerator == 1)
+            w->pure = 1;
+        else if (n->operation == XCMP_SUB && a->number.denominator == 1 &&
+                 a->number.numerator == 1 && source->nodes[n->right].operation == EX_X) {
+            w->exponent[1] = one;
+            w->pure = 1;
+        } else if (weight_product(n->operation)) {
+            for (unsigned k = 0; k < 2; ++k)
+                w->exponent[k] =
+                    n->operation == EX_NEGATE
+                        ? a->exponent[k]
+                        : weight_operation(n->operation == XCMP_MUL ? XCMP_ADD : XCMP_SUB,
+                                           a->exponent[k], b->exponent[k]);
+            w->pure = n->operation != EX_NEGATE && a->pure && b->pure;
+        } else if (a && a->pure) {
+            rational_weight power = {0, 0};
+            if (n->operation == XCMP_SQRT)
+                power = (rational_weight){1, 2};
+            else if (n->operation == EX_CBRT)
+                power = (rational_weight){1, 3};
+            else if (n->operation == XCMP_POW)
+                power = b->number;
+            else if (n->operation == EX_ROOTN && b->number.denominator == 1 &&
+                     b->number.numerator > 0)
+                power = (rational_weight){1, (unsigned)b->number.numerator};
+            if (power.denominator) {
+                for (unsigned k = 0; k < 2; ++k)
+                    w->exponent[k] = weight_operation(XCMP_MUL, a->exponent[k], power);
+                w->pure = 1;
+            }
+        }
+    }
+    endpoint_node *root = weights + source->count - 1;
+    for (unsigned k = 0; k < 2; ++k) {
+        rational_weight w = root->exponent[k];
+        if (!w.denominator || (int64_t)w.numerator <= -(int64_t)w.denominator ||
+            (int64_t)w.numerator + w.denominator - 1 > INT32_MAX) {
+            free(weights);
+            return 0;
+        }
+        numerator[k] = w.numerator;
+        denominator[k] = w.denominator;
+    }
+    if (denominator[0] == 1 && denominator[1] == 1) {
+        free(weights);
+        return 0;
+    }
+    /* Mark original and stripped uses separately. For x*sin(x)/sqrt(x),
+     * sin's argument stays x while only the outer factors are combined.
+     * Removed singular nodes must not survive as dead evaluator instructions. */
+    root->needed = 2;
+    for (size_t i = source->count; i-- > 0;) {
+        const expression_node *n = source->nodes + i;
+        endpoint_node *w = weights + i;
+        if ((w->needed & 2) && !w->pure) {
+            if (weight_product(n->operation)) {
+                weights[n->left].needed |= 2;
+                if (n->right >= 0)
+                    weights[n->right].needed |= 2;
+            } else
+                w->needed |= 1;
+        }
+        if (w->needed & 1) {
+            if (n->left >= 0)
+                weights[n->left].needed |= 1;
+            if (n->right >= 0)
+                weights[n->right].needed |= 1;
+        }
+    }
+    xc_expression *e = calloc(1, sizeof(*e));
+    if (!e) {
+        free(weights);
+        return BF_ST_MEM_ERROR;
+    }
+    e->owner = source->owner;
+    parser p = {.expression = e};
+    for (size_t i = 0; i < source->count && !p.failed; ++i) {
+        const expression_node *n = source->nodes + i;
+        endpoint_node *w = weights + i;
+        if (w->needed & 1)
+            w->original = node(&p, n->operation, n->left < 0 ? -1 : weights[n->left].original,
+                               n->right < 0 ? -1 : weights[n->right].original, n->literal,
+                               n->literal ? strlen(n->literal) : 0);
+        if (!(w->needed & 2))
+            continue;
+        if (w->pure)
+            continue; /* -1 denotes the unit residual; emit no dead node. */
+        if (weight_product(n->operation)) {
+            int left = weights[n->left].stripped;
+            int right = n->right < 0 ? -1 : weights[n->right].stripped;
+            if (n->operation == XCMP_MUL && left < 0)
+                w->stripped = right;
+            else if ((n->operation == XCMP_MUL || n->operation == XCMP_DIV) && right < 0)
+                w->stripped = left;
+            else {
+                if (left < 0)
+                    left = node(&p, EX_NUMBER, -1, -1, "1", 1);
+                w->stripped = node(&p, n->operation, left, right, NULL, 0);
+            }
+        } else
+            w->stripped = w->original;
+    }
+    if (!p.failed && root->stripped < 0)
+        node(&p, EX_NUMBER, -1, -1, "1", 1);
+    free(p.intern);
+    free(weights);
+    if (p.failed) {
+        xc_expression_destroy(e);
+        return BF_ST_MEM_ERROR;
+    }
+    *regular = e;
+    return 0;
+}
+
 int xc_expression_eval(xc_mp_context *context, bf_t *result, const bf_t *x, limb_t precision,
                        void *opaque) {
     xc_expression *e = opaque;

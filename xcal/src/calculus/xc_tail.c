@@ -631,9 +631,26 @@ static int tail_domain(int index, const xi *radius, tail_context c) {
     }
 }
 static int envelope_extract(envelope *r, int index, const xi *radius, tail_context c);
+static int envelope_combine(envelope *r, const envelope *a, const envelope *b, int add,
+                            const xi *radius, xi_precision p);
 static int envelope_inverse(envelope *r, int index, const xi *radius, tail_context c) {
     xi_precision p = c.precision;
     expression_node *node = c.expression->nodes + index;
+    if (node->operation == EX_NEGATE || node->operation == EX_ABS)
+        return envelope_inverse(r, node->left, radius, c);
+    if (node->operation == XCMP_MUL) {
+        envelope a, b;
+        envelope_init(&a, p.context);
+        envelope_init(&b, p.context);
+        int s = envelope_inverse(&a, node->left, radius, c);
+        if (!s)
+            s = envelope_inverse(&b, node->right, radius, c);
+        if (!s)
+            s = envelope_combine(r, &a, &b, 0, radius, p);
+        envelope_clear(&a);
+        envelope_clear(&b);
+        return s;
+    }
     polynomial *poly = poly_new(p.context);
     if (!poly)
         return BF_ST_MEM_ERROR;
@@ -1031,10 +1048,10 @@ static int symmetric_tail(xi *tail, xi_precision p) {
 }
 
 typedef struct {
-    xi amplitude, frequency, phase;
-    int power, degree, cosine;
+    xi amplitude, frequency, phase, power;
+    int degree, cosine;
 } oscillation;
-static int monomial(xi *coefficient, int *power, int index, tail_context c) {
+static int monomial(xi *coefficient, xi *power, int index, tail_context c) {
     polynomial *poly = poly_new(c.precision.context);
     if (!poly)
         return BF_ST_MEM_ERROR;
@@ -1047,18 +1064,59 @@ static int monomial(xi *coefficient, int *power, int index, tail_context c) {
                 found = i;
         }
     if (!s) {
-        *power = found < 0 ? 0 : found - POLY_DEGREE;
-        s = found < 0 ? xi_integer(coefficient, 0) : xi_set(coefficient, poly->coefficient + found);
+        s = xi_integer(power, found < 0 ? 0 : found - POLY_DEGREE);
+        if (!s)
+            s = found < 0 ? xi_integer(coefficient, 0)
+                          : xi_set(coefficient, poly->coefficient + found);
     }
     poly_free(poly);
+    if (!s || (s & BF_ST_MEM_ERROR))
+        return s;
+    const expression_node *node = c.expression->nodes + index;
+    xi_precision p = c.precision;
+    xi right, exponent;
+    xc_mp_interval_init(p.context, &right);
+    xc_mp_interval_init(p.context, &exponent);
+    if (node->operation == XCMP_MUL || node->operation == XCMP_DIV) {
+        s = monomial(coefficient, power, node->left, c);
+        if (!s)
+            s = monomial(&right, &exponent, node->right, c);
+        if (!s && node->operation == XCMP_MUL)
+            s = xi_mul(coefficient, coefficient, &right, p) | xi_add(power, power, &exponent, p);
+        else if (!s)
+            s = xi_div(coefficient, coefficient, &right, p) | xi_sub(power, power, &exponent, p);
+    } else if (node->operation == XCMP_SQRT || node->operation == XCMP_POW) {
+        s = monomial(coefficient, power, node->left, c);
+        if (!s && node->operation == XCMP_SQRT) {
+            s = xi_integer(&exponent, 1);
+            if (!s)
+                s = xi_scale(&exponent, &exponent, 1, 2, p);
+        } else if (!s) {
+            polynomial *constant = poly_new(p.context);
+            s = constant ? poly_extract(constant, node->right, c) : BF_ST_MEM_ERROR;
+            if (!s && !poly_constant(constant))
+                s = XC_MP_NO_TAIL_BOUND;
+            if (!s)
+                s = xi_set(&exponent, constant->coefficient + POLY_DEGREE);
+            poly_free(constant);
+        }
+        if (!s)
+            s = xc_interval_operation(coefficient, coefficient, &exponent, XCMP_POW, p);
+        if (!s)
+            s = xi_mul(power, power, &exponent, p);
+    }
+    xc_mp_interval_clear(&right);
+    xc_mp_interval_clear(&exponent);
     return s;
 }
 /* Exactly recognize A*y^m times sin/cos(w*y^d+phi). The substitution
  * u=y^d turns its tail into a decreasing power times a linear oscillation. */
-static int oscillation_extract(oscillation *r, int index, tail_context c) {
+static int oscillation_extract(oscillation *r, int index, tail_context c, unsigned branch,
+                               unsigned *terms) {
     expression_node *node = c.expression->nodes + index;
     xi_precision p = c.precision;
     int s = 0;
+    *terms = 1;
     if (node->operation == XCMP_SIN || node->operation == XCMP_COS || node->operation == EX_SINC) {
         polynomial *phase = poly_new(p.context);
         if (!phase)
@@ -1076,66 +1134,137 @@ static int oscillation_extract(oscillation *r, int index, tail_context c) {
         if (!s && xi_zero_in(&r->frequency))
             s = XC_MP_NO_TAIL_BOUND;
         r->degree = degree;
-        r->power = 0;
+        if (!s)
+            s = xi_integer(&r->power, 0);
         r->cosine = node->operation == XCMP_COS;
         if (!s && node->operation == EX_SINC) {
             if (!zero(&r->phase))
                 s = XC_MP_NO_TAIL_BOUND;
             else {
                 s = xi_div(&r->amplitude, &r->amplitude, &r->frequency, p);
-                r->power = -degree;
+                if (!s)
+                    s = xi_integer(&r->power, -degree);
             }
         }
         poly_free(phase);
         return s;
     }
     if (node->operation == EX_NEGATE) {
-        s = oscillation_extract(r, node->left, c);
+        s = oscillation_extract(r, node->left, c, branch, terms);
         return s ? s : xi_neg(&r->amplitude, &r->amplitude);
     }
     if (node->operation != XCMP_MUL && node->operation != XCMP_DIV)
         return XC_MP_NO_TAIL_BOUND;
-    xi coefficient;
+    xi coefficient, power;
     xc_mp_interval_init(p.context, &coefficient);
-    int power = 0;
-    s = oscillation_extract(r, node->left, c);
+    xc_mp_interval_init(p.context, &power);
+    s = oscillation_extract(r, node->left, c, branch, terms);
     if (!s) {
         s = monomial(&coefficient, &power, node->right, c);
         if (!s && node->operation == XCMP_MUL) {
             s = xi_mul(&r->amplitude, &r->amplitude, &coefficient, p);
-            r->power += power;
+            if (!s)
+                s = xi_add(&r->power, &r->power, &power, p);
         } else if (!s) {
             s = xi_div(&r->amplitude, &r->amplitude, &coefficient, p);
-            r->power -= power;
+            if (!s)
+                s = xi_sub(&r->power, &r->power, &power, p);
         }
-    } else if (!(s & BF_ST_MEM_ERROR) && node->operation == XCMP_MUL) {
-        s = oscillation_extract(r, node->right, c);
+    }
+    if (s && !(s & BF_ST_MEM_ERROR) && node->operation == XCMP_MUL) {
+        s = oscillation_extract(r, node->right, c, branch, terms);
         if (!s)
             s = monomial(&coefficient, &power, node->left, c);
         if (!s) {
             s = xi_mul(&r->amplitude, &r->amplitude, &coefficient, p);
-            r->power += power;
+            if (!s)
+                s = xi_add(&r->power, &r->power, &power, p);
         }
     }
+    if (s && !(s & BF_ST_MEM_ERROR) && node->operation == XCMP_MUL) {
+        /* Product-to-sum exposes cancellation in a product of two carriers.
+         * Each resulting tail has its own integration-by-parts remainder. */
+        oscillation other;
+        xi *fields[] = {&other.amplitude, &other.frequency, &other.phase, &other.power};
+        for (unsigned i = 0; i < 4; ++i)
+            xc_mp_interval_init(p.context, fields[i]);
+        unsigned left_terms = 1, right_terms = 1;
+        s = oscillation_extract(r, node->left, c, 0, &left_terms);
+        if (!s)
+            s = oscillation_extract(&other, node->right, c, 0, &right_terms);
+        if (!s && (left_terms != 1 || right_terms != 1 || r->degree != other.degree))
+            s = XC_MP_NO_TAIL_BOUND;
+        if (!s) {
+            int first_cosine = r->cosine, second_cosine = other.cosine;
+            s = xi_mul(&r->amplitude, &r->amplitude, &other.amplitude, p);
+            if (!s)
+                s = xi_scale(&r->amplitude, &r->amplitude, 1, 2, p);
+            if (!s)
+                s = xi_add(&r->power, &r->power, &other.power, p);
+            if (!s && branch)
+                s = xi_add(&r->frequency, &r->frequency, &other.frequency, p) |
+                    xi_add(&r->phase, &r->phase, &other.phase, p);
+            else if (!s)
+                s = xi_sub(&r->frequency, &r->frequency, &other.frequency, p) |
+                    xi_sub(&r->phase, &r->phase, &other.phase, p);
+            if (!s && ((!first_cosine && !second_cosine && branch) ||
+                       (first_cosine && !second_cosine && !branch)))
+                s = xi_neg(&r->amplitude, &r->amplitude);
+            r->cosine = first_cosine == second_cosine;
+            if (!s && xi_zero_in(&r->frequency) && !zero(&r->frequency))
+                s = XC_MP_NO_TAIL_BOUND;
+            *terms = 2;
+        }
+        for (unsigned i = 0; i < 4; ++i)
+            xc_mp_interval_clear(fields[i]);
+    }
     xc_mp_interval_clear(&coefficient);
+    xc_mp_interval_clear(&power);
     return s;
 }
-static int oscillatory_tail(xi *result, const xi *radius, limb_t bits, tail_context c) {
+static int oscillatory_term(xi *result, const xi *radius, limb_t bits, tail_context c,
+                            unsigned branch, unsigned *terms) {
     xi_precision p = c.precision;
     oscillation o = {0};
     xi u, exponent, coefficient, phase, sine, cosine, term, total, next, denominator, remainder,
         goal, absolute;
-    xi *v[] = {&o.amplitude, &o.frequency, &o.phase, &u,       &exponent, &coefficient,
-               &phase,       &sine,        &cosine,  &term,    &total,    &next,
-               &denominator, &remainder,   &goal,    &absolute};
-    for (unsigned i = 0; i < 16; ++i)
+    xi *v[] = {&o.amplitude, &o.frequency, &o.phase, &u,        &exponent, &coefficient,
+               &phase,       &sine,        &cosine,  &term,     &total,    &next,
+               &denominator, &remainder,   &goal,    &absolute, &o.power};
+    for (unsigned i = 0; i < 17; ++i)
         xc_mp_interval_init(p.context, v[i]);
-    int s = oscillation_extract(&o, (int)c.expression->count - 1, c), finished = 0;
-    if (!s && c.reciprocal)
-        o.power -= 2;
+    int s = oscillation_extract(&o, (int)c.expression->count - 1, c, branch, terms), finished = 0;
+    if (!s && zero(&o.frequency)) {
+        /* Equal carriers produce a constant term. Its algebraic tail is
+         * integrated directly; no division by a vanishing frequency occurs. */
+        s = xi_integer(&exponent, c.reciprocal ? -1 : 1);
+        if (!s)
+            s = xi_add(&exponent, &exponent, &o.power, p);
+        if (!s && !negative(&exponent))
+            s = XC_MP_NO_TAIL_BOUND;
+        if (!s)
+            s = xi_log(&u, radius, p);
+        if (!s)
+            s = xi_mul(&u, &u, &exponent, p);
+        if (!s)
+            s = xi_exp(&u, &u, p);
+        if (!s)
+            s = xi_sin_cos(&term, &o.phase, o.cosine, p);
+        if (!s)
+            s = xi_mul(&term, &term, &o.amplitude, p);
+        if (!s)
+            s = xi_mul(&term, &term, &u, p);
+        if (!s)
+            s = xi_neg(&exponent, &exponent);
+        if (!s)
+            s = xi_div(result, &term, &exponent, p);
+        goto done;
+    }
     /* p=1-(m+1)/d must be positive for convergence (Dirichlet's test). */
     if (!s)
-        s = xi_integer(&exponent, o.degree - o.power - 1);
+        s = xi_integer(&exponent, o.degree - 1 + (c.reciprocal ? 2 : 0));
+    if (!s)
+        s = xi_sub(&exponent, &exponent, &o.power, p);
     if (!s)
         s = xi_scale(&exponent, &exponent, 1, o.degree, p);
     if (!s && !positive(&exponent))
@@ -1207,8 +1336,22 @@ static int oscillatory_tail(xi *result, const xi *radius, limb_t bits, tail_cont
     }
     if (!s && !finished)
         s = XC_MP_NO_CONVERGENCE;
-    for (unsigned i = 0; i < 16; ++i)
+done:
+    for (unsigned i = 0; i < 17; ++i)
         xc_mp_interval_clear(v[i]);
+    return s;
+}
+static int oscillatory_tail(xi *result, const xi *radius, limb_t bits, tail_context c) {
+    unsigned terms = 1;
+    int s = oscillatory_term(result, radius, bits + 2, c, 0, &terms);
+    if (!s && terms == 2) {
+        xi part;
+        xc_mp_interval_init(c.precision.context, &part);
+        s = oscillatory_term(&part, radius, bits + 2, c, 1, &terms);
+        if (!s)
+            s = xi_add(result, result, &part, c.precision);
+        xc_mp_interval_clear(&part);
+    }
     return s;
 }
 
@@ -1256,10 +1399,16 @@ static int find_tail(xi *radius, xi *bound, const bf_t *minimum, limb_t bits, ta
             s = oscillatory;
             break;
         }
+        /* A recognized oscillation needs a longer asymptotic expansion range,
+         * not the exponentially larger cutoff of its absolute envelope. */
+        if (oscillatory == XC_MP_NO_CONVERGENCE) {
+            s = 0;
+            ++exponent;
+            continue;
+        }
         if (s) {
             s = 0;
-            exponent =
-                exponent < 8 || oscillatory == XC_MP_NO_CONVERGENCE ? exponent + 1 : exponent * 2;
+            exponent = exponent < 8 ? exponent + 1 : exponent * 2;
             continue;
         }
         /* Jump over decades for algebraic tails, but verify the bound again
@@ -1298,6 +1447,82 @@ static void add_work(xc_enclosure_work *total, const xc_enclosure_work *part) {
     if (total->order < part->order)
         total->order = part->order;
 }
+static int reduce_weight(int *numerator, unsigned *denominator) {
+    if (!*denominator)
+        return 0;
+    uint64_t a = *numerator < 0 ? (uint64_t)-(int64_t)*numerator : (uint64_t)*numerator;
+    uint64_t b = *denominator;
+    while (b) {
+        uint64_t remainder = a % b;
+        a = b;
+        b = remainder;
+    }
+    *numerator = (int)((int64_t)*numerator / (int64_t)a);
+    *denominator /= (unsigned)a;
+    int64_t degree = (int64_t)*numerator + *denominator - 1;
+    return *denominator <= INT32_MAX && degree >= 0 && degree <= INT32_MAX;
+}
+
+int xc_expression_integrate_weighted_enclosed(xc_mp_context *context, xi *result,
+                                              xc_expression *regular, int left_numerator,
+                                              unsigned left_denominator, int right_numerator,
+                                              unsigned right_denominator, limb_t bits,
+                                              size_t capacity, xc_enclosure_work *work) {
+    if (!context || !result || !regular || regular->owner != context || !work || !capacity ||
+        bits < 2 || bits > BF_PREC_MAX / 4 || !reduce_weight(&left_numerator, &left_denominator) ||
+        !reduce_weight(&right_numerator, &right_denominator))
+        return BF_ST_INVALID_OP;
+    *work = (xc_enclosure_work){0};
+    bf_set_nan(&result->lower);
+    bf_set_nan(&result->upper);
+    xi a, b, part, total;
+    xi *values[] = {&a, &b, &part, &total};
+    for (unsigned i = 0; i < 4; ++i)
+        xc_mp_interval_init(context, values[i]);
+    int s = xi_integer(&b, 1);
+    if (!s && !left_numerator && !right_numerator) {
+        s = xc_integrate_enclosed(context, result, xc_expression_taylor, regular, &a.lower,
+                                  &b.upper, bits, capacity, work);
+        goto finished;
+    }
+    int split =
+        left_numerator && right_numerator && (left_denominator != 1 || right_denominator != 1);
+    /* Equal endpoint weights share the transformed Jacobian and opposite
+     * weight. Evaluate g(u^q/2)+g(1-u^q/2) under that single factor. */
+    /* Two copies plus the mapping/Jacobian need at most 2*N+32 nodes.
+     * Large regular factors retain the two-piece path and its node budget. */
+    int paired = split && left_numerator == right_numerator &&
+                 left_denominator == right_denominator &&
+                 regular->count <= (XC_EXPRESSION_MAX_NODES - 32) / 2;
+    unsigned pieces = split && !paired ? 2 : 1;
+    xi_precision p = {context, bits + 96};
+    for (unsigned i = 0; i < pieces && !s; ++i) {
+        int right = split ? (int)i : !left_numerator && right_numerator;
+        xc_expression *mapped = xc_expression_weighted_piece(
+            regular, right ? right_numerator : left_numerator,
+            right ? right_denominator : left_denominator, right ? left_numerator : right_numerator,
+            right ? left_denominator : right_denominator, right, split, paired);
+        xc_enclosure_work piece = {0};
+        s = mapped ? xc_integrate_enclosed(context, &part, xc_expression_taylor, mapped, &a.lower,
+                                           &b.upper, bits + 4, capacity, &piece)
+                   : BF_ST_MEM_ERROR;
+        add_work(work, &piece);
+        if (p.bits < piece.working_bits)
+            p.bits = piece.working_bits;
+        if (!s)
+            s = xi_add(&total, &total, &part, p);
+        xc_expression_destroy(mapped);
+    }
+    if (!s && !xi_narrow_enough(&total, bits, p))
+        s = XC_MP_NO_CONVERGENCE;
+    if (!s)
+        s = xi_set(result, &total);
+finished:
+    for (unsigned i = 0; i < 4; ++i)
+        xc_mp_interval_clear(values[i]);
+    return s;
+}
+
 static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expression, const xi *a,
                         const xi *b, limb_t bits, size_t capacity, xc_enclosure_work *work) {
     xi_precision p = {context, bits + 96};
@@ -1307,9 +1532,40 @@ static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expre
     for (unsigned i = 0; i < 11; ++i)
         xc_mp_interval_init(context, v[i]);
     int s = xi_set(&left, a) | xi_set(&right, b) | xi_integer(&one, 1) | xi_integer(&tails, 0);
+    /* Exact unit endpoints admit x^alpha (1-x)^beta extraction. The
+     * exponent identities hold on (0,1), where both bases are positive.
+     * Uncertain endpoints and nonregular remaining factors keep the general
+     * endpoint-bound path, including logarithmic singularities. */
+    if (!s && zero(a) && !bf_cmp(&b->lower, &one.lower) && !bf_cmp(&b->upper, &one.upper)) {
+        xc_expression *regular = NULL;
+        int numerator[2];
+        unsigned denominator[2];
+        s = xc_expression_endpoint_weights(expression, &regular, numerator, denominator);
+        if (!s && regular) {
+            int domain = xc_expression_taylor(context, coefficients, a, 0, p.bits, regular);
+            ++work->evaluations;
+            if (!domain) {
+                domain = xc_expression_taylor(context, coefficients, b, 0, p.bits, regular);
+                ++work->evaluations;
+            }
+            if (domain & BF_ST_MEM_ERROR)
+                s = domain;
+            else if (!domain) {
+                xc_enclosure_work mapped = {0};
+                s = xc_expression_integrate_weighted_enclosed(
+                    context, result, regular, numerator[0], denominator[0], numerator[1],
+                    denominator[1], bits, capacity, &mapped);
+                add_work(work, &mapped);
+                xc_expression_destroy(regular);
+                goto finished;
+            }
+        }
+        xc_expression_destroy(regular);
+    }
     if (!s)
         s = xi_sub(&width, b, a, p);
     int trim[2] = {0, 0};
+    limb_t coordinate_bits = 0;
     const xi *ends[] = {a, b};
     for (unsigned i = 0; i < 2 && !s; ++i) {
         int domain = xc_expression_taylor(context, coefficients, ends[i], 1, p.bits, expression);
@@ -1331,6 +1587,22 @@ static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expre
         if (trim[i]) {
             tail_context c = {expression, p, ends[i], i ? -1 : 1, 1};
             s = find_tail(&radius, &tail, &minimum.upper, bits, c);
+            /* A cutoff delta=1/radius can be far below one ulp of a nonzero
+             * endpoint. Retain the gap plus 64 coordinate bits. The omitted
+             * tail already has 24 error-budget guard bits; final acceptance
+             * still checks the complete integral at its requested accuracy. */
+            if (!s)
+                s = xi_magnitude(&delta.upper, ends[i]);
+            if (!s && !bf_is_zero(&delta.upper)) {
+                slimb_t gap = delta.upper.expn + radius.upper.expn;
+                if (gap > 0) {
+                    if ((limb_t)gap > BF_PREC_MAX / 4 - 64)
+                        s = XC_MP_NO_CONVERGENCE;
+                    else if (p.bits < 64 + (limb_t)gap)
+                        p.bits = 64 + (limb_t)gap;
+                    coordinate_bits = p.bits;
+                }
+            }
             if (!s)
                 s = xi_div(&delta, &one, &radius, p);
             if (!s)
@@ -1340,12 +1612,13 @@ static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expre
         }
     xc_enclosure_work part = {0};
     if (!s)
-        s = xc_integrate_enclosed_bounds(context, result, xc_expression_taylor, expression, &left,
-                                         &right, bits + (trim[0] || trim[1] ? 8 : 0), capacity,
-                                         &part);
+        s = xi_integrate_bounds(context, result, xc_expression_taylor, expression, &left, &right,
+                                bits + (trim[0] || trim[1] ? 8 : 0), capacity, coordinate_bits,
+                                &part);
     add_work(work, &part);
     if (!s)
         s = xi_add(result, result, &tails, p);
+finished:
     for (unsigned i = 0; i < 11; ++i)
         xc_mp_interval_clear(v[i]);
     return s;
@@ -1369,6 +1642,50 @@ int xc_expression_integrate_enclosed(xc_mp_context *context, xi *result, xc_expr
         infinite_right = end->upper.expn == BF_EXP_INF;
     if ((infinite_left && !start->lower.sign) || (infinite_right && end->upper.sign))
         return BF_ST_INVALID_OP;
+    if (start->lower.sign && !end->upper.sign && !bf_cmp(&start->lower, &start->upper) &&
+        !bf_cmp(&end->lower, &end->upper) && !bf_cmpu(&start->lower, &end->upper)) {
+        int parity = xc_expression_parity(expression);
+        if (parity >= 0) {
+            xi zero, domain, range;
+            xc_mp_interval_init(context, &zero);
+            xc_mp_interval_init(context, &domain);
+            xc_mp_interval_init(context, &range);
+            int s = 0, bounded = 0;
+            /* A finite bounded odd function integrates to zero. If a domain
+             * check fails, prove convergence on a half interval first. This
+             * must never turn ordinary integral(1/x,-1,1) into a PV. */
+            if (parity && !infinite_left) {
+                s = bf_set(&domain.lower, &start->lower) | bf_set(&domain.upper, &end->upper);
+                if (!s)
+                    s = xc_expression_taylor(context, &range, &domain, 0, bits + 96, expression);
+                work->evaluations = 1;
+                work->working_bits = bits + 96;
+                bounded = !s;
+                if (!(s & BF_ST_MEM_ERROR))
+                    s = 0;
+            }
+            if (!s && !bounded) {
+                xc_enclosure_work half = {0};
+                enum xc_mp_accuracy saved = context->accuracy;
+                if (parity)
+                    context->accuracy = XC_MP_ABSOLUTE;
+                s = xc_expression_integrate_enclosed(context, &range, expression, &zero, end,
+                                                     parity ? 16 : bits + 2, capacity, &half);
+                context->accuracy = saved;
+                add_work(work, &half);
+            }
+            if (!s)
+                s = parity ? xi_integer(result, 0)
+                           : xi_scale(result, &range, reverse ? -2 : 2, 1,
+                                      (xi_precision){context, work->working_bits});
+            if (!s && !xc_enclosure_meets_accuracy(context, result, bits))
+                s = XC_MP_NO_CONVERGENCE;
+            xc_mp_interval_clear(&zero);
+            xc_mp_interval_clear(&domain);
+            xc_mp_interval_clear(&range);
+            return s;
+        }
+    }
     limb_t accuracy = bits;
     int s = 0;
     xi left, right, radius, tail, tails, part, zero, minimum, inverse;

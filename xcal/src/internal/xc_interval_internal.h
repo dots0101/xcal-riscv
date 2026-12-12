@@ -35,6 +35,11 @@ int xi_width(bf_t *r, const xi *a, xi_precision p);
 int xi_midpoint(bf_t *r, const xi *a, xi_precision p);
 int xi_magnitude(bf_t *r, const xi *a);
 int xi_narrow_enough(const xi *value, limb_t requested, xi_precision p);
+/* A nonzero endpoint minus a very small tail cutoff needs extra coordinate
+ * bits. Keep this arithmetic precision separate from the requested accuracy. */
+int xi_integrate_bounds(xc_mp_context *context, xi *result, xc_taylor_function function, void *data,
+                        const xi *a, const xi *b, limb_t bits, size_t capacity, limb_t minimum_bits,
+                        xc_enclosure_work *work);
 int xi_gamma(xi *r, xi_precision p);
 int xi_entire_coefficients(xc_mp_context *context, xi *r, const xi *x, unsigned order, limb_t bits,
                            void *sinc_mode);
