@@ -89,3 +89,11 @@ quadrature nodes and repeated integrations in both implementations. FLINT
 rebuilds its cached constants only when a callback requests higher precision.
 The nine upstream FLINT callbacks remain unchanged. Final guard selection and
 instruction measurements use this cached-constant comparator throughout.
+
+The algorithm revision reexecutes every Xcal case. Its unchanged FLINT results
+are retained only after a rebuild has identical loaded ELF segments and entry
+point, with matching compiler, library, source, generated-header, corpus and
+runner hashes. The archive preserves the original executable, tuning attempts,
+raw outputs and prior results hash. This equivalence check avoids spending the
+same target instructions on an unchanged comparator; the auditor independently
+checks the retained provenance and recomputes all ratios.

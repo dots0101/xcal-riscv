@@ -5,7 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from ecosystem_isa import ISAS, check_isa
+from ecosystem_isa import ISAS, check_isa, library_directory
 import re
 import subprocess
 import time
@@ -24,21 +24,17 @@ def main():
     args = parser.parse_args()
     build = ROOT / "build/ecosystem/apps"
     build.mkdir(parents=True, exist_ok=True)
-    out = Path(os.environ.get("XCAL_ECOSYSTEM_RESULTS", ROOT / "results/ecosystem"))
+    out = Path(os.environ.get("XCAL_ECOSYSTEM_RESULTS", ROOT / "results/replay"))
     out.mkdir(exist_ok=True)
-    exe = (
-        ROOT / "build/ecosystem" / ("xcal-rv32.exe" if os.name == "nt" else "xcal-rv32")
-    )
+    exe = ROOT / "build/ecosystem" / ("xcal-rv32.exe" if os.name == "nt" else "xcal-rv32")
     receipt = json.loads((out / "build.json").read_text())
     assert sha(exe) == receipt["executable_sha256"]
     cc = os.environ.get("RISCV_CC", "riscv-none-elf-gcc")
-    math = Path(
-        os.environ.get("XCAL_RV_MATH", str(ROOT / "build/libxc_math_rv32.a"))
-    ).resolve()
+    library = library_directory(ROOT, args.isa, "mmio") / "libxcal.a"
     flags = [
         "-std=c11",
         "-O3",
-        "-march=rv32im",
+        "-march=" + args.isa,
         "-mabi=ilp32",
         "-ffreestanding",
         "-fno-builtin",
@@ -50,27 +46,9 @@ def main():
         "-DXCAL_TARGET=1",
         "-DXCAL_DOT_MMIO=1",
     ]
-    subprocess.run(
-        [
-            cc,
-            *flags,
-            "-Dxc_dot64=xc_dot64_software_backend",
-            "-Dxc_sum64=xc_sum64_software_backend",
-            "-c",
-            "src/xc_acc.c",
-            "-o",
-            str(build / "acc.o"),
-        ],
-        cwd=ROOT,
-        check=True,
-    )
-    reference = json.loads(
-        (ROOT / "results/refine/applications_core_verilator.json").read_text()
-    )
+    reference = json.loads((ROOT / "data/reference/binary64_applications.json").read_text())
     reference = {
-        r["case"]: r["output_sha256"]
-        for r in reference["runs"]
-        if r["mode"] == "software"
+        r["case"]: r["output_sha256"] for r in reference["runs"] if r["mode"] == "software"
     }
     rows = []
     archives = []
@@ -82,21 +60,12 @@ def main():
             f"-DBENCH_CASE={case}",
             "examples/start.S",
             "examples/refine_bench.c",
-            "src/xc_vector.c",
-            "src/xc_sparse.c",
-            "src/xc_verify.c",
-            "src/xc_acc_mmio.c",
-            "src/xc_mmio_backend.c",
-            "src/xcalculus.c",
-            "src/xcal_ref.c",
-            "src/xc_memory.c",
-            str(build / "acc.o"),
-            str(math),
-            "-nostdlib",
+            str(library),
+            "-nostartfiles",
             "-Wl,--gc-sections",
             "-T",
             "examples/linker.ld",
-            "-lgcc",
+            "-lm",
             "-o",
             str(elf),
         ]
@@ -110,9 +79,7 @@ def main():
             env["XCAL_BUS_SEED"] = str(seed)
             start = time.monotonic()
             with binary.open("wb") as f, log.open("wb") as err:
-                r = subprocess.run(
-                    [str(exe), str(elf)], stdout=f, stderr=err, env=env, timeout=900
-                )
+                r = subprocess.run([str(exe), str(elf)], stdout=f, stderr=err, env=env, timeout=900)
             text = log.read_text()
             assert r.returncode == 0, text
             count = re.search(r"XCAL_RV32 exit=0 instructions=(\d+)", text)
@@ -147,10 +114,8 @@ def main():
                 count[1],
                 flush=True,
             )
-    with zipfile.ZipFile(
-        out / "applications.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9
-    ) as z:
-        z.write(math, "inputs/math.a")
+    with zipfile.ZipFile(out / "applications.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        z.write(library, "inputs/libxcal.a")
         for path in archives:
             z.write(path, path.relative_to(ROOT).as_posix())
     sources = [
@@ -159,24 +124,23 @@ def main():
         "examples/refine_bench.c",
         "examples/linker.ld",
         "include/target_io.h",
-        "src/xc_acc.c",
-        "src/xc_vector.c",
-        "src/xc_sparse.c",
-        "src/xc_verify.c",
-        "src/xc_acc_mmio.c",
-        "src/xc_mmio_backend.c",
-        "src/xcalculus.c",
-        "src/xcal_ref.c",
-        "src/xc_memory.c",
-        "src/xc_reduction_internal.h",
-        "src/xc_sparse_internal.h",
+        "src/reduction/xc_acc.c",
+        "src/binary64/xc_vector.c",
+        "src/linalg/xc_sparse.c",
+        "src/linalg/xc_verify.c",
+        "src/reduction/xc_acc_mmio.c",
+        "src/reduction/xc_mmio_backend.c",
+        "src/binary64/xcalculus.c",
+        "src/binary64/xcal_ref.c",
+        "src/internal/xc_reduction_internal.h",
+        "src/internal/xc_sparse_internal.h",
         "tools/test_ecosystem.py",
     ]
     report = {
         "passed": True,
         "isa": args.isa,
         "runs": rows,
-        "math_archive_sha256": sha(math),
+        "library_sha256": sha(library),
         "runner_sha256": sha(exe),
         "sources": {p: sha(ROOT / p) for p in sources},
         "archive_sha256": sha(out / "applications.zip"),

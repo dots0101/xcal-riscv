@@ -1,6 +1,0 @@
-{
-  "heap_stress_passed": true,
-  "operations": 10000,
-  "coalesced": true,
-  "rv32_seconds": 0.16385804399760673
-}

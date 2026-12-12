@@ -1,13 +1,11 @@
-> The current RV32IM/V13 execution path uses this course interface with official rv32emu, with F/D disabled. See the [unified report](../../../docs/REPORT.md). This document preserves the original peripheral wiring and integration details.
-
 # XACC peripheral for the 2026 MyCPU AXI interface
 
 This project compiles a Chisel wrapper against the **unmodified public**
 `mycpu.soc.Axi4LiteIO` bundle from `sysprog21/ca2026-mycpu` at
 `cac8a96ce4a35c8754f85b6d3858fe428bfb78c3`. It embeds the tested SystemVerilog
 XACC AXI4-Lite slave. Scala 2.13.18, Chisel 7.16.0, sbt 1.13.1 and firtool
-1.160.0 are pinned. Both the raw slave and the Chisel-generated circuit are
-tested with independently delayed AXI channels and an exact rational oracle.
+1.160.0 are pinned. The selected V13 accumulator is embedded as a black box. The builder records
+the generated RTL and links it to the official rv32emu process.
 
 ## Use in a completed SoC
 
@@ -39,43 +37,37 @@ commands, rounding modes and context indices receive AXI SLVERR. Responses
 remain stable under backpressure. Synchronous reset cancels transactions and
 clears the accumulator.
 
-`include/xc_acc_mmio.h` and `src/xc_acc_mmio.c` provide the C access layer and
+`include/xc_acc_mmio.h` and `src/reduction/xc_acc_mmio.c` provide the C access layer and
 `xc_dot64_mmio`. The driver uses volatile accesses and a RISC-V I/O fence.
 The platform must map the region as device memory and propagate AXI errors.
 One dot consumes the peripheral context; applications must serialize access
 or use the context registers around interrupts/other users. No OS scheduler
 is assumed in the supplied standalone platform.
 
-## Reproduce the actual Chisel-to-RTL test
+## Build and run
 
-From `xcal`, with Java 21, sbt, firtool 1.160.0, Verilator and a C++ compiler:
+From `xcal/`, use Java 21, sbt, firtool 1.160.0, Verilator and a C++ compiler:
 
 ```sh
-python tools/test_mycpu_peripheral.py
+export XCAL_ECOSYSTEM_RESULTS="$PWD/results/replay"
+python tools/reproduce_ecosystem.py --rv32emu /path/to/dedicated-rv32emu
 ```
 
-Alternatively set `JAVA`, `SBT_LAUNCH` and `FIRTOOL` to executable/launcher
-paths. Optional `SBT_GLOBAL`, `SBT_BOOT`, `SBT_IVY`, `SBT_REPOSITORIES` and
-`COURSIER_CACHE` keep dependency caches inside a workspace. `VERILATOR_ROOT`
-must identify Verilator's share directory for the native C++ build.
+The recipe pins and checks upstream sources, elaborates the course bundle,
+builds the actual generated RTL, and connects MMIO accesses from official
+rv32emu to its AXI signals. The default RV32IM configuration disables F/D.
+`JAVA`, `SBT_LAUNCH`, `FIRTOOL`, `VERILATOR_ROOT`, `ECOSYSTEM_CC` and
+`ECOSYSTEM_CXX` identify installed tools. Full setup and standalone commands
+are in the [reproduction guide](../../../docs/REPRODUCE.md).
 
-The test elaborates Chisel, invokes firtool, compiles the **generated** RTL,
-runs 8,635 bus transactions and 1,005 numeric rounding checks, then rejects a
-deliberately wrong expected value. It saves source hashes and the generated
-FIRRTL/Verilog archive in `results/axi`.
+`tools/test_ecosystem.py` links eight applications against the same CMake-built
+MMIO archive used by the calculus CLI. It checks their output bytes over 14
+runs, including bus delays. `tools/test_file_workflow.py` exercises external
+matrix files and all-row residual certificates. Current receipts are written
+to `results/replay/`; the final calculus archive includes their complete inputs
+and outputs.
 
-## End-to-end application evidence
-
-`rtl/rv32_xcal_mmio.sv` is a separate Xcal platform. It disables all custom
-opcode decoders and connects the existing Xcal RV32IM core to this peripheral.
-`python tools/test_mmio_apps.py` runs eight complete numerical applications
-through ordinary loads/stores and checks their output bytes against the
-software-exact versions. It also exercises instruction/data-memory stalls.
-Run `build_math.py --target rv32`, `build_refine.py` and the software-exact
-application validation first, as described in the main reproduction guide.
-
-The standalone Xcal CPU execution and the course-bundle Chisel test establish
-two distinct facts: working applications over AXI, and a compatible generated
-peripheral. They do not imply that a student's completed course CPU has run
-the applications. This directory contains no graded core/bridge/crossbar
-solutions or student-specific parameters. Upstream files retain their license.
+The adapter connects to a course-compatible AXI interface. A student's full
+MyCPU SoC can instantiate it through the interconnect described above; the
+published full-CPU timing experiment uses the separately identified Xcal CPU.
+Upstream bundle files retain their licenses and revision pins.

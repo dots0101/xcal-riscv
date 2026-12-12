@@ -29,7 +29,7 @@ class XaccExternal(base: BigInt) extends ExtModule(Map("BASE_ADDR" -> new IntPar
   val s_rvalid = IO(Output(Bool()))
   val s_rready = IO(Input(Bool()))
   addResource("/xc_acc_axi.sv")
-  addResource("/xc_acc_unit.sv")
+  addResource("/xc_acc_v13_unit.sv")
 }
 
 class XaccPeripheral(base: BigInt = BigInt("60000000", 16)) extends Module {

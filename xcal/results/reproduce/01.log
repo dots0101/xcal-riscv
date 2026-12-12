@@ -1,2 +1,0 @@
-{"total_cases": 15874, "functions": 56, "failures": 0, "max_observed_ulp": 2}
-{"rv32_cases": 15861, "rv32_functions": 56, "rv32_mismatches": 0}

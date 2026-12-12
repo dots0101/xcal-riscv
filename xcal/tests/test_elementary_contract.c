@@ -2,6 +2,7 @@
 #include "xc_interval_internal.h"
 #include "xc_limb_square.h"
 #include <stdio.h>
+#include <string.h>
 
 static int arithmetic_contracts(xc_mp_context *context) {
     /* The square is checked against an independent schoolbook product, with
