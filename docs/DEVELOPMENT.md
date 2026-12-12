@@ -178,11 +178,11 @@ the same five programs on the same V13 clocked CPU use fewer cycles:
 
 | Program | Software cycle reduction | CUSTOM-1 cycle reduction |
 |---|---|---|
-| Root x^3−2, 1,024 bits | 7.95% | 11.65% |
-| Gaussian integral, 512 bits | 12.33% | 16.70% |
-| Finite PV, 256 bits | 3.15% | 5.70% |
-| Cauchy improper integral, 256 bits | 54.25% | 54.41% |
-| Coupled heat solve, 7 unknowns | 27.44% | 27.97% |
+| Root x^3−2, 1,024 bits | 7.93% | 11.67% |
+| Gaussian integral, 512 bits | 12.37% | 16.79% |
+| Finite PV, 256 bits | 3.15% | 5.75% |
+| Cauchy improper integral, 256 bits | 59.75% | 59.89% |
+| Coupled heat solve, 7 unknowns | 27.76% | 28.17% |
 
 The old and current evidence archives retain the complete cycle logs and
 accuracy checks. These percentages compare successive implementations; the
@@ -248,3 +248,86 @@ expression evaluator; unary operand presence is established by graph
 construction. No per-node null check was added to duplicate that invariant.
 Numerical contracts, exact oracles, compiler/sanitizer CI and full target
 replays check the executable paths.
+
+## Public singular integration and circuit coverage
+
+The nine primary problems in the pinned QUADPACK test module now exercise
+finite, singular, principal-value and oscillatory integration at 128/512
+bits. Analytic reference identities are evaluated independently with FLINT.
+The QAWS problem exposed a coordinate-precision defect: a valid tiny cutoff
+could round back to its nonzero singular endpoint. The finite controller now
+retains the endpoint/cutoff exponent gap. A separate constant-power case
+exposed a negative-zero radius rejection; -0 is accepted as a zero radius.
+Equal lower endpoints also need a working precision: their upper endpoints
+can still differ. Precision is initialized before the empty-interval return,
+so subsequent uncertainty corrections use the requested precision. Contracts
+cover positive, negative and zero-crossing intervals of possible lengths.
+
+Oscillatory tails now recognize real monomial powers and products of two
+carriers. Product-to-sum reduces each to independently bounded tails; equal
+frequencies use a direct algebraic tail. Four sine/cosine combinations and
+equal-carrier regression tests check the signs and convergence rules.
+The supplied QAGP singularities use interval splitting and the general
+rational-weight API. It derives each substitution and Jacobian from the
+reduced exponent. Removing endpoint powers reduces its 512-bit function
+evaluations from 350,174 to 2,642; the original integral and independent
+reference remain unchanged. Twelve additional weight combinations use
+independent Beta/1F1 references rather than transformations copied from
+the implementation.
+
+The external-file workflow now includes AMD/G2_circuit: 150,102 unknowns,
+726,674 nonzeros and an explicit benchmark RHS of ones. All four power,
+thermal, structural and circuit systems now complete the entire solve on
+both RV32 backends as well as the host. Each target starts from zero and
+builds its own preconditioner. All solution bits and certificates agree;
+independent exact-rational checks cover every row. The replay requires all
+12 complete solves, 12 residual verifications and six negative controls.
+
+Certified PCG allocates refinement vectors only when enabled and IC(0)
+factor storage only for that preconditioner. The CLI no longer clears
+workspace that the solver completely overwrites. A NaN-poisoned minimum-size
+workspace test checks the first-write property. Existing callers with larger
+workspaces and all public signatures remain valid. Matrix reference parsing
+and exact residual calculation now share the audit's existing helper.
+
+The certified solver checks the same bound at every iterate but stops at the
+first row whose computed upper bound exceeds the tolerance. Since acceptance
+requires the maximum of all row bounds to pass, the omitted rows cannot change
+that rejection. A successful check still visits every row. Partial checks
+return infinite bounds; a normwise exit computes the complete certificate
+before refinement or diagnostic output uses it. A late-row regression verifies
+that already-satisfied leading rows cannot cause premature acceptance.
+Correction solves reuse the unchanged preconditioner in its existing workspace,
+and finiteness checks share the solution-update loop. Complete host solutions,
+iteration counts and certificates match the preceding implementation on all
+four engineering matrices; both RV32 paths also match on the power-system case.
+
+Static archives use deterministic mode. An unchanged library rebuild
+retains its complete SHA-256, including the archive headers, so measurement
+receipts no longer need a timestamp-only exception for current builds.
+
+Expression construction now interns identical subexpressions and copies DAGs
+in topological order during substitution. Integer powers propagate polynomial
+degree. Parity reduction requires a domain or half-interval convergence proof;
+negative tests retain the distinction between divergent ordinary integrals
+and principal values. The parser's hash table is construction-only storage.
+
+Ordinary unit-interval integration extracts rational endpoint weights from
+the same DAG. Exact bounded integer arithmetic proves the exponents; an
+unrecognized factor retains its original subgraph. A reverse reachability
+pass followed by a forward copy removes extracted singular nodes without
+recursion or dead evaluator instructions. Equal endpoint weights combine
+the two mapped regular factors under one shared weight. Regression checks
+cover explicit and automatic weights, shared variable uses, nonintegrable
+exponents, invalid roots and an interior pole. The QAWS performance comparison
+gives FLINT both power and Chebyshev regularizations, tuned independently.
+Pairing requires room for both graph copies and their mapping nodes; larger
+regular factors keep the separate-piece path. A 3,000-node polynomial checks
+that this optimization preserves the original expression capacity, using
+the independent exact integral `501000*pi`.
+
+Both exact binary64 reduction and multiprecision products now use the same
+configurable MMIO base. Previously the product adapter embedded the standalone
+address, preventing relocation with the other driver. An all-zero packed
+operand also returns its known zero product without clearing, commanding or
+reading the peripheral. Full product-oracle tests include this zero case.

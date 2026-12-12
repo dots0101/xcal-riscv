@@ -68,10 +68,15 @@ compiler independently of the native host-library compiler.
 In PowerShell, set `$env:XCAL_ECOSYSTEM_RESULTS` to the absolute `xcal/results/replay`
 directory instead of using `export`. Remaining commands run from `xcal/`.
 
-The file workflow uses the pinned SuiteSparse `1138_bus`, `thermal1` and
-`bcsstk18` datasets. `fetch_datasets.py` verifies the downloaded archives;
+The file workflow uses the pinned SuiteSparse `1138_bus`, `thermal1`,
+`bcsstk18` and `G2_circuit` datasets. `fetch_datasets.py` verifies the downloaded archives;
 `prepare_sparse.py` writes the target CSR format. Full solution vectors and
-all-row exact residual checks are retained in the replay archive.
+all-row exact residual checks are retained in the replay archive. Each matrix
+is solved from a zero initial vector on host, standard RV32IM and RV32IM with
+the AXI peripheral. Independent target simulations overlap; each run has a
+24-hour host timeout because every peripheral cycle is simulated. Instruction
+counts and peripheral clocks, rather than concurrent host elapsed time, are
+the recorded target-work measures.
 
 ## Public RV32 comparison
 
@@ -158,12 +163,28 @@ successful run and a deliberately corrupted result that must be rejected.
 
 ## Freeze and audit a replay
 
+Run the public singular/improper/PV corpus before freezing. Use the host
+executable suffix on Windows; target ELF names are unchanged.
+
+```sh
+python tools/test_public_modes.py --exe build/library-host/xcal \
+  --split-exe build/library-host/split-integral --output build/public-modes/host.json
+for backend in software mmio; do
+  python tools/test_public_modes.py \
+    --exe build/library-rv32im-$backend/xcal.elf \
+    --split-exe build/library-rv32im-$backend/split-integral.elf \
+    --runner build/ecosystem/xcal-rv32 --timeout 7200 \
+    --output build/public-modes/$backend.json
+done
+```
+
 ```sh
 python tools/archive_calculus.py \
   --host-report build/host.json --rv32-report build/rv32.json \
   --mmio-report build/mmio.json --comparison build/calculus-comparison \
   --hardware build/calculus-hardware --pipeline build/heat-pipeline \
-  --public build/public-final --public-lto build/public-lto
+  --public build/public-final --public-lto build/public-lto \
+  --public-modes build/public-modes
 python tools/check_review.py
 ```
 
@@ -174,11 +195,9 @@ exact rational width/containment checks, integer products, best valid competitor
 selection, cold/repeated ratios, ELF section sizes, matrix certificates and CPU output equality.
 It also checks that current sources match the measured source snapshots.
 
-Freeze libraries with their measurements: this xPack `ar` records member
-timestamps, so relinking an unchanged library can change its file hash.
-`--software-library PATH` selects the exact measured archive if a later build
-only refreshed those dates. The auditor compares every other byte, including
-all symbol and object data, with the current library before accepting it.
+CMake uses deterministic GNU/LLVM archive mode, so rebuilding unchanged
+objects preserves the library hash. The auditor checks the complete archive
+bytes used by the measurements.
 
 The published archive additionally retains two development variants under
 `ablations/base/` and `ablations/direct/`. Each has its source snapshot,

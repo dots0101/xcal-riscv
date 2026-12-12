@@ -126,9 +126,11 @@ def check_public(archive, runner_sha256, label="public"):
             r for r in built["builds"] if r["method"] == "flint"
         )
     assert {row["method"] for row in built["builds"]} == {"xcal", "flint"}
+    executable_hashes = {}
     for row in built["builds"]:
         executable = archive.read(prefix + row["method"] + ".elf")
-        assert digest(executable) == row["elf_sha256"]
+        executable_hashes[row["method"]] = digest(executable)
+        assert executable_hashes[row["method"]] == row["elf_sha256"]
         assert elf_sizes(executable) == row["size"]
         assert ("-flto" in row["command"]) == (label == "public-lto")
         if row["method"] == "xcal":
@@ -164,7 +166,7 @@ def check_public(archive, runner_sha256, label="public"):
         assert row["arguments"] == list(
             map(str, [index, bits, row["repeats"], row["guard"], row["goal"]])
         )
-        assert digest(archive.read(prefix + row["method"] + ".elf")) == row["executable_sha256"]
+        assert executable_hashes[row["method"]] == row["executable_sha256"]
         raw = archive.read(prefix + row["stdout"])
         log = archive.read(prefix + row["stderr"])
         valid = False
@@ -240,8 +242,8 @@ def check_public(archive, runner_sha256, label="public"):
     )
 
 
-def main():
-    directory = ROOT / "results/calculus"
+def main(directory=None):
+    directory = directory or ROOT / "results/calculus"
     manifest = json.loads((directory / "manifest.json").read_text())
     raw = (directory / "evidence.zip").read_bytes()
     assert digest(raw) == manifest["archive_sha256"]
@@ -385,13 +387,16 @@ def main():
             "benchmark source changed",
             name,
         )
+    executable_hashes = {
+        method: digest(archive.read("comparison/" + method + ".elf"))
+        for method in ("xcal", "flint")
+    }
     for row in comparison["records"]:
         index, bits, repeats = map(int, row["arguments"][:3])
         assert CASES[index] == (row["expression"], row["a"], row["b"])
         assert (bits, repeats) == (row["bits"], row["repeats"])
         method = row["method"]
-        executable = archive.read("comparison/" + method + ".elf")
-        assert digest(executable) == row["executable_sha256"]
+        assert executable_hashes[method] == row["executable_sha256"]
         assert json.loads(archive.read("comparison/" + row["stdout"])) == row["result"]
         counter = re.search(
             rb"XCAL_RV32 exit=0 instructions=(\d+)", archive.read("comparison/" + row["stderr"])
@@ -405,7 +410,7 @@ def main():
     assert len(tuning) == 2 * len(CASES) * len(guards)
     for row in tuning:
         assert row["method"] == "flint" and row["repeats"] == 1
-        assert digest(archive.read("comparison/flint.elf")) == row["executable_sha256"]
+        assert executable_hashes["flint"] == row["executable_sha256"]
         counter = re.search(
             rb"XCAL_RV32 exit=(-?\d+) instructions=(\d+)",
             archive.read("comparison/" + row["stderr"]),
