@@ -280,6 +280,11 @@ def execute(args, corpus, built, index, bits, method, repeats, guard, ref, goal=
     row["seconds"] = time.monotonic() - started
     (args.output / row["stdout"]).write_bytes(stdout)
     (args.output / row["stderr"]).write_bytes(stderr)
+    if "instructions" not in row and not row.get("timeout"):
+        raise RuntimeError(
+            f"Runner failed before returning target counters: {name}; "
+            f"exit={row.get('returncode')}; see {args.output / row['stderr']}"
+        )
     return row
 
 
@@ -449,6 +454,10 @@ def run(args, corpus):
                     maximum=max(ratios),
                 )
     save(path, report)
+    if args.cases is None and args.bits is None and (
+        not report["complete"] or not all(r["common_success"] for r in report["comparisons"])
+    ):
+        raise RuntimeError("The complete public corpus did not pass; see results.json")
 
 
 def main():

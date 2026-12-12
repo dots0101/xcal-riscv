@@ -178,11 +178,11 @@ the same five programs on the same V13 clocked CPU use fewer cycles:
 
 | Program | Software cycle reduction | CUSTOM-1 cycle reduction |
 |---|---|---|
-| Root x^3−2, 1,024 bits | 7.93% | 11.67% |
-| Gaussian integral, 512 bits | 12.37% | 16.79% |
-| Finite PV, 256 bits | 3.15% | 5.75% |
-| Cauchy improper integral, 256 bits | 59.75% | 59.89% |
-| Coupled heat solve, 7 unknowns | 27.76% | 28.17% |
+| Root x^3−2, 1,024 bits | 8.26% | 12.07% |
+| Gaussian integral, 512 bits | 12.42% | 16.85% |
+| Finite PV, 256 bits | 2.05% | 4.64% |
+| Cauchy improper integral, 256 bits | 62.40% | 62.54% |
+| Coupled heat solve, 7 unknowns | 28.25% | 28.66% |
 
 The old and current evidence archives retain the complete cycle logs and
 accuracy checks. These percentages compare successive implementations; the
@@ -202,7 +202,7 @@ explicit roundoff budget preserves the final enclosure guarantee.
 The point evaluator adopts Arb's center/radius design over the existing libbf
 backend. A 30-bit outward magnitude tracks error while the center carries the
 requested precision. Gauss computation stays in balls until the panel export.
-6,912 comparisons against higher-precision directed references cover compound
+10,368 comparisons against higher-precision directed references cover compound
 expressions, three precisions and nearby input values. Cache failure, precision
 changes, reversed bounds and half-integer powers have dedicated contracts.
 
@@ -302,6 +302,12 @@ and finiteness checks share the solution-update loop. Complete host solutions,
 iteration counts and certificates match the preceding implementation on all
 four engineering matrices; both RV32 paths also match on the power-system case.
 
+The completed replay now contains all four matrices on both RV32 paths:
+12 full solves including the host controls, 12 independent verification runs
+and six rejection controls. The calculus-only changes below leave all 16
+RV32 solver/reduction object files byte-identical, so those full solution
+vectors and execution traces remain the applicable measurements.
+
 Static archives use deterministic mode. An unchanged library rebuild
 retains its complete SHA-256, including the archive headers, so measurement
 receipts no longer need a timestamp-only exception for current builds.
@@ -331,3 +337,39 @@ configurable MMIO base. Previously the product adapter embedded the standalone
 address, preventing relocation with the other driver. An all-zero packed
 operand also returns its known zero product without clearing, commanding or
 reading the peripheral. Full product-oracle tests include this zero case.
+
+## Compact rule storage and self-contained reproduction
+
+Gauss nodes and weights now retain the center/radius form consumed by the
+quadrature loop. The previous layout stored two high-precision endpoints,
+then imported them again for every panel. Loading a rule once at its working
+precision removes those conversions and the second endpoint allocation.
+Generic Taylor callbacks reconstruct endpoints when needed. The expression
+path reads the stored balls directly. Magnitude calculation is confined to
+multiplication, where its error formula uses it; addition, subtraction and
+division avoid unused magnitude work. Binary exponentiation copies the first
+selected factor rather than multiplying it by an exact one.
+
+Point-contract coverage expands to 10,368 comparisons, including integer,
+negative and half-integer powers. The Taylor entry point rejects a null input
+interval before inspecting its endpoints, with a public API regression test.
+
+One file-workflow command replaces three overlapping matrix replay scripts.
+`--full-solves` explicitly enables the long complete-matrix runs; routine
+ecosystem construction performs the short tests once. A runner that fails
+before executing the target aborts benchmark collection immediately while
+preserving its error log. Timeouts remain recorded as failed numerical runs.
+
+The published source archive contains the original routed CPU reports and
+their source pins. The audit checks area/timing, actual RV32 instruction
+sections, product oracles and full matrix certificates without checking out
+an old revision or launching a simulator. Injected floating-point instructions
+and attributes must fail the RV32IM check. The separate development ablations
+remain measured evidence inside the archive, not alternate runtime modules.
+
+The CPU simulation driver now follows the repository's C++ formatting
+convention. Its ten complete-program and 72 product-dispatch executions retain
+identical outputs, retired instructions and CPU cycles after reconstruction.
+The physical receipt pins HDL; the simulator receipt separately pins its
+current driver and executable. The archive stores that simulator once beside
+the complete-program traces, replacing a second copy of the root-only replay.

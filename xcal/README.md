@@ -29,5 +29,6 @@ audits the published evidence. Install development references from
 
 The [reproduction guide](../docs/REPRODUCE.md) covers RV32 software, CUSTOM-1,
 official rv32emu with the actual Chisel/AXI peripheral, and the clocked CPU.
-Old experiments are rebuilt from their measured Git revision by
-`tools/run_historical.py`; they do not add dependencies to the current library.
+The current build and evidence audit also work from a source archive without
+Git history. Complete matrix solves use one file-workflow driver across all
+three backends; enable them with `reproduce_ecosystem.py --full-solves --rv32emu PATH`.

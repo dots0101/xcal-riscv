@@ -1,7 +1,7 @@
 # Build and reproduce Xcal
 
-Run commands from the repository root unless a step says otherwise. Use a
-Git clone with history: the historical audit exports its measured revision.
+Run commands from the repository root unless a step says otherwise. A source
+archive is sufficient for the build and evidence audit; neither requires Git history.
 On Windows, use `xcal.exe` and the `.exe` suffix for host test programs.
 
 ## Host library and installed API
@@ -78,6 +78,13 @@ the AXI peripheral. Independent target simulations overlap; each run has a
 counts and peripheral clocks, rather than concurrent host elapsed time, are
 the recorded target-work measures.
 
+`reproduce_ecosystem.py` performs the build, short application tests and protocol
+checks by default. Add `--full-solves` to run the same `test_file_workflow.py`
+workflow once; omit the separate command above in that case. Changes confined
+to calculus do not require repeating unchanged matrix solves. The archived
+matrix receipt pins all numerical solver sources and retains the original
+target executables, complete solution vectors and raw traces.
+
 ## Public RV32 comparison
 
 In Linux or MSYS2, run from `xcal/` with the cross compiler on PATH:
@@ -146,6 +153,42 @@ data patterns. A separate 72-execution sweep checks the hardware crossover. CPU
 tests use complete numerical programs with software and CUSTOM-1 products;
 their outputs must match byte for byte.
 
+The recorded ECP5 physical experiment uses the same HDL, with the physical
+wrapper and three routing seeds. Yosys needs the `read_slang` frontend; the
+recorded tools are identified in the retained synthesis/routing logs. To
+reconstruct the netlist and route it from `xcal/`:
+
+```sh
+python - <<'PY'
+import json
+from pathlib import Path
+out = Path('build/physical')
+out.mkdir(parents=True, exist_ok=True)
+sources = json.loads(Path('rtl/cpu_sources.json').read_text())
+sources.append('rtl/rv32_physical_top.sv')
+script = ('read_slang --top rv32_physical_top -G ENABLE_XACC=1 -G ENABLE_FMA=1 '
+          '-DXCAL_CVFPU -Ivendor/cvfpu/common_cells/include '
+          + ' '.join(sources)
+          + '\nsynth_ecp5 -top rv32_physical_top -json build/physical/netlist.json'
+          + '\ncheck\nstat\n')
+(out / 'synthesis.ys').write_text(script)
+PY
+yosys -Q -T -s build/physical/synthesis.ys > build/physical/synthesis.log 2>&1
+for seed in 1 2 3; do
+  nextpnr-ecp5 --85k --package CABGA756 --speed 6 \
+    --json build/physical/netlist.json --freq 25 --seed "$seed" \
+    --lpf-allow-unconstrained --detailed-timing-report \
+    --report "build/physical/seed$seed.json" \
+    --textcfg "build/physical/seed$seed.config" > "build/physical/seed$seed.log" 2>&1
+done
+```
+
+The retained `data/reference/cpu_physical.zip` contains the original logs and
+reports. `check_calculus.py` binds them to the current HDL through the included
+source pins, checks the 27,752-LUT result and all three 25 MHz timing passes.
+Changing calculus software leaves this netlist unchanged; it requires new
+program measurements, not another placement/routing run.
+
 For the external accumulator handshake and all rounding modes, build the host
 test shared library and run both multiplier implementations (Linux commands):
 
@@ -185,11 +228,12 @@ python tools/archive_calculus.py \
   --hardware build/calculus-hardware --pipeline build/heat-pipeline \
   --public build/public-final --public-lto build/public-lto \
   --public-modes build/public-modes
-python tools/check_review.py
+python tools/check_calculus.py
 ```
 
 Use `--host-exe`, `--rv32-exe` and `--mmio-exe` if their paths differ from the
-defaults. The archive includes numerical sources, generated benchmark headers,
+defaults; `--core` selects the corresponding clocked CPU simulator. The archive
+includes numerical sources, generated benchmark headers,
 executables, outputs, independent references and receipts. The audit recomputes
 exact rational width/containment checks, integer products, best valid competitor
 selection, cold/repeated ratios, ELF section sizes, matrix certificates and CPU output equality.
@@ -207,7 +251,7 @@ retained experiments when creating another archive, extract those directories
 and pass `--ablation-base DIR --ablation-direct DIR`; ordinary reproduction
 of the final public corpus does not need the development variants.
 
-GCC and Clang CI build normal, AVX2 and sanitizer configurations. Historical
-experiments are exported at `b4032e7` and checked with that revision's original
-auditors. Their complete reconstruction commands remain in
-[the measured version](https://github.com/dots0101/xcal-riscv/tree/1038f018ad8cc86af903e36cc9435561bbd180d0).
+GCC and Clang CI build normal, AVX2 and sanitizer configurations. The evidence
+audit works from a downloaded source archive: all required source pins, raw
+outputs and numerical references are included. Earlier experiments remain
+accessible through Git history, independently of the current build and audit.

@@ -38,6 +38,7 @@ static void run_contracts(void) {
      * Retry the original precision after restoring the allocator. */
     xc_expression *literal = xc_expression_create(&c, "0.1", NULL);
     CHECK(literal != NULL);
+    CHECK(xc_expression_taylor(&c, &result, NULL, 0, 128, literal) == BF_ST_INVALID_OP);
     CHECK(!(xc_expression_eval(&c, &result.lower, &x.lower, 128, literal) & ~BF_ST_INEXACT));
     normal_allocator = c.bf.realloc_func;
     c.bf.realloc_func = deny_allocation;

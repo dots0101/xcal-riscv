@@ -3,7 +3,7 @@
 
 Default: build the host package, run independent arithmetic/failure tests and
 the documented file example. --rv32emu enables the pinned RTL integration.
---thermal executes the long full thermal solve after its smaller regressions.
+--full-solves additionally executes all four complete public matrix solves.
 Performance and physical experiments retain their frozen, separate recipes.
 """
 import argparse, hashlib, json, os, shlex, subprocess, sys
@@ -63,18 +63,13 @@ def main():
     )
     p.add_argument("--accumulator", choices=("v13",), default="v13")
     p.add_argument(
-        "--thermal", action="store_true", help="also run the complete original-RHS thermal solve"
-    )
-    p.add_argument(
-        "--full-software",
+        "--full-solves",
         action="store_true",
-        help="also run both large complete standard-RV32 software solves",
+        help="run all four matrices on host, RV32 software and AXI RTL (several hours)",
     )
     a = p.parse_args()
-    if a.thermal and not a.rv32emu:
-        p.error("--thermal requires --rv32emu")
-    if a.full_software and not a.rv32emu:
-        p.error("--full-software requires --rv32emu")
+    if a.full_solves and not a.rv32emu:
+        p.error("--full-solves requires --rv32emu")
     records = Path(os.environ.setdefault("XCAL_ECOSYSTEM_RESULTS", str(ROOT / "results/replay")))
     records.mkdir(parents=True, exist_ok=True)
     cc = os.environ.get("CC", "gcc")
@@ -196,6 +191,9 @@ def main():
             a.isa,
         ]
     )
+    if not a.full_solves:
+        run([sys.executable, "tools/archive_ecosystem.py"])
+        return
     run([sys.executable, "tools/fetch_datasets.py"])
     for name in ("1138_bus", "thermal1", "bcsstk18", "G2_circuit"):
         archive = ROOT / f"build/datasets/{name}.tar.gz"
@@ -215,10 +213,6 @@ def main():
             ]
         )
     run([sys.executable, "tools/test_file_workflow.py", "--isa", a.isa])
-    if a.full_software:
-        run([sys.executable, "tools/test_full_software.py", "--isa", a.isa])
-    if a.thermal:
-        run([sys.executable, "tools/run_thermal_ecosystem.py", "--isa", a.isa])
     run([sys.executable, "tools/archive_ecosystem.py"])
 
 

@@ -12,6 +12,5 @@ measurement. They are development evidence; target applications do not load them
   eight applications replayed against the current installed library.
 
 `tools/check_calculus.py` verifies these pins alongside current source,
-executable hashes and raw output. The full historical experiments remain in
-Git at `b4032e7d2b696028fc30cc491c06be194886ed3d`; `tools/run_historical.py`
-exports that revision for its original audit.
+executable hashes and raw output. All pins required for the current audit are included here. Earlier experiments
+remain in Git history and are independent of the current build and audit.

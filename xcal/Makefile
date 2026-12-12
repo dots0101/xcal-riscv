@@ -14,7 +14,7 @@ test: build
 	$(PYTHON) tools/test_calculus.py
 
 verify:
-	$(PYTHON) tools/check_review.py
+	$(PYTHON) tools/check_calculus.py
 
 package: build
 	$(CMAKE) --install build/library-host --prefix build/install

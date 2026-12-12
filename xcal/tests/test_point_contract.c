@@ -15,10 +15,24 @@ static int failures;
     } while (0)
 
 int main(void) {
-    static const char *expressions[] = {"x*x+x/3-0.1",     "(x+0.1)/(1+x*x)", "sin(x)+cos(x)",
-                                        "exp(x)",          "log(1+x*x)",      "sqrt(1+x*x)",
-                                        "(x+1)^5-(x-1)^5", "(x*x+1)^(-1.5)",  "sinh(x)/(1+cosh(x))",
-                                        "1e-100+x-x",      "(1+x*x)^3.25",    "expm1(x)"};
+    static const char *expressions[] = {"x*x+x/3-0.1",
+                                        "(x+0.1)/(1+x*x)",
+                                        "sin(x)+cos(x)",
+                                        "exp(x)",
+                                        "log(1+x*x)",
+                                        "sqrt(1+x*x)",
+                                        "(x+1)^5-(x-1)^5",
+                                        "(x*x+1)^(-1.5)",
+                                        "sinh(x)/(1+cosh(x))",
+                                        "1e-100+x-x",
+                                        "(1+x*x)^3.25",
+                                        "expm1(x)",
+                                        "x^2",
+                                        "x^3",
+                                        "(1+x*x)^0.5",
+                                        "(1+x*x)^(-2)",
+                                        "(1+x*x)^0",
+                                        "(1+x*x)^1"};
     const limb_t precisions[] = {64, 128, 512};
     xc_mp_context context;
     xc_mp_init(&context);

@@ -177,17 +177,17 @@ candidates, with the least costly valid first call selected.
 
 | Bits | Library | Substitution | First call instructions | Repeated call instructions |
 |---:|---|---|---:|---:|
-| 128 | XCAL | power | 14,849,378 | 13,643,665.0 |
+| 128 | XCAL | power | 14,696,074 | 13,423,421.5 |
 | 128 | FLINT | power | 16,959,727 | 3,977,206.0 |
-| 128 | XCAL | Chebyshev | 30,093,012 | 28,455,324.0 |
+| 128 | XCAL | Chebyshev | 29,985,093 | 28,277,629.0 |
 | 128 | FLINT | Chebyshev | 25,592,537 | 2,335,218.0 |
-| 512 | XCAL | power | 209,217,254 | 205,747,005.5 |
+| 512 | XCAL | power | 208,044,031 | 204,385,511.5 |
 | 512 | FLINT | power | 732,327,796 | 130,045,109.5 |
-| 512 | XCAL | Chebyshev | 177,053,430 | 174,619,788.0 |
+| 512 | XCAL | Chebyshev | 176,731,141 | 174,049,624.0 |
 | 512 | FLINT | Chebyshev | 663,848,992 | 61,552,076.5 |
 
 Against the faster FLINT substitution, ordinary Xcal's first-call advantage
-is 1.142 times at 128 bits and 3.173 times at 512 bits.
+is 1.154 times at 128 bits and 3.191 times at 512 bits.
 Repeated calls remove much of FLINT's dynamically generated quadrature-rule
 cost and favor its compiled callbacks. Xcal's precomputed certified rules
 reduce setup cost; its runtime expression evaluation remains in every call.

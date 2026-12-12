@@ -9,14 +9,8 @@
 #include <limits.h>
 #include <stdlib.h>
 
-typedef struct {
-    uint32_t mantissa;
-    int64_t exponent; /* value = mantissa * 2^exponent; zero has mantissa 0 */
-} magnitude;
-typedef struct {
-    bf_t midpoint;
-    magnitude radius;
-} ball;
+typedef xc_magnitude magnitude;
+typedef xc_ball ball;
 
 static magnitude mag_normalize(uint64_t m, int64_t e) {
     if (!m)
@@ -90,7 +84,7 @@ static magnitude mag_ulp(const bf_t *a, limb_t bits) {
         return (magnitude){0, 0};
     return (magnitude){UINT32_C(1) << 29, (int64_t)a->expn - bits - 29};
 }
-static int ball_export(xi *out, const ball *a, xi_precision p) {
+int xc_ball_export(xi *out, const ball *a, xi_precision p) {
     if (!a->radius.mantissa)
         return xi_point(out, &a->midpoint);
     int64_t exponent = a->radius.exponent + 30;
@@ -103,7 +97,7 @@ static int ball_export(xi *out, const ball *a, xi_precision p) {
     status |= bf_add(&out->upper, &a->midpoint, &radius, p.bits, BF_RNDU);
     return status & ~BF_ST_INEXACT;
 }
-static int ball_import(ball *out, const xi *a, xi_precision p) {
+int xc_ball_import(ball *out, const xi *a, xi_precision p) {
     /* The lower endpoint is already a usable center. A radius U-L encloses
      * [L,U] without constructing (L+U)/2 and two separate distances. This
      * path is selected only for narrow inputs; error propagation retains the
@@ -127,7 +121,6 @@ static int ball_set(ball *out, const ball *a) {
 }
 static int ball_binary(ball *out, const ball *a, const ball *b, int operation, xi_precision p) {
     magnitude ar = a->radius, br = b->radius, radius, denominator = {0, 0};
-    magnitude aa = mag_abs(&a->midpoint, 1), ba = mag_abs(&b->midpoint, 1);
     int status;
     if (operation == XCMP_ADD || operation == XCMP_SUB) {
         radius = mag_add(ar, br);
@@ -135,6 +128,7 @@ static int ball_binary(ball *out, const ball *a, const ball *b, int operation, x
                      ? bf_add(&out->midpoint, &a->midpoint, &b->midpoint, p.bits, BF_RNDN)
                      : bf_sub(&out->midpoint, &a->midpoint, &b->midpoint, p.bits, BF_RNDN);
     } else if (operation == XCMP_MUL) {
+        magnitude aa = mag_abs(&a->midpoint, 1), ba = mag_abs(&b->midpoint, 1);
         /* |(A+a)(B+b)-AB| <= |A| rb + |B| ra + ra rb. */
         radius = mag_add(mag_mul(aa, br), mag_mul(ba, ar));
         radius = mag_add(radius, mag_mul(ar, br));
@@ -234,13 +228,13 @@ static int ball_elementary(ball *out, const ball *a, const ball *b, int operatio
     xc_mp_interval_init(p.context, &left);
     xc_mp_interval_init(p.context, &right);
     xc_mp_interval_init(p.context, &result);
-    int status = ball_export(&left, a, p);
+    int status = xc_ball_export(&left, a, p);
     if (!status && b)
-        status = ball_export(&right, b, p);
+        status = xc_ball_export(&right, b, p);
     if (!status)
         status = xc_interval_operation(&result, &left, b ? &right : NULL, operation, p);
     if (!status)
-        status = ball_import(out, &result, p);
+        status = xc_ball_import(out, &result, p);
     xc_mp_interval_clear(&left);
     xc_mp_interval_clear(&right);
     xc_mp_interval_clear(&result);
@@ -270,11 +264,15 @@ static int ball_power(ball *out, const ball *a, const ball *b, xi_precision p) {
         status = ball_elementary(&base, &base, NULL, XCMP_SQRT, p);
     else
         power /= 2;
-    if (!status)
-        status = bf_set_ui(&value.midpoint, 1);
+    int have_value = 0;
     while (power && !status) {
-        if (power & 1)
-            status = ball_binary(&value, &value, &base, XCMP_MUL, p);
+        if (power & 1) {
+            /* The first selected power is already enclosed. Multiplying it
+             * by an exact one adds work and can only widen its radius. */
+            status = have_value ? ball_binary(&value, &value, &base, XCMP_MUL, p)
+                                : ball_set(&value, &base);
+            have_value = 1;
+        }
         power >>= 1;
         if (power && !status)
             status = ball_binary(&base, &base, &base, XCMP_MUL, p);
@@ -351,7 +349,7 @@ static int expression_ball(const ball **out, const ball *input, xi_precision p, 
             } else
                 status = xi_gamma(&constant, p);
             if (!status)
-                status = ball_import(value, &constant, p);
+                status = xc_ball_import(value, &constant, p);
             xc_mp_interval_clear(&constant);
         } else if (node->operation == EX_NEGATE) {
             status = ball_set(value, a);
@@ -374,7 +372,7 @@ int xc_expression_point(xc_mp_context *context, xi *out, const xi *x, limb_t bit
     xi_precision p = {context, bits};
     ball input;
     ball_init(&input, context);
-    int status = ball_import(&input, x, p);
+    int status = xc_ball_import(&input, x, p);
     if (!status && input.radius.mantissa &&
         (bf_is_zero(&input.midpoint) ||
          input.radius.exponent + 30 >= (int64_t)input.midpoint.expn - 16))
@@ -383,26 +381,22 @@ int xc_expression_point(xc_mp_context *context, xi *out, const xi *x, limb_t bit
     if (!status)
         status = expression_ball(&value, &input, p, e);
     if (!status)
-        status = ball_export(out, value, p);
+        status = xc_ball_export(out, value, p);
     bf_delete(&input.midpoint);
     return status && !(status & BF_ST_MEM_ERROR) ? XI_ANALYTIC_UNSUPPORTED : status;
 }
 int xc_expression_gauss_sum(xi *out, const xi *midpoint, const xi *half, const xc_gauss_rule *rule,
                             xi_precision p, xc_expression *e, size_t *evaluations) {
-    ball center, scale, node, weight, offset, point, value, term, sum;
-    ball *temporary[] = {&center, &scale, &node, &weight, &offset, &point, &value, &term, &sum};
+    ball center, scale, offset, point, value, term, sum;
+    ball *temporary[] = {&center, &scale, &offset, &point, &value, &term, &sum};
     for (unsigned i = 0; i < sizeof(temporary) / sizeof(*temporary); ++i)
         ball_init(temporary[i], p.context);
-    int status = ball_import(&center, midpoint, p);
+    int status = xc_ball_import(&center, midpoint, p);
     if (!status)
-        status = ball_import(&scale, half, p);
+        status = xc_ball_import(&scale, half, p);
     const ball *evaluated = NULL;
     for (unsigned i = 0; i < rule->points / 2 && !status; ++i) {
-        status = ball_import(&node, rule->node + i, p);
-        if (!status)
-            status = ball_import(&weight, rule->weight + i, p);
-        if (!status)
-            status = ball_binary(&offset, &scale, &node, XCMP_MUL, p);
+        status = ball_binary(&offset, &scale, rule->node + i, XCMP_MUL, p);
         if (!status)
             status = ball_binary(&point, &center, &offset, XCMP_ADD, p);
         if (!status) {
@@ -420,14 +414,14 @@ int xc_expression_gauss_sum(xi *out, const xi *midpoint, const xi *half, const x
         if (!status)
             status = ball_binary(&value, &value, evaluated, XCMP_ADD, p);
         if (!status)
-            status = ball_binary(&term, &value, &weight, XCMP_MUL, p);
+            status = ball_binary(&term, &value, rule->weight + i, XCMP_MUL, p);
         if (!status)
             status = ball_binary(&sum, &sum, &term, XCMP_ADD, p);
     }
     if (!status)
         status = ball_binary(&sum, &sum, &scale, XCMP_MUL, p);
     if (!status)
-        status = ball_export(out, &sum, p);
+        status = xc_ball_export(out, &sum, p);
     for (unsigned i = 0; i < sizeof(temporary) / sizeof(*temporary); ++i)
         bf_delete(&temporary[i]->midpoint);
     return status && !(status & BF_ST_MEM_ERROR) ? XI_ANALYTIC_UNSUPPORTED : status;

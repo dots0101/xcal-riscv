@@ -209,15 +209,18 @@ int xi_mul(xi *r, const xi *a, const xi *b, xi_precision p) {
     return xi_valid(r) ? 0 : BF_ST_INVALID_OP;
 }
 int xi_pow_ui(xi *r, const xi *a, unsigned exponent, xi_precision p) {
+    if (!exponent)
+        return xi_valid(a) ? xi_integer(r, 1) : BF_ST_INVALID_OP;
     xi base;
     xc_mp_interval_init(p.context, &base);
     /* Copy before writing r, so in-place powers retain the original base. */
     int s = xi_set(&base, a);
-    if (!s)
-        s = xi_integer(r, 1);
+    int have_value = 0;
     while (exponent && !s) {
-        if (exponent & 1)
-            s = xi_mul(r, r, &base, p);
+        if (exponent & 1) {
+            s = have_value ? xi_mul(r, r, &base, p) : xi_set(r, &base);
+            have_value = 1;
+        }
         exponent >>= 1;
         if (exponent && !s)
             s = xi_mul(&base, &base, &base, p);

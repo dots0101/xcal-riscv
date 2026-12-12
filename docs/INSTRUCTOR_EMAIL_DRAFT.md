@@ -1,10 +1,10 @@
 # Instructor email draft
 
-Subject: Xcal: certified RV32IM calculus with 94.1% less code/data than FLINT and shared XACC acceleration
+Subject: Xcal: certified RV32IM calculus with 94.0% less code/data than FLINT and shared XACC acceleration
 
 Dear Professor Huang,
 
-The integration client for my native RV32IM calculus library uses 94.06% less linked code and initialized data than FLINT 3.6.0 (410,048 versus 6,900,892 bytes), and at 512 bits FLINT needs 4.70 times as many cold-process instructions by geometric mean across 63 fixed public Genz/FLINT problems. Both implementations meet every 128- and 512-bit enclosure contract. Matched whole-library LTO preserves a 94.54% space reduction and a 4.68 cold instruction ratio. Reusing the exact accumulator also reduces complete-CPU cycles by 21.00% for a 1024-bit root and 13.51% for a 512-bit Gaussian integral, with identical output bounds.
+The integration client for my native RV32IM calculus library uses 94.02% less linked code and initialized data than FLINT 3.6.0 (412,680 versus 6,900,892 bytes), and at 512 bits FLINT needs 4.86 times as many cold-process instructions by geometric mean across 63 fixed public Genz/FLINT problems. Both implementations meet every 128- and 512-bit enclosure contract. Matched whole-library LTO preserves a 94.54% space reduction and a 4.84 cold instruction ratio. Reusing the exact accumulator also reduces complete-CPU cycles by 21.08% for a 1024-bit root and 13.52% for a 512-bit Gaussian integral, with identical output bounds.
 
 Xcal provides function values, derivatives, finite and improper integrals, Cauchy principal values and bracketed roots through one native C API. The arithmetic executes on RV32IM. Its CUSTOM-1 and course-compatible Chisel/AXI backend decomposes large integers into exact 53-bit pieces; scaling them by 2^-1074 aligns the complete product with the accumulator and removes shifted readback. All 17,160 rectangular/square/pattern product tests pass on the actual AXI RTL.
 
