@@ -15,7 +15,7 @@ input. The geometric mean of MPFR cycles divided by Xcal cycles is **1.250×**.
 All 108 pairs across both precisions pass the same enclosure test.
 
 **The architecture result** is a measured cost for acceleration. At 2,048
-bits, XACC gives **1.472×** over the same Xcal algorithms on T4 across
+bits, XACC gives **1.471×** over the same Xcal algorithms on T4 across
 four end-to-end calculus commands. Adding integer carry operations to the
 exact-dot-product configuration costs **435 TRELLIS_COMB** and zero extra
 DSPs in this synthesis. Adding the whole extension to plain T4 costs
@@ -70,11 +70,11 @@ Family 3 omits the position parameter, which creates six duplicate
 integrands. The final column keeps the first occurrence of each piece list.
 
 At 512 bits the six family ratios in order are 2.756, 2.866, 0.319,
-1.624, 1.053 and 0.884. The reciprocal corner case reduces to one division
+1.625, 1.053 and 0.884. The reciprocal corner case reduces to one division
 in the dedicated program. Parsing and interval bookkeeping are visible here.
-Xcal's loadable image also costs more, **588,900 vs 410,248 bytes**.
+Xcal's loadable image also costs more, **591,748 vs 410,248 bytes**.
 The maximum 512-bit heap increments at a fixed 48-bit MPFR guard are
-20,992 vs 10,784 bytes. For a fixed function on a very small device, the
+22,240 vs 10,784 bytes. For a fixed function on a very small device, the
 specialist is attractive. Xcal earns its space when the input changes.
 
 A separate `-Os -flto` Xcal build passed the 108 Genz runs and **16 more
@@ -134,18 +134,20 @@ The strongest column gives FLINT the cheaper valid method per input.
 
 | RV32IM first call | 128 bits | 512 bits |
 |---|---:|---:|
-| Previous Xcal / current Xcal | 2.733×, 63/63 | 3.425×, 63/63 |
-| General FLINT / Xcal | 35.107×, 60/63 | 248.447×, 60/63 |
-| Strongest measured FLINT / Xcal | 0.204×, 1/63 | 0.296×, 0/63 |
+| Previous Xcal / current Xcal | 2.969×, 63/63 | 3.825×, 63/63 |
+| General FLINT / Xcal | 38.139×, 61/63 | 277.466×, 61/63 |
+| Strongest measured FLINT / Xcal | 0.221×, 1/63 | 0.331×, 0/63 |
 
 Large ratios against general quadrature mainly measure formula selection.
-For example, public example 31 has a symmetry argument on the exact interval
-[0,π]. The FLINT client can use the exact endpoint identity. Xcal's
-ordinary interval inputs do not establish that identity. At 512 bits the
-costs are 91,433 and 1,051,215,967 instructions respectively. Approximate
-endpoint equality would be an unsound basis for the shortcut. Repeated
-calls are reported for the 61 matched analytic cases. Cases 56 and 62
-retain first calls only in this revision.
+On FLINT example 31, Xcal recognizes a trigonometric substitution with
+an affine weight. It encloses the correction between the supplied upper
+endpoint and the exact reflection point. At 512 bits this costs **998,057**
+instructions, down from **1,051,215,967** in the
+[previous submission](https://github.com/dots0101/xcal-riscv/blob/bf6d10a9ae24cabfc169ca764b1e0c56b3a28274/docs/COMPARISON.csv).
+The compiled FLINT identity for [0,π] still wins at 91,433 instructions.
+The [review](FINAL_REVIEW.md) separates this change from the older f98339e
+baseline used in the table. Repeated calls cover 61 matched analytic
+cases. Cases 56 and 62 retain first calls only in this revision.
 
 ## 5. What the algorithm saves and what the ISA saves
 
@@ -157,9 +159,9 @@ differences are expected.
 
 | Task | Standard T4 control | Standard T4 optimized | XACC optimized | Algorithm | ISA | Combined |
 |---|---:|---:|---:|---:|---:|---:|
-| Gaussian integral, 1,024 bits | 112,044,659 | 8,307,412 | 6,739,705 | 13.49× | 1.23× | 16.62× |
-| Reciprocal quadratic, 512 bits | 43,775,113 | 1,121,742 | 1,102,832 | 39.02× | 1.02× | 39.69× |
-| Fourth derivative, 2,048 bits | 51,890,743 | 48,499,113 | 33,878,720 | 1.07× | 1.43× | 1.53× |
+| Gaussian integral, 1,024 bits | 112,044,764 | 8,307,455 | 6,739,748 | 13.49× | 1.23× | 16.62× |
+| Reciprocal quadratic, 512 bits | 43,775,249 | 1,121,785 | 1,102,875 | 39.02× | 1.02× | 39.69× |
+| Fourth derivative, 2,048 bits | 51,942,899 | 48,551,269 | 33,925,204 | 1.07× | 1.43× | 1.53× |
 
 The Gaussian uses an erf endpoint difference and reduces evaluations
 from 131 to two. The quadratic uses atan after completing the square and
@@ -171,8 +173,8 @@ measure attribution. They cannot establish superiority over other libraries.
 
 In the production 2,048-bit sweep, the geometric mean speedup from the
 integer-only IMAC core is **1.092×**. Full XACC gains another **1.347×**
-over IMAC. Total speedups are 1.460× for the Gaussian, 1.517× for the
-quadratic, 1.432× for the derivative and 1.479× for the root.
+over IMAC. Total speedups are 1.460× for the Gaussian, 1.516× for the
+quadratic, 1.431× for the derivative and 1.479× for the root.
 The 128-bit mean is **0.998×**. Even a good arithmetic accelerator
 can lose on a short expression.
 
@@ -197,18 +199,18 @@ projection to elapsed time.
 | Full-scan control | 12,550 | 2,687 | 13 | 37.81 |
 | XACC | 12,494 | 2,695 | 13 | 37.27 |
 
-At equal clock the 2,048-bit mean is 1.472×. Scaling by 37.27/45.09
+At equal clock the 2,048-bit mean is 1.471×. Scaling by 37.27/45.09
 gives an illustrative **1.22×** against plain T4. This estimate omits
 external memory timing. The IMAC-only core may be preferable when only
 short integer products are needed.
 
-The [two additional sparse matrices](SPARSE.csv) replay the archived
-solver binaries on freshly built cores with zero and two wait cycles.
+The [two additional sparse matrices](SPARSE.csv) use the same rebuilt
+solver binaries as the CLI sweep with zero and two wait cycles.
 All four configurations emit identical solution files for each pair and
 pass an exact rational backward-error check at 1e−8. On bcsstk04 without
-added waits, T4 takes 135,556,566 cycles and XACC takes 32,686,873.
+added waits, T4 takes 135,564,630 cycles and XACC takes 32,783,261.
 Disabling trimming and normalization reuse and scanning all 134 words
-takes 34,256,259. This control is derived from our own RTL.
+takes 34,352,647. This control is derived from our own RTL.
 
 The [baseline](BASELINE_REPORT.md) also compares a public parallel
 [Polkadot](https://github.com/fommil/polkadot) configuration in the same
@@ -227,10 +229,12 @@ an independent residual check. The [heat-source example](../xcal/examples/heat_p
 integrates the load, solves the discrete problem and checks an error bound.
 The discrete bound does not cover PDE model or mesh error.
 
-The test record includes 405 enclosures, 22 expected rejections and one
+The test record includes 434 enclosures, 26 expected rejections and one
 explicit estimate on each of host and RV32IM. Separate suites cover 154
 root cases, 97 integrals with six negative controls, 86 public modes and
-six heat pipelines. These finite tests complement the numerical arguments.
+six heat pipelines. A separate fresh host test covers 48 shifted reflection
+intervals against direct complex-ball integration. These tests complement
+the numerical arguments.
 They do not establish correctness for arbitrary expressions. Costly
 oscillatory cases, unsupported singularities, and proof budgets remain
 deployment limits. There is no general speed or smallest-image claim.

@@ -24,7 +24,9 @@ jobs:
           persist-credentials: false
       - name: Recompute numerical evidence and verify source provenance
         working-directory: xcal
-        run: python3 tools/check_calculus.py
+        run: |
+          python3 study/test_verify.py
+          python3 tools/check_calculus.py
 
   native-calculus:
     runs-on: ubuntu-latest
@@ -64,7 +66,9 @@ jobs:
         run: python3 tools/gauss_tables.py
       - name: Check all native calculus results against independent enclosures
         working-directory: xcal
-        run: /tmp/xcal-oracles/bin/python tools/test_calculus.py --exe build/ci/xcal --output build/ci/calculus-results.json
+        run: |
+          /tmp/xcal-oracles/bin/python tools/test_calculus.py --exe build/ci/xcal --output build/ci/calculus-results.json
+          /tmp/xcal-oracles/bin/python tools/test_reflection.py --exe build/ci/xcal
       - name: Check the coupled calculus and sparse-solver pipeline
         working-directory: xcal
         run: /tmp/xcal-oracles/bin/python tools/test_heat_pipeline.py --exe build/ci/heat-pipeline --output build/ci/heat-results.json

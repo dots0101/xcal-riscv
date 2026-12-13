@@ -40,6 +40,12 @@ accuracy option on each side.
    formula in family 3. Explain the 54-to-48 reduction and the difference
    between image size, heap increment and the 1 MiB model limit.
 
+For a challenge to formula recognition, run the
+[shifted-endpoint test](../xcal/tools/test_reflection.py). Derive the
+signed correction from the interval length and range. Explain why the
+512-bit FLINT-31 result can improve over the previous submission by
+1,053× and still lose to the compiled analytic control by about 11×.
+
 For the separate AI defense, use four five-minute discussions and leave
 time for follow-up questions. Start from an unseen expression, a sign or
 domain error, a carry trace across words 65 and 66, and a challenge to

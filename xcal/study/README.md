@@ -7,6 +7,7 @@ Allow space for a temporary copy of the original release and several
 thousand short records.
 
 ```sh
+python study/test_verify.py
 python tools/check_calculus.py
 # Faster check of just the current measurements
 python tools/check_calculus.py --current
@@ -20,7 +21,13 @@ the digest of [measurements.zip](measurements.zip), checks the
 [source manifest](sources.json) and individual records, regenerates the
 constant table with rational bounds and recomputes seven CSV files in
 memory. A byte difference fails the audit. `--write` regenerates those
-CSV files from an existing archive.
+CSV files from an existing archive. The checker recomputes rational
+width and containment tests, heat error bounds and the pi estimate. It
+compares the host and RV32 numerical fields, checks rejection statuses,
+and cross-checks RTL and solver summaries against raw logs and outputs.
+The checker consumes saved reference bounds. Regenerating the independent
+oracles requires the fresh execution steps below. The separate 48-case
+reflection stress test runs on freshly built host executables in CI.
 
 ## Fresh execution
 
@@ -44,6 +51,7 @@ On Windows, use PowerShell equivalents and `.exe` for native executables.
 python -m pip install -r requirements-test.txt
 python study/build.py
 python study/host.py
+python tools/test_reflection.py --exe build/candidate/host/xcal
 python tools/test_install.py --library-build build/candidate/host
 python tools/gauss_tables.py
 python tools/generate_constants.py --check
@@ -64,7 +72,9 @@ MPFR 4.2.2 and GMP 6.3.0 and corresponding headers. `MATRICES` points to
 the directory containing `bcsstk01.tar.gz` and `bcsstk04.tar.gz` from
 [HB/bcsstk01](https://sparse.tamu.edu/HB/bcsstk01) and
 [HB/bcsstk04](https://sparse.tamu.edu/HB/bcsstk04). The sparse script
-verifies the decompressed Matrix Market hashes.
+verifies the decompressed Matrix Market hashes. It now loads the same
+fresh software and custom1 binaries as the CLI cycle tests. The checker
+compares each recorded ELF digest to the corresponding archived CLI file.
 
 ```sh
 python study/area.py

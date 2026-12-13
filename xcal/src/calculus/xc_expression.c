@@ -1190,6 +1190,113 @@ xc_expression *xc_expression_symmetric_pair(const xc_expression *source) {
     return e;
 }
 
+/* Recognize sin(x) H(cos(x)) or cos(x) H(sin(x)), including reciprocal
+ * kernels. Use the DAG, not a text match. Every occurrence of the variable
+ * in H must pass through the very same trigonometric substitution. */
+static int trig_leaf(const xc_expression *e, int i) {
+    const expression_node *n = e->nodes + i;
+    if ((n->operation == XCMP_SIN || n->operation == XCMP_COS) &&
+        e->nodes[n->left].operation == EX_X)
+        return n->operation;
+    return -1;
+}
+
+static int trig_factor(const xc_expression *e, int i, int *affine) {
+    int op = trig_leaf(e, i);
+    if (op >= 0)
+        return op;
+    const expression_node *n = e->nodes + i;
+    if (n->operation != XCMP_MUL)
+        return -1;
+    int l = n->left, r = n->right;
+    if (trig_leaf(e, r) == XCMP_SIN) {
+        l = n->right;
+        r = n->left;
+    }
+    if (trig_leaf(e, l) != XCMP_SIN || e->nodes[r].degree != 1 ||
+        !e->nodes[r].real_signs)
+        return -1;
+    *affine = r;
+    return XCMP_SIN;
+}
+
+static xc_expression *substitute_trig(const xc_expression *source, int root, int trig,
+                                       int reciprocal) {
+    xc_expression *part = reachable_expression(source, root);
+    if (!part)
+        return NULL;
+    xc_expression *e = calloc(1, sizeof(*e));
+    int *map = malloc(part->count * sizeof(*map));
+    if (!map || !e) {
+        free(map);
+        free(e);
+        xc_expression_destroy(part);
+        return NULL;
+    }
+    e->owner = source->owner;
+    parser p = {.expression = e};
+    int last = -1, substituted = 0;
+    for (size_t i = 0; i < part->count && !p.failed; ++i) {
+        const expression_node *n = part->nodes + i;
+        if (n->operation == EX_X)
+            last = -1; /* a raw x cannot escape the substitution */
+        else if (trig_leaf(part, (int)i) == trig) {
+            last = node(&p, EX_X, -1, -1, NULL, 0);
+            substituted = 1;
+        } else {
+            int a = n->left < 0 ? -1 : map[n->left];
+            int b = n->right < 0 ? -1 : map[n->right];
+            if ((n->left >= 0 && a < 0) || (n->right >= 0 && b < 0)) {
+                p.failed = 1;
+                break;
+            }
+            last = node(&p, n->operation, a, b, n->literal, n->literal ? strlen(n->literal) : 0);
+        }
+        map[i] = last;
+    }
+    if (!p.failed && last >= 0 && reciprocal)
+        last = node(&p, XCMP_DIV, integer_node(&p, 1), last, NULL, 0);
+    free(p.intern);
+    free(map);
+    xc_expression_destroy(part);
+    /* A primitive may cross many periods. Require the stronger condition
+     * that H is defined on the entire real line, including +/-1. */
+    if (p.failed || !substituted || last < 0 || (size_t)last + 1 != e->count ||
+        !e->nodes[last].real_signs) {
+        xc_expression_destroy(e);
+        return NULL;
+    }
+    return e;
+}
+
+int xc_expression_trig_kernel(const xc_expression *source, xc_expression **kernel,
+                              xc_expression **weight) {
+    *kernel = *weight = NULL;
+    const expression_node *n = source->nodes + source->count - 1;
+    if (n->operation != XCMP_DIV && n->operation != XCMP_MUL)
+        return -1;
+    int affine = -1, root = n->right;
+    int op = trig_factor(source, n->left, &affine);
+    if (op < 0 && n->operation == XCMP_MUL) {
+        op = trig_factor(source, n->right, &affine);
+        root = n->left;
+    }
+    if (op < 0)
+        return -1;
+    xc_expression *h = substitute_trig(source, root, op == XCMP_SIN ? XCMP_COS : XCMP_SIN,
+                                       n->operation == XCMP_DIV);
+    if (!h)
+        return -1;
+    if (affine >= 0) {
+        if (xc_expression_parity(h) != 0 || !(*weight = reachable_expression(source, affine))) {
+            xc_expression_destroy(h);
+            return -1;
+        }
+    }
+    *kernel = h;
+    return op;
+}
+
 /* x=a+h*u^q, with a=0 or 1 and h=1 or 1/2. Combining the rational
  * endpoint weight with the Jacobian gives q*h^(1+p/q)*u^(p+q-1).
  * The opposite endpoint is at distance 1-h*u^q. */

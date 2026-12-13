@@ -128,7 +128,8 @@ static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
     double *r = w, *z = r + n, *p = z + n, *ap = p + n, *diag = ap + n, *true_r = diag + n,
            *factor = true_r + n;
     for (size_t i = 0; i < n; ++i) {
-        int found = 0;
+        unsigned found = 0;
+        xc_reduction diagonal;
         if (!finite(b[i]) || !finite(x[i]))
             return result->status;
         /* Refinement changes only the RHS and initial guess. A, diag and
@@ -139,13 +140,23 @@ static enum xc_status pcg(const xc_csr_matrix *a, const double *b, double *x,
             if (mode == XC_IC0 && k > a->row[i] && a->column[k - 1] >= a->column[k])
                 return result->status;
             if (a->column[k] == i) {
-                if (found)
-                    diag[i] += a->value[k];
-                else
+                /* The common single-entry row pays no accumulator setup.
+                 * Repeated Jacobi entries must be as order independent as
+                 * the SpMV that uses the same row. */
+                if (!found)
                     diag[i] = a->value[k];
-                found = 1;
+                else {
+                    if (found == 1) {
+                        xc_reduction_begin(&diagonal);
+                        xc_reduction_product(&diagonal, diag[i], 1);
+                    }
+                    xc_reduction_product(&diagonal, a->value[k], 1);
+                }
+                ++found;
             }
         }
+        if (found > 1)
+            diag[i] = xc_reduction_round(&diagonal, XC_RNE);
         if (!found || !(diag[i] > 0) || !finite(diag[i]))
             return result->status = XC_DOMAIN;
     }

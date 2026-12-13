@@ -4,6 +4,16 @@ OpenAI Codex assisted with implementation, review, experiment automation and
 documentation. The following records explain the resulting design decisions
 and the independently checkable tests.
 
+## 2026-12-13 · Final implementation review
+
+Starting from bf6d10a, Codex reproduced boundary failures, added C and
+independent numerical tests, implemented trigonometric substitution and
+corrected the handling of repeated Jacobi entries. The new study rebuilds
+the sparse clients and checks their hashes against the CLI tests. The RTL
+was unchanged. We reused the five Verilator models and 15 routing records
+and reran the workload measurements. See [review findings](FINAL_REVIEW.md)
+for the measured differences, outstanding limits and reproduction commands.
+
 ## 2026-12-13 · Calculus and the shared multiplier
 
 The working tree continued from the published f98339e experiments. Codex

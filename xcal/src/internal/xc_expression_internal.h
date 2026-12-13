@@ -48,6 +48,10 @@ void xc_expression_point_clear(xc_expression *expression);
 void xc_expression_analytic_clear(xc_expression *expression);
 /* A cached elementary primitive, or NULL when the rule set cannot prove one. */
 xc_expression *xc_expression_primitive(xc_expression *expression);
+/* If successful, the caller owns both the substituted kernel and the
+ * optional affine weight. The return value is the original sin/cos factor. */
+int xc_expression_trig_kernel(const xc_expression *source, xc_expression **kernel,
+                              xc_expression **weight);
 xc_expression *xc_expression_symmetric_pair(const xc_expression *source);
 /* 0 even, 1 odd, -1 unproved. Parity does not establish domain/convergence. */
 int xc_expression_parity(const xc_expression *source);

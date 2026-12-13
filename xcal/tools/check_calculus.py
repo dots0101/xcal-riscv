@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit frozen and current evidence. Do not execute target binaries."""
 from pathlib import Path
-import sys, tempfile, json, os
+import argparse, sys, tempfile, json
 
 if not __debug__:
     raise SystemExit("Run without -O")
@@ -13,7 +13,11 @@ from verify import audit, sha
 
 def main():
     study = root / "study"
-    if "--current" not in sys.argv:
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--current", action="store_true", help="skip frozen historical experiments")
+    parser.add_argument("--write", action="store_true", help="regenerate the seven comparison tables")
+    options = parser.parse_args()
+    if not options.current:
         historical()
         extra()
     with tempfile.TemporaryDirectory() as tmp:
@@ -28,7 +32,7 @@ def main():
         ).read_bytes()
         for name, digest in json.loads((path / "sources.json").read_bytes()).items():
             assert sha(root / name) == digest, name
-        audit(path, "--write" in sys.argv)
+        audit(path, options.write)
 
 
 if __name__ == "__main__":

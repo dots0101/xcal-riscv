@@ -1,7 +1,7 @@
 """Extra paired T4 tests. See study/README.md for inputs and execution."""
 
 from pathlib import Path
-import sys, hashlib, re, subprocess, json, zipfile, concurrent.futures, tarfile
+import sys, hashlib, re, subprocess, json, concurrent.futures, tarfile
 from area import root as src, out as models
 
 data = Path(sys.argv[1]).resolve()
@@ -11,12 +11,6 @@ from prepare_sparse import convert
 
 digest = lambda x: hashlib.sha256(x).hexdigest()
 paths = {m: m + "/core.exe" for m in ["xacc", "exact", "scan", "software"]}
-elf = {
-    m: "build/final/hardware/sparse-"
-    + ("software" if m == "software" else "custom1")
-    + ".elf"
-    for m in paths
-}
 run = src / "build/candidate/sparse"
 run.mkdir(exist_ok=True)
 cases = [("bcsstk01", 0), ("bcsstk01", 2), ("bcsstk04", 0), ("bcsstk04", 2)]
@@ -29,10 +23,11 @@ for n in pins:
         a = t.extractfile(n + "/" + n + ".mtx").read()
         assert digest(a) == pins[n]
         (run / (n + ".xcsr")).write_bytes(convert(a)[0])
-modes = list(elf)
-with zipfile.ZipFile(src / "results/release/hardware.zip") as z:
-    for mode in modes:
-        (run / (mode + ".elf")).write_bytes(z.read(elf[mode]))
+modes = list(paths)
+for mode in modes:
+    backend = "software" if mode == "software" else "custom1"
+    binary = run.parent / backend / "xcal.elf"
+    (run / (mode + ".elf")).write_bytes(binary.read_bytes())
 
 
 def test(spec):

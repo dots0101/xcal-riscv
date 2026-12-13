@@ -1,7 +1,7 @@
 """Build a portable evidence archive from completed measurements. Run from xcal/."""
 
 from pathlib import Path
-import zipfile, json, shutil, sys, os, hashlib
+import zipfile, json, shutil, hashlib
 from area import root, out, sha
 
 d = root / "build/candidate"
@@ -57,16 +57,19 @@ def package():
             "tests",
             "examples",
             "integrations",
+            "tools",
+            "benchmarks",
         ]
         for p in (root / sub).rglob("*")
-        if p.suffix
-        in [".c", ".h", ".py", ".sv", ".ld", ".S", ".cpp", ".cmake", ".scala"]
+        if not {"build", "target", "__pycache__"}.intersection(p.relative_to(root).parts)
+        and p.suffix in [".c", ".h", ".py", ".sv", ".ld", ".S", ".cpp", ".cmake", ".scala"]
     ]
     sources += [
         root / "CMakeLists.txt",
         root / "data/public_calculus.json",
-        root / "tools/generate_constants.py",
-        root / "tools/test_calculus.py",
+        root / "data/quadpack.json",
+        root / "data/gauss_rules.json",
+        root / "requirements-test.txt",
     ]
 
     def key(f, parent):
@@ -80,6 +83,12 @@ def package():
     with zipfile.ZipFile(
         name, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=7
     ) as z:
+        def store(name, payload):
+            # A second packaging of the same measurements must give the same SHA.
+            entry = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            entry.create_system = 3
+            z.writestr(entry, payload, compress_type=zipfile.ZIP_DEFLATED, compresslevel=7)
+
         hashes = {}
         for f in files:
             v = f.read_bytes()
@@ -88,12 +97,12 @@ def package():
                 for r in obj["results"]:
                     r["command"][0] = Path(r["command"][0]).name
                 v = json.dumps(obj, indent=1).encode()
-            if f.suffix != ".elf" and b"Users\\" in v:
+            if f.suffix != ".elf" and (b"Users\\" in v or b"Users/" in v):
                 raise ValueError(f)
-            z.writestr(key(f, d), v)
+            store(key(f, d), v)
             hashes[key(f, d)] = hashlib.sha256(v).hexdigest()
-        z.writestr("manifest.json", json.dumps(hashes))
-        z.writestr("sources.json", (here / "sources.json").read_bytes())
+        store("manifest.json", json.dumps(hashes))
+        store("sources.json", (here / "sources.json").read_bytes())
     (here / "measurements.sha256").write_text(sha(name) + "\n", newline="\n")
     print("Evidence files", len(files), name.stat().st_size)
 

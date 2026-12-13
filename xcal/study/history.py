@@ -10,7 +10,10 @@ def unpack(archive, target, digest):
     if hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
         raise ValueError(archive)
     with zipfile.ZipFile(archive) as z:
-        for n in z.namelist():
+        names = z.namelist()
+        if len(set(names)) != len(names):
+            raise ValueError("Duplicate archive member")
+        for n in names:
             if not (target / n).resolve().is_relative_to(target):
                 raise ValueError(n)
         z.extractall(target)

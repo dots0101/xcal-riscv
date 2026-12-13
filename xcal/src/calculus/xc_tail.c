@@ -2073,6 +2073,89 @@ static int carrier_moment(xi *result, tail_context c, const xi *length, limb_t b
     return s ? s : accepted ? 0 : (int)XC_MP_NO_TAIL_BOUND;
 }
 
+/* For g=sin(x) H(cos(x)) and H even, g(pi-x)=g(x). An affine L
+ * satisfies L(x)+L(pi-x)=2L(pi/2). Thus the moment over [a,pi-a]
+ * equals 2L(pi/2) times the integral of H from 0 to cos(a).
+ * An interval enclosing pi is never an exact endpoint identity. Enclose
+ * the signed integral on the remaining sliver by length times range. */
+static int trig_piece(xi *result, xc_expression *expression, const xi *a, const xi *b,
+                      limb_t bits, size_t capacity, xi_precision p, xc_enclosure_work *work) {
+    xc_expression *h, *weight;
+    int op = xc_expression_trig_kernel(expression, &h, &weight);
+    if (op < 0)
+        return XI_ANALYTIC_UNSUPPORTED;
+    xi lo, hi, pi, mirror, domain, delta, correction, scale, u, v;
+    xi *all[] = {&lo, &hi, &pi, &mirror, &domain, &delta, &correction, &scale, &u, &v};
+    for (unsigned i = 0; i < sizeof(all)/sizeof(*all); ++i)
+        xc_mp_interval_init(p.context, all[i]);
+    int cosine = op == XCMP_SIN;
+    int s = 0;
+    if (weight) {
+        s = (bf_const_pi(&pi.lower, p.bits, BF_RNDD) |
+             bf_const_pi(&pi.upper, p.bits, BF_RNDU)) & ~BF_ST_INEXACT;
+        if (!s)
+            s = xi_sub(&mirror, &pi, a, p);
+        if (!s)
+            s = xi_sub(&delta, b, &mirror, p);
+        /* This cutoff only avoids expensive, unpromising trials. */
+        if (!s && (delta.lower.expn > -(slimb_t)(bits / 4) ||
+                   delta.upper.expn > -(slimb_t)(bits / 4)))
+            s = XI_ANALYTIC_UNSUPPORTED;
+        if (!s)
+            s = bf_set(&domain.lower, bf_cmp(&mirror.lower, &b->lower) < 0 ? &mirror.lower : &b->lower) |
+                bf_set(&domain.upper, bf_cmp(&mirror.upper, &b->upper) > 0 ? &mirror.upper : &b->upper);
+        if (!s) {
+            s = xc_expression_taylor(p.context, &u, &domain, 0, p.bits, expression);
+            ++work->evaluations;
+        }
+        if (!s)
+            s = xi_mul(&correction, &delta, &u, p);
+        if (!s)
+            s = xi_scale(&u, &pi, 1, 2, p);
+        if (!s) {
+            s = xc_expression_taylor(p.context, &v, &u, 0, p.bits, weight);
+            ++work->evaluations;
+        }
+        if (!s)
+            s = xi_scale(&scale, &v, 2, 1, p);
+        if (!s)
+            s = xi_integer(&lo, 0);
+    } else {
+        s = xi_sin_cos(&lo, cosine ? b : a, cosine, p);
+    }
+    if (!s)
+        s = xi_sin_cos(&hi, cosine ? a : b, cosine, p);
+    xc_expression *primitive = s ? NULL : xc_expression_primitive(h);
+    if (!s && primitive) {
+        s = xc_expression_taylor(p.context, &u, &lo, 0, p.bits, primitive);
+        ++work->evaluations;
+        if (!s) {
+            s = xc_expression_taylor(p.context, &v, &hi, 0, p.bits, primitive);
+            ++work->evaluations;
+        }
+        if (!s)
+            s = xi_sub(result, &v, &u, p);
+    } else if (!s && h->nodes[h->count - 1].degree >= 0) {
+        xc_enclosure_work part = {0};
+        s = xc_integrate_enclosed_bounds(p.context, result, xc_expression_taylor, h, &lo, &hi,
+                                         bits + 8, capacity, &part);
+        add_work(work, &part);
+    } else if (!s)
+        s = XI_ANALYTIC_UNSUPPORTED;
+    if (!s && weight) {
+        s = xi_mul(result, result, &scale, p);
+        if (!s)
+            s = xi_add(result, result, &correction, p);
+    }
+    if (!s && !xc_enclosure_meets_accuracy(p.context, result, bits))
+        s = XI_ANALYTIC_UNSUPPORTED;
+    for (unsigned i = 0; i < sizeof(all)/sizeof(*all); ++i)
+        xc_mp_interval_clear(all[i]);
+    xc_expression_destroy(weight);
+    xc_expression_destroy(h);
+    return s;
+}
+
 static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expression, const xi *a,
                         const xi *b, limb_t bits, size_t capacity, xc_enclosure_work *work) {
     xi_precision p = {context, bits + 96};
@@ -2111,6 +2194,13 @@ static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expre
         if (s) {
             s = 0;
             break;
+        }
+    }
+    if (!s && !primitive) {
+        int candidate = trig_piece(result, expression, a, b, bits, capacity, p, work);
+        if (!candidate || (candidate & BF_ST_MEM_ERROR)) {
+            s = candidate;
+            goto finished;
         }
     }
     if (!s && zero(a) && positive(b)) {

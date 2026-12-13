@@ -37,7 +37,17 @@ Precision is caller-selected and is not capped at binary64 or at the XACC
 kernel's 65-word range. Increasing precision increases limb storage and work.
 A strict relative request for a nonzero answer near zero also needs enough
 absolute precision to resolve that answer. Root finding requires a bracket.
-it does not claim to enumerate all roots of an arbitrary expression.
+It does not claim to enumerate all roots of an arbitrary expression.
+The final allowed contraction or bisection counts toward convergence.
+An invalid derivative interval cannot establish uniqueness. A valid
+sign bracket can still support bisection.
+
+A derivative requires smoothness on a neighborhood of the input. A nonzero
+argument uses its own binary scale for this probe, including below one.
+At zero the probe has a positive absolute radius, so a corner at zero
+cannot produce a one-sided derivative. The CLI can reparse uncertain
+decimal points at higher precision after a domain failure. A caller's
+interval is never shrunk by this retry policy.
 
 ## General simplifications and their proofs
 
@@ -165,6 +175,26 @@ moments remain exactly zero. Affine slopes and coefficients are retained.
 pole intervals must be positive and separated. Repeated or unresolved poles
 use the existing enclosed integration path. No benchmark identifier or
 reference value participates in this recognition.
+
+**Trigonometric substitution.** For sin(x) H(cos(x)), integrate H from
+cos(b) to cos(a). For cos(x) H(sin(x)), integrate H from sin(a) to sin(b).
+These follow by composition with an antiderivative, even across turning
+points. The expression graph must put every occurrence of x in H through
+the required substitution. The recognizer requires a real-domain
+certificate for the transformed kernel. It uses an available primitive
+or a bounded polynomial integral.
+
+For f(x) = L(x) sin(x) H(cos(x)), let L be affine and H even. Reflection
+about π/2 leaves the sine and H factors unchanged. Pairing L(x) with
+L(π−x) gives the constant 2L(π/2). With c = π−a, the exact identity is
+
+    integral(a,b,f) = 2 L(π/2) integral(0,cos(a),H) + integral(c,b,f).
+
+The last term lies in (b−c) times the interval extension of f on the
+hull of b and c. Both factors are outward bounds, including when b−c
+straddles zero. The trial uses a distance cutoff for cost only. A failed
+proof or insufficient accuracy leaves the ordinary integration path
+available. See [direct quadrature checks](../xcal/tools/test_reflection.py).
 
 **Oscillatory moments.** For x^m sin(w x^d) or cosine products, u=x^d gives
 alpha=(m+1)/d. At alpha=-1/2, 0 or 1/2, the damped integral

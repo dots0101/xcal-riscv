@@ -13,9 +13,9 @@ use the same algorithms, interfaces and accuracy requirements.
 
 ## What changes the cost of an integral?
 
-At 1,024 bits, integrating exp(−x²) on [0,1] takes **112,044,659** simulated
+At 1,024 bits, integrating exp(−x²) on [0,1] takes **112,044,764** simulated
 cycles with general quadrature on T4. Recognizing the Gaussian lowers that
-to **8,307,412**. Running the same method with XACC lowers it to **6,739,705**.
+to **8,307,455**. Running the same method with XACC lowers it to **6,739,748**.
 The [four-way experiment](docs/LAYERS.csv) isolates **13.49×** from the method
 and **1.23×** from instructions, or **16.62×** together.
 
@@ -32,7 +32,7 @@ The same hardware also serves sparse systems. In the
 accumulator for **1.74% more simulated cycles**. Only the XACC configuration
 of this pair fits the target device. No board timing is claimed.
 
-[Current report](docs/REPORT.md) · [Numerical arguments](docs/NUMERICS.md) ·
+[Final review](docs/FINAL_REVIEW.md) · [Current report](docs/REPORT.md) · [Numerical arguments](docs/NUMERICS.md) ·
 [Run the experiments](xcal/study/README.md) · [Development log](docs/DEVELOPMENT.md)
 
 ## Build and use
@@ -46,12 +46,15 @@ xcal/build/library-host/xcal integrate 'log(x)/sqrt(x)' 0 1 128 --both
 xcal/build/library-host/xcal integrate 'sin(x)/x' 0 inf 128 --both
 xcal/build/library-host/xcal pv 'exp(x)' -1 1 0 128 --both
 xcal/build/library-host/xcal root 'x^3-2' 1 2 128 --both
+xcal/build/library-host/xcal differentiate 'log(x)' 1e-100 128 1 --relative
 ```
 
 On Windows, use `xcal.exe`. Each successful enclosed result returns outward
 lower and upper bounds. `--both` requires their full width to satisfy both
 absolute and relative accuracy at the requested bit count. Other policies are
-`--absolute`, `--relative` and mixed accuracy. `--estimate` selects an estimate.
+`--absolute`, `--relative` and mixed accuracy. Use `--estimate` on commands
+that support estimates. Differentiation and weighted
+integration require enclosures. Conflicting mode or accuracy options fail.
 
 Install `libxcal.a` and its public headers with `cmake --install`. A consumer
 uses `find_package(Xcal CONFIG REQUIRED)` and links `Xcal::xcal`.

@@ -41,22 +41,32 @@ static int number(bf_t *value, const char *text, limb_t precision) {
 int xc_calculus_command(int argc, char **argv) {
     if (argc < 2)
         return -1;
-    int certified = 1;
+    int certified = 1, mode_seen = 0, goal_seen = 0;
     enum xc_mp_accuracy accuracy = XC_MP_MIXED;
     while (argc > 2) {
         const char *option = argv[argc - 1];
-        if (!strcmp(option, "--estimate"))
-            certified = 0;
-        else if (!strcmp(option, "--certified"))
-            certified = 1;
-        else if (!strcmp(option, "--absolute"))
-            accuracy = XC_MP_ABSOLUTE;
-        else if (!strcmp(option, "--relative"))
-            accuracy = XC_MP_RELATIVE;
-        else if (!strcmp(option, "--both"))
-            accuracy = XC_MP_BOTH;
-        else
-            break;
+        if (!strcmp(option, "--estimate") || !strcmp(option, "--certified")) {
+            int requested = !strcmp(option, "--certified");
+            if (mode_seen && requested != certified) {
+                fputs("Conflicting result modes.\n", stderr);
+                return 2;
+            }
+            mode_seen = 1;
+            certified = requested;
+        } else {
+            enum xc_mp_accuracy requested =
+                !strcmp(option, "--absolute") ? XC_MP_ABSOLUTE
+                : !strcmp(option, "--relative") ? XC_MP_RELATIVE
+                : !strcmp(option, "--both") ? XC_MP_BOTH : XC_MP_MIXED;
+            if (requested == XC_MP_MIXED)
+                break;
+            if (goal_seen && accuracy != requested) {
+                fputs("Choose one accuracy policy.\n", stderr);
+                return 2;
+            }
+            goal_seen = 1;
+            accuracy = requested;
+        }
         --argc;
     }
     if (!certified && accuracy != XC_MP_MIXED) {
@@ -71,7 +81,10 @@ int xc_calculus_command(int argc, char **argv) {
     } else if (!strcmp(argv[1], "differentiate")) {
         mode = DERIVATIVE;
         required = 4;
-        certified = 1;
+        if (!certified) {
+            fputs("Differentiation requires certified mode.\n", stderr);
+            return 2;
+        }
     } else if (!strcmp(argv[1], "integrate")) {
         mode = INTEGRATE;
         required = 5;
@@ -172,6 +185,7 @@ int xc_calculus_command(int argc, char **argv) {
         size_t evaluations = 0, panels = 0;
         limb_t maximum_working_bits = 0;
         for (unsigned attempt = 0; attempt < 4; ++attempt) {
+            work = (xc_enclosure_work){0};
             status = 0;
             if (mode != INFINITY_PV && mode != WEIGHTED)
                 status = xc_mp_interval_parse(&left, argv[3], input_bits);
@@ -205,7 +219,12 @@ int xc_calculus_command(int argc, char **argv) {
             panels += work.panels;
             if (maximum_working_bits < work.working_bits)
                 maximum_working_bits = work.working_bits;
-            if (status != XC_MP_NO_CONVERGENCE || mode == INFINITY_PV)
+            /* A decimal extremely close to a pole can initially round
+             * across it. Reparse before declaring an unproved point domain.
+             * Never narrow the caller's intervals in the library itself. */
+            int retry_point = (mode == EVAL || mode == DERIVATIVE) &&
+                              (status == BF_ST_DIVIDE_ZERO || status == BF_ST_INVALID_OP);
+            if ((status != XC_MP_NO_CONVERGENCE && !retry_point) || mode == INFINITY_PV)
                 break;
             int uncertain = bf_cmp(&left.lower, &left.upper) != 0;
             if (mode != EVAL && mode != DERIVATIVE)

@@ -6,7 +6,7 @@
 enum xc_preconditioner { XC_JACOBI = 0, XC_IC0 = 1 };
 /* All sparse row products are accumulated exactly before one RNE rounding.
  * IC(0) requires strictly increasing columns and one diagonal per row.
- * Jacobi accepts arbitrary column order and sums repeated diagonal entries. Input must
+ * Jacobi accepts arbitrary column order and rounds duplicate diagonal sums once. Input must
  * be symmetric positive definite; detected nonpositive pivots are rejected.
  * IC(0) is a standard zero-fill incomplete Cholesky preconditioner, not a new
  * factorization algorithm. A failed factorization is never silently shifted.

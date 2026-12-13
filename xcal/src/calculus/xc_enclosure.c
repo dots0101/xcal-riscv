@@ -166,7 +166,10 @@ int xc_evaluate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function 
              * so an abs corner cannot be reported as a right-hand derivative. */
             s = bf_set_ui(&margin, 1);
             slimb_t scale = x->lower.expn > x->upper.expn ? x->lower.expn : x->upper.expn;
-            if (scale < 0)
+            /* A nonzero neighborhood scales with x even below 1. A fixed
+             * absolute radius can cross a pole or corner far from a tiny x.
+             * The exponent of exact zero is a sentinel, not a scale. */
+            if (bf_is_zero(&x->lower) && bf_is_zero(&x->upper))
                 scale = 0;
             if (!s)
                 s = bf_mul_2exp(&margin, scale - (slimb_t)p.bits, p.bits, BF_RNDU) & ~BF_ST_INEXACT;
@@ -183,6 +186,8 @@ int xc_evaluate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function 
         }
         s = f(context, coefficients, x, order, p.bits, arg);
         ++work->evaluations;
+        if (!s && !xi_valid(coefficients + order))
+            s = BF_ST_INVALID_OP;
         if (!s)
             s = xi_set(result, coefficients + order);
         for (unsigned k = 2; k <= order && !s; ++k)
@@ -737,7 +742,7 @@ int xc_root_enclosed(xc_mp_context *context, xi *result, xc_taylor_function f, v
         ++work->evaluations;
         if (derivative_status & BF_ST_MEM_ERROR)
             s = derivative_status;
-        work->unique_root = !derivative_status && !xi_zero_in(whole + 1);
+        work->unique_root = !derivative_status && xi_valid(whole + 1) && !xi_zero_in(whole + 1);
     }
     if (!s) {
         s = xi_point(&point, a);
@@ -787,7 +792,7 @@ int xc_root_enclosed(xc_mp_context *context, xi *result, xc_taylor_function f, v
             s = derivative_status;
             break;
         }
-        if (!derivative_status && !xi_zero_in(whole + 1)) {
+        if (!derivative_status && xi_valid(whole + 1) && !xi_zero_in(whole + 1)) {
             s = xi_div(&quotient, &value, whole + 1, p);
             if (!s)
                 s = xi_sub(&next, &point, &quotient, p);
@@ -821,8 +826,9 @@ int xc_root_enclosed(xc_mp_context *context, xi *result, xc_taylor_function f, v
         else
             s = bf_set(&domain.upper, &point.upper);
     }
+    /* Newton or bisection can finish on the last allowed update. */
     if (!s && iteration == limit)
-        s = XC_MP_NO_CONVERGENCE;
+        s = xi_narrow_enough(&domain, bits, p) ? xi_set(result, &domain) : (int)XC_MP_NO_CONVERGENCE;
     work->panels = iteration;
     work->order = 1;
 finished:
