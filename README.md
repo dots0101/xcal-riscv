@@ -8,7 +8,7 @@ The same program runs on a desktop for testing.
 
 [中文導讀](docs/CURRENT_GUIDE_ZH_TW.md) · [Examples](docs/EXAMPLES.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Measurements](docs/REPORT.md) ·
-[Reproduction](docs/REPRODUCE.md)
+[Reproduction](docs/REPRODUCE.md) · [Development log](docs/DEVELOPMENT.md)
 
 ## Build and run
 
