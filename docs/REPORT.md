@@ -1,34 +1,36 @@
-# Certified calculus on MyCPU T4
+# High-precision calculus and exact dot products on MyCPU T4
 
-Xcal takes a real expression at run time and computes an interval
-containing its value, integral, derivative or a root. On a processor
-without floating-point hardware, both the choice of numerical method
-and the cost of multiprecision products affect execution time.
+Xcal uses two ways to reduce the cost of a numerical problem on an RV32
+processor without an FPU. Software can eliminate evaluations by choosing
+a different method. XACC accelerates the integer products and exact
+reductions left in the computation. The [shared multiplier](ARCHITECTURE.md)
+serves both high-precision expressions and binary64 sparse systems.
 
-Two experiments separate these effects. On standard T4 with a 1 MiB
-memory limit, a specialized MPFR/GMP program leads at 128 bits and Xcal
-leads at 512 bits on the Genz set. With the numerical method fixed,
-adding XACC to T4 gives a mean **1.471×** cycle reduction across four
-2,048-bit calculus tasks. The same unit accumulates binary64 products
-for a sparse solver.
+| Question | Comparison | Where to look |
+|---|---|---|
+| How competitive is the software? | Standard T4 against six MPFR/GMP formulas, then RV32IM against FLINT | [1 MiB study](#2-software-under-a-hard-memory-limit) · [Quadrature](#3-general-integration-and-the-cost-of-building-rules) · [Public cases](#4-public-integrals-and-formula-selection) |
+| Which layer saves cycles? | Change one algorithm or one processor configuration at a time | [Calculus](#5-separating-algorithm-and-isa-gains) · [154 root problems](ROOTS.md) |
+| What does the hardware cost? | Five complete T4 configurations, then a parallel accumulator | [ECP5](#6-fpga-resources-and-sparse-systems) · [Power network](#power-network-comparison) |
+| What does exact accumulation buy? | Single-rounding matrix references, solution files and residual bounds | [Matrix accuracy](#matrix-accuracy-and-reproducibility) · [Sparse systems](#sparse-systems) |
 
-[Execution path](ARCHITECTURE.md) · [Numerical arguments](NUMERICS.md) ·
-[Commands](EXAMPLES.md) · [Reproduction](../xcal/study/README.md)
+[Numerical guarantees](NUMERICS.md) · [Commands](EXAMPLES.md) ·
+[Replication](REPRODUCE.md) · [Development history](DEVELOPMENT.md)
 
 ## 1. Accuracy and cost
 
 The public integral comparisons use decimal endpoints l and h.
-An independent reference interval must fit inside [l,h]. For a nonzero
+A higher-precision reference interval must fit inside [l,h]. For a nonzero
 answer the interval must resolve its sign and satisfy
 `h − l ≤ min(|l|, |h|) × 2^(-b)`. The command-line experiments marked
 `--both` also require absolute width at most 2⁻ᵇ. The offline checker
 reads the endpoints as rational numbers.
 
-All ratios divide the comparator cost by the Xcal cost. A ratio above
-one favors Xcal. Each row has equal weight in the geometric mean.
-Verilator measures T4 cycles with zero added memory waits unless noted.
-The RV32IM experiments count instructions in a pinned rv32emu interpreter.
-Both include guest startup, evaluation and output. The 1 MiB T4 model
+A speedup divides the baseline cost by the candidate cost. For each
+comparison, the geometric mean weights each input equally. Verilator
+counts simulated T4 cycles with zero added memory waits unless noted.
+The interpreter experiments count retired RV32IM instructions in a
+pinned rv32emu build. Both include guest startup, evaluation and output.
+AXI peripheral clocks are recorded separately from guest instructions. The 1 MiB T4 model
 caps the heap and traps guard-page accesses. The experiments use simulation.
 Board latency and power remain unmeasured.
 
@@ -59,9 +61,9 @@ such a short formula. The Xcal image has 592,196 loadable file bytes
 versus 410,248 for the MPFR program. The maximum heap increments at
 512 bits with MPFR's fixed 48-bit guard are 21,792 and 10,784 bytes.
 
-A separate size-optimized build with `-Os -flto` ran all 108 Genz cases
-and 16 mixed integrals at 128 bits in the same 1 MiB model. These
-two clients have separate executables. The `small_cycles` columns of
+A separate `-Os -flto` build ran the 54 Genz cases at **both 128 and
+512 bits** (108 runs) and the 16 mixed cases at **128 bits** in the
+same 1 MiB model. Each suite used its own executable. The `small_cycles` columns of
 [COMPARISON](COMPARISON.csv) and [MIXED](MIXED.csv) give their costs.
 
 ## 3. General integration and the cost of building rules
@@ -70,8 +72,12 @@ The [16 mixed expressions](MIXED.csv) include oscillations, a narrow
 peak, compositions and near cancellation. Eight were chosen during
 development. Eight use four templates with coefficients generated from
 seed 20261213. The driver checks that Xcal found no supported primitive
-and used quadrature panels. The set measures these expressions at two
-precisions.
+and used quadrature panels. For example, at 512 bits Xcal used one panel and 100
+function evaluations for
+
+$$
+\int_0^1 \exp(\sin x+x^2/3)\,dx \approx 1.876550129616.
+$$
 
 FLINT 3.6.0 receives compiled callbacks through
 [acb_calc_integrate](https://flintlib.org/doc/acb_calc/index.html).
@@ -140,14 +146,35 @@ fixed and changes the CPU.
 |---|---:|---:|---:|---:|---:|---:|
 | Gaussian integral, 1,024 bits | 112,044,685 | 8,307,359 | 6,739,652 | 13.49× | 1.23× | 16.62× |
 | Reciprocal quadratic, 512 bits | 43,775,186 | 1,121,689 | 1,102,779 | 39.03× | 1.02× | 39.70× |
+| Reciprocal quadratic, 1,024 bits | 485,398,237 | 2,563,141 | 2,304,023 | 189.38× | 1.11× | 210.67× |
+| Cube root of two, 512 bits | 8,620,023 | 1,959,471 | 1,903,874 | 4.40× | 1.03× | 4.53× |
 | Fourth derivative, 2,048 bits | 51,942,828 | 48,551,198 | 33,925,133 | 1.07× | 1.43× | 1.53× |
 
-The Gaussian uses an erf endpoint difference and reduces evaluations
-from 131 to two. Completing the square in the quadratic gives an atan
-primitive and reduces evaluations from 1,079 to three. Differentiating
-exp(sin x) uses Taylor coefficients with sign-aware multiplication.
-The fourth task compares interval Newton with bisection for the cube
-root of two. Both paths check uniqueness on the initial bracket.
+The two integrals in the table are
+
+$$
+\int_0^1 e^{-x^2}\,dx=\frac{\sqrt{\pi}}2\operatorname{erf}(1),\qquad
+\int_{-2}^1\frac{3\,dx}{2x^2+3x+7}=
+\frac{6}{\sqrt{47}}\left(\arctan\frac{7}{\sqrt{47}}+\arctan\frac{5}{\sqrt{47}}\right).
+$$
+
+The Gaussian uses two endpoint evaluations in place of 131. Completing
+the square in the second integral gives an arctangent primitive. It
+uses three evaluations at either precision. General quadrature required
+1,079 at 512 bits and 5,721 at 1,024 bits. The large combined ratio
+therefore comes mainly from this algebraic simplification.
+
+For the fourth derivative of `exp(sin(x))` at $x=1/8$, both paths use
+Taylor coefficients. The optimized path takes advantage of interval
+signs in multiplication. For $x^3-2=0$ on $[1,2]$, both methods check
+uniqueness on the starting bracket. The optimized method uses interval
+Newton and can fall back to bisection.
+
+The [root supplement](ROOTS.md) extends the cube-root sweep to 2,048
+bits and times 154 cases at 128 bits. Over those cases the method
+change gained **2.074×** on T4. XACC added **1.014×**, giving **2.102×**
+overall. This comparison uses Xcal's bisection baseline. The 15 test
+families come from the Algorithm 748 test suite.
 
 A [separate CLI experiment](ISA.csv) measures three processor configurations.
 At 2,048 bits the integer multiply-accumulate (IMAC) core gives **1.092×**
@@ -180,20 +207,82 @@ zero extra DSPs. The complete extension adds 5,657 cells and nine DSPs
 to plain T4. Scaling the 2,048-bit cycle gain by 37.27/45.09 gives an
 illustrative **1.22×** speedup before external memory effects.
 
-The [sparse comparison](SPARSE.csv) runs the CLI solver with zero and
-two added wait cycles. Four configurations emit byte-identical solution
-files per matrix and wait setting. An exact rational check verifies the
-backward error threshold of 10⁻⁸. On bcsstk04 without additional waits,
-T4 takes 135,564,628 cycles and XACC takes 32,783,259. Disabling trimming
-and normalization reuse and scanning all 134 words takes 34,352,645.
+### Sparse systems
 
-A [larger 1138_bus experiment](https://github.com/dots0101/xcal-riscv/blob/f98339e41d660ae66af673be11f86ac181967da2/docs/REPORT.md)
-compared XACC with a parallel [Polkadot](https://github.com/fommil/polkadot)
-accumulator in the same pipeline. XACC used 12,494 versus 85,453
-combinational cells and 1.74% more simulated solve cycles. The parallel
-design exceeded device capacity. The configurations differ in context,
-flag and integer capabilities. [Earlier segmented designs](https://davidbiancolin.github.io/papers/arith17.pdf)
-also support exact accumulation on RISC-V.
+For a saved solution $\hat x$, the acceptance criterion in these
+experiments is a bound on componentwise backward error,
+
+$$
+\eta=\max_i\frac{|b_i-\sum_j A_{ij}\hat x_j|}
+{|b_i|+\sum_j|A_{ij}\hat x_j|}\le 10^{-8}.
+$$
+
+The [current comparison](SPARSE.csv) holds the Jacobi-preconditioned
+conjugate-gradient solver fixed. Four T4 configurations saved
+byte-identical solutions per matrix and wait setting. The host checked
+the original rows using rational arithmetic.
+
+| Matrix | Extra memory waits | Standard T4 cycles | T4 + XACC cycles | Speedup |
+|---|---:|---:|---:|---:|
+| bcsstk01 | 0 | 22,241,354 | 6,965,054 | 3.19× |
+| bcsstk01 | 2 | 32,339,956 | 8,687,218 | 3.72× |
+| bcsstk04 | 0 | 135,564,628 | 32,783,259 | 4.14× |
+| bcsstk04 | 2 | 195,908,610 | 42,525,535 | 4.61× |
+
+On `bcsstk04` with zero added waits, disabling trimming and normalization
+reuse and scanning all 134 words took 34,352,645 cycles. The exact
+accumulator alone took 32,783,283 cycles. This workload issued 304,012
+`PRODUCT` operations and no `IMAC` instructions.
+
+### Power network comparison
+
+The [earlier study at f98339e](https://github.com/dots0101/xcal-riscv/blob/f98339e41d660ae66af673be11f86ac181967da2/docs/REPORT.md#7-comparison-protocol-and-evidence)
+solved `1138_bus`, a 1,138-unknown SuiteSparse system, with IC(0)
+preconditioning. It took 125 iterations and the saved solution had
+$\eta\le 7.104\times10^{-9}$. The following numbers all belong to that
+revision. All four solution files matched byte for byte.
+
+| Configuration | Simulated T4 cycles |
+|---|---:|
+| TwoProduct + xsum hybrid | 2,088,476,768 |
+| Xcal software | 1,833,918,934 |
+| Xcal with XACC | 520,254,884 |
+| T4 with parallel Polkadot accumulator | 511,368,917 |
+
+**Software.** The solver, sparse row reductions and certificate were
+shared. The four software variants changed only the global dot products.
+The hybrid with the lowest retired instruction count in rv32emu used
+TwoProduct before
+[xsum](../xcal/benchmarks/README.md) and a full-range fallback. Replaying
+that variant on T4 gives **1.139×** for Xcal software. Enabling XACC
+adds **3.525×**, for **4.014×** over that hybrid.
+
+**Hardware.** The complete T4 with XACC used 12,494 ECP5 combinational
+cells versus 85,453 with the [parallel Polkadot unit](https://github.com/fommil/polkadot).
+XACC used **85.38% fewer cells** and took **1.74% more simulated cycles**.
+The parallel configuration exceeded device capacity, so it has no routed
+clock for a wall-time comparison. The units differ in flag handling,
+context support and integer operations. [Prior RISC-V work](https://davidbiancolin.github.io/papers/arith17.pdf)
+also uses a segmented accumulator.
+
+The [full application runs](https://github.com/dots0101/xcal-riscv/blob/f98339e41d660ae66af673be11f86ac181967da2/docs/REPORT.md#6-applications-and-public-data)
+on rv32emu with the AXI unit included `thermal1`, `bcsstk18` and
+`G2_circuit`. The largest system had 150,102 unknowns and 726,674
+stored nonzeros. These are complete linear solves. The counters for
+that setup measure guest instructions and AXI clocks separately.
+
+### Matrix accuracy and reproducibility
+
+[168 matrix products](DEVELOPMENT.md#replaying-the-matrix-accuracy-cases)
+from four Grading the BLAS input families covered dimensions 32 and 64.
+On the host and RV32IM software, all **430,080 entries per backend**
+matched independent exact dot products rounded once to binary64.
+All 120 permutations of the inner dimension preserved every output bit.
+
+The host sequential FMA control differed from that reference on 127,758
+entries. FMA rounds after each multiply-add. Its contract permits a
+different answer from rounding the entire dot product once. This test
+measures accuracy on the selected inputs. It supplies no speed ranking.
 
 ## 7. Choosing an implementation
 
@@ -204,9 +293,9 @@ cost. For sparse systems, the [heat example](EXAMPLES.md#from-an-integral-to-a-t
 shows how an integration bound and an independently checked residual
 contribute to a final error bound.
 
-The offline checks cover 434 enclosures, 26 expected rejections and one
-estimate on each of host and RV32IM. Other suites cover 154 roots, 97
+The main archive covers 434 enclosures, 26 expected rejections and one
+estimate on each of host and RV32IM. The host suites cover 154 roots, 97
 integrals with six negative controls, 86 public modes and six heat
-pipelines. Separate checks exercise 48 shifted reflection intervals
+pipelines. Separate tests exercise 48 shifted reflection intervals
 and [71 Borwein integrals](BORWEIN.md). The latter use a mathematical
 reduction and are excluded from general quadrature timings.

@@ -19,12 +19,21 @@ zero and `function_evaluations` is two. Xcal evaluated a primitive at
 the endpoints. Changing the expression in the next table makes the
 integrator construct and check a panel.
 
+$$
+\int_0^1 e^{-x^2}\,dx=\frac{\sqrt{\pi}}{2}\operatorname{erf}(1),\qquad
+\int_0^1 e^{\sin x+x^2/3}\,dx\approx 1.876550129616.
+$$
+
 | Command | Value | What to look for |
 |---|---:|---|
 | `xcal integrate 'exp(-x*x)' 0 1 128 --both` | `0.746824132812` | Compare with √π erf(1)/2. |
 | `xcal integrate 'exp(sin(x)+x*x/3)' 0 1 128 --both` | `1.87655012962` | One panel and 35 evaluations at this precision. |
 | `xcal integrate 'sin(x)/(3+4*cos(x)^2)' 1.25 0.25 128 --both` | `-0.142093879594` | Reversed limits flip the sign. Substitute u = cos(x). |
 | `xcal integrate 'x*sin(x)/(1+cos(x)^2)' 0 3.1415926535897932384626433832795028841971693993751 128 --both` | `2.46740110027` | The upper bound is close to π. Reflection includes the small interval between them. |
+
+To repeat the [512-bit quadrature case](REPORT.md#3-general-integration-and-the-cost-of-building-rules),
+run `build/host/xcal integrate 'exp(sin(x)+x*x/3)' 0 1 512 --relative`.
+The same interval still takes one panel. The evaluation count rises to 100.
 
 ## Cancellation and derivatives
 
@@ -69,6 +78,10 @@ in [Numerics](NUMERICS.md).
 | `xcal eval 'pi' 0 128 --estimate` | `3.14159265359` | Returns `value` and labels its guarantee as `estimate`. |
 | `xcal eval 'x' 1 128 --both --relative` | `exit 2` | Conflicting accuracy requests are invalid. |
 
+The [cube-root experiment](ROOTS.md#cube-root-of-two) raises the
+precision of the first command to 2,048 bits and measures the cost
+of bisection and interval Newton on the same bracket.
+
 The default mixed policy switches to an absolute tolerance if the
 enclosure contains zero. Strict relative accuracy there requires exactly
 [0,0]. Exit 4 means the program could not certify the request. Check the
@@ -82,7 +95,9 @@ build/host/heat-pipeline 3 1
 build/host/heat-pipeline 5 'exp(-x*x)'
 ```
 
-The [heat example](../xcal/examples/heat_pipeline.c) partitions [0,1]
+The [heat example](../xcal/examples/heat_pipeline.c) solves
+$-u''(x)=q(x)$ with $u(0)=u(1)=0$. The [discretization](ARCHITECTURE.md)
+partitions [0,1]
 into 2ᵏ intervals. It integrates the source around each interior node,
 assembles the load vector and solves the tridiagonal system. The first
 command uses seven unknowns. The exact center temperature for this load

@@ -2,8 +2,8 @@
 
 Start with the integral of sinc on the positive half-line. Multiply the
 integrand by sinc(x/3), then by sinc(x/5), and keep adding odd
-denominators. The first seven answers are all π/2. The eighth differs
-only in the eleventh decimal place.
+denominators. The first seven answers are all π/2. The eighth first differs
+in the eleventh decimal place.
 
 The same experiment with an extra cosine takes much longer to reveal
 the change. Here `sinc(0) = 1` and `sinc(x) = sin(x)/x`. With `d = 2n+1`
@@ -71,7 +71,8 @@ The largest possible sum is `R = 1/3 + 1/5 + … + 1/d`. While R ≤ a,
 the entire box of possible inputs lies inside the allowed band. The first
 denominators that put a corner outside are 15 and 113. At 113 the
 excess is only about 0.003287, and the corner is 56-dimensional.
-Its volume explains the 138 leading decimal places of agreement.
+The first 137 digits after the decimal point agree with π/4.
+The first differing digit is the 138th.
 
 ## What Xcal integrates
 

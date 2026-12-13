@@ -2,9 +2,8 @@
 
 The production CPU is the five-stage MyCPU T4 pipeline from the 2026 course.
 The default configuration is `Forward`, with a four-entry fetch queue and
-RV32IM, machine-mode traps, Zicsr, Zicntr, Zihpm and Zifencei. Adding XACC
-changes its execution unit and operand forwarding; it does not introduce a
-second CPU implementation.
+RV32IM, machine-mode traps, Zicsr, Zicntr, Zihpm and Zifencei. XACC adds a shared
+multiply-accumulate unit and extends operand forwarding in this pipeline.
 
 `src/main/scala/mycpu/` contains the T4 pipeline and the arithmetic, decode,
 CSR and memory-access modules it shares with earlier MyCPU stages.

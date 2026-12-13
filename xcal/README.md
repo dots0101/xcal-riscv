@@ -3,6 +3,12 @@
 Run the commands below in `xcal/`. The [quick start](../README.md)
 builds the command-line tools from the repository root.
 
+The same C interface runs on the host, standard RV32 and MyCPU T4 with
+XACC. Use [the execution guide](../docs/ARCHITECTURE.md) to trace a load
+integral through a sparse solve. The expression and enclosure APIs return
+bounds when successful. The binary64 quadrature APIs report error estimates.
+For matrix products, the exact reduction rounds once per dot product.
+
 ## Install a C client
 
 ```sh

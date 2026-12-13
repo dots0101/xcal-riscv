@@ -45,10 +45,12 @@ The caller chooses the precision. Increasing precision requires additional
 A strict relative request for a nonzero answer near zero also needs enough
 absolute precision to resolve that answer.
 
-Root finding starts with a bracket and returns an enclosure for a root
-within it. The final contraction or bisection counts toward convergence.
-An invalid derivative interval cannot establish uniqueness. A valid
-sign bracket can still support bisection.
+The root solver checks the two endpoints and accepts an exact endpoint
+root. Otherwise it requires opposite signs. It contracts the bracket by
+[interval Newton or bisection](ROOTS.md#four-runs-per-input), including
+the final allowed update in the width check. The `unique_root` flag
+requires a valid derivative enclosure excluding zero on the **initial**
+bracket. A false flag leaves uniqueness undecided.
 
 A derivative requires smoothness on a neighborhood of the input. A nonzero
 argument uses its own binary scale for this probe, including below one.

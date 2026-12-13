@@ -1,10 +1,28 @@
-# From an expression to a RISC-V instruction
+# Two numerical paths through one multiplier
 
-Consider `xcal integrate 'exp(-x*x)' 0 1 1024 --both`. The command
-requests an enclosure of a definite integral. Three decisions determine
-the work. The parser builds a reusable representation of the function.
-The integrator selects a method whose error it can bound. The arithmetic
-backend carries out the required products on the chosen processor.
+Consider the steady heat problem $-u''(x)=q(x)$ with $u(0)=u(1)=0$.
+The [heat client](../xcal/examples/heat_pipeline.c) needs both a calculus
+routine and a linear solver. With spacing $h=2^{-k}$ and interior points
+$x_i=ih$, it forms
+
+$$
+b_i=h\int_{x_i-h/2}^{x_i+h/2}q(x)\,dx,\qquad
+-u_{i-1}+2u_i-u_{i+1}=b_i .
+$$
+
+The integral has a multiprecision error bound. The matrix has binary64
+entries. At the handoff the client bounds the difference between each
+stored load and both endpoints of its enclosure. After solving, it
+combines the load error and the residual to bound the discrete solution.
+The [worked example](EXAMPLES.md#from-an-integral-to-a-temperature)
+uses $q(x)=1$ and $q(x)=e^{-x^2}$.
+
+[Architecture diagram](../README.md#xcal-on-mycpu-t4) ·
+[Source map](../xcal/README.md#find-the-implementation) ·
+[Processor integration](../xcal/integrations/mycpu/README.md)
+
+For a standalone integral, run `xcal integrate 'exp(-x*x)' 0 1 1024 --both`.
+The same expression evaluator serves both clients.
 
 ## 1. Parsing and ownership
 
@@ -56,21 +74,56 @@ They must enclose the function over the entire supplied interval.
 [The numerical arguments](NUMERICS.md) explain the assumptions behind
 the error estimates and the conditions for accepting an enclosure.
 
-## 3. Representing large products
+## 3. How the multiplier is shared
 
-The multiprecision library uses arrays of 32-bit words on both host
-and RV32. A 1,024-bit significand already needs 32 words before guard
-bits. The [multiplication backend](../xcal/src/reduction/xc_mp_acc.c)
-selects a packed product when it fits, uses integer carry operations
-for the outer rows of larger products, and falls back to software
-outside the supported range.
+### Long integer products
 
-The sparse solver uses the same hardware for another purpose. A row
-dot product may contain large terms that nearly cancel. XACC aligns
-each full binary64 product in a 134-word fixed-point accumulator and
-rounds once at readout. This lets the [solver](../xcal/src/linalg/xc_sparse.c)
-and the [residual checker](../xcal/src/linalg/xc_verify.c) use the same
-arithmetic contract across processor configurations.
+The multiprecision library stores significands in 32-bit words. For a
+short product, the native backend can issue `IMAC.START` and `IMAC`.
+Each instruction returns the low word of $ab+c+\mathrm{carry}$ and keeps
+the high word for the next step.
+
+For a long product the [packing code](../xcal/src/reduction/xc_mp_acc.c)
+can instead split the integers into chunks of at most 53 bits.
+
+$$
+A=\sum_i a_i2^{53i},\qquad
+B=\sum_j b_j2^{53j},\qquad
+AB=\sum_{i,j}a_ib_j2^{53(i+j)} .
+$$
+
+The backend encodes each nonzero chunk with its position. The value
+$a_i 2^{53i-1074}$ is exactly representable in binary64. Each product
+therefore carries a common factor of $2^{-2148}$, the accumulator's
+unit. Reading the words with `GET` before rounding recovers the complete
+integer product. Squaring evaluates each off-diagonal product once
+and doubles it. The packed path handles up to 65 input words. Additional
+carry rows extend the native path to 80 words. Larger inputs fall back
+to software.
+
+### Exact dot products
+
+For a row of a sparse matrix, the inputs already are binary64 numbers.
+The unit aligns their complete products in a 134-word (4,288-bit)
+fixed-point accumulator. A dot product reads the rounded sum once.
+The [solver](../xcal/src/linalg/xc_sparse.c) uses those reductions in
+matrix-vector products and conjugate-gradient updates. Its scalar updates
+still round in binary64. The [verifier](../xcal/src/linalg/xc_verify.c)
+checks the final vector against the original rows using directed bounds.
+
+These [recorded counters](../xcal/study/measurements.zip) show the
+difference between the paths. `PRODUCT` feeds the shared accumulator.
+`IMAC` includes starts of new carry chains.
+
+| Complete T4 run | PRODUCT | IMAC | Record inside the archive |
+|---|---:|---:|---|
+| Gaussian integral, 2,048 bits | 666,138 | 180,650 | `rtl/gauss-2048-auto.log` |
+| Cube root of two, 2,048 bits | 187,432 | 77,657 | `rtl/root-2048-auto.log` |
+| `bcsstk04` solve, zero added waits | 304,012 | 0 | `sparse/bcsstk04-0-xacc/console.txt` |
+
+The first two rows use the [production CLI](ISA.csv).
+The [sparse solve](SPARSE.csv) uses a Jacobi preconditioner. Its 69
+iterations end with a componentwise backward error below $10^{-8}$.
 
 ## 4. Where the processor enters
 
@@ -82,7 +135,8 @@ arithmetic contract across processor configurations.
 
 The [T4 integration](../xcal/integrations/mycpu/README.md) issues a custom
 operation when it reaches the memory stage. The processor waits for
-completion before committing the result. The [instruction specification](../xcal/XACC_SPEC.md)
+completion before committing the result. The native and AXI paths
+are alternative integrations of [the same execution unit](../xcal/rtl/README.md). The [instruction specification](../xcal/XACC_SPEC.md)
 defines operand encoding, carry state, context handling and exceptions.
 
 ## Changing the implementation

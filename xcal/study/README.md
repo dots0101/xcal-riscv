@@ -1,4 +1,4 @@
-# Reproducing the calculus study
+# Reproducing the MyCPU T4 experiments
 
 ## Check the published results
 
@@ -17,6 +17,8 @@ and compares seven regenerated tables to the files in `docs/`.
 It reads the saved measurements and reference intervals as data. It also
 reconstructs the elementary constants and sparse residuals using rational
 arithmetic. A successful run ends with `XCAL_MEASUREMENTS_VERIFIED`.
+The [root timing supplement](../../docs/ROOTS.md) uses the same selector
+clients and adds a separate CSV with its own replay instructions.
 
 | File | Responsibility |
 |---|---|
@@ -32,8 +34,8 @@ the [build guide](../../docs/REPRODUCE.md) for the toolchains.
 [controls.zip](../data/controls.zip) contains six fixed inputs shared
 by the scripts. Two emitted T4 designs define the software and XACC
 cores. Two guest headers, one public results file and an RV32IM library
-provide the comparison inputs. The guest receives the integrand and
-its parameters. The host keeps the reference intervals.
+provide the comparison inputs. The Genz clients select a compiled-in case by index. Xcal parses its
+expression text on target. The host keeps the reference intervals.
 
 To check the six inputs against their original bytes in a full Git
 clone, run `python study/controls.py`. The interpreter measurements

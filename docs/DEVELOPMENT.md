@@ -220,3 +220,18 @@ matrices. With zero added memory waits, enabling XACC reduced simulated
 cycles by factors of 3.19 on `bcsstk01` and 4.14 on `bcsstk04`.
 With two added wait cycles the ratios were 3.72 and 4.61. Each pair
 produced byte-identical solutions.
+
+### Timing root solvers across 15 families
+
+The cube-root example reaches a 10.49× algorithm speedup at 2,048 bits.
+The [128-bit comparison](ROOTS.md) covers 154 brackets. Each one ran
+with bisection and interval Newton on standard T4 and T4 with XACC.
+Newton reduced cycles on 153 inputs. Its geometric mean gain on
+standard T4 was 2.074×. The same method on XACC gained a further 1.014×.
+The 72 rewritten inputs retain their own group in the results because
+changing the expression can change its evaluation cost.
+
+The [replay](ROOTS.md#replay-on-t4) uses the same short ELF names as
+the original experiments. For the 128-bit cube root, passing an absolute
+path instead of `S2.elf` added 33 cycles in one run. The simulator passes
+this string to the program, and the counters include startup.
