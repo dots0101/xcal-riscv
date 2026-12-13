@@ -1,109 +1,130 @@
-# XACC: exact binary64 reduction on RV32
+# XACC on MyCPU T4
 
-XACC is an optional CUSTOM-1 extension to this repository's RV32IM CPU. It
-does not implement the standard RISC-V F or D extension. Floating-point
-arguments are IEEE binary64 bit patterns passed in pairs of integer registers.
-Transcendental functions, scalar arithmetic outside reductions, and division
-continue to execute target-side software. No Python callback or host math
-service participates in an RV32 run.
+XACC extends the course's five-stage MyCPU T4 with exact binary64 reductions
+and integer multiply/add/carry. Operands and results use integer registers.
+The standard configuration executes RV32IM; the extended configuration adds
+CUSTOM-1. Both run the same numerical library, algorithms and target runtime.
 
-## Numerical contract
+## Arithmetic contract
 
-The state represents an integer times 2^-2148. It contains 134 little-endian
-32-bit words in two's complement, plus a product count, special-value summary,
-readout flags, and the two words of operand A. All finite binary64 inputs,
-including subnormals, are accepted. Every finite product is accumulated
-without rounding or intermediate saturation, up to UINT32_MAX products.
-Only conversion to binary64 on readout rounds. A further product after the
-count limit marks the state invalid instead of wrapping the count.
+The 134-word accumulator represents a signed integer times 2^-2148. It retains
+the complete product of any finite binary64 pair, including subnormals, for
+up to UINT32_MAX products. Only readout rounds. Count exhaustion marks the
+result invalid instead of wrapping.
 
-Rounding modes are RNE=0, RTZ=1, RDN=2, RUP=3, RMM=4. Readout flags use
-NX=1, UF=2, OF=4, DZ=8, NV=16; tininess is detected after rounding. DZ cannot
-arise from a product/sum. Flags describe the latest readout, not a standard
-accrued `fflags` CSR. Reserved modes are illegal. NaNs are canonicalized to
-0x7ff8000000000000. Signaling NaNs, zero times infinity, opposite infinities,
-and count exhaustion set invalid. A quiet NaN alone does not set invalid.
+The magnitude bound is below `2^2080`: each finite product is below `2^2048`
+and the count is below `2^32`. Scaling by `2^2148` requires 4229 signed bits,
+or 133 whole words. The stored format retains 134 words to preserve the
+published GET/SET indices. Integer carry is appended at index 139, extending
+the previous floating-point context by one word.
 
+Rounding modes are RNE=0, RTZ=1, RDN=2, RUP=3 and RMM=4. Flags are NX=1,
+UF=2, OF=4, DZ=8 and NV=16; tininess is detected after rounding. DZ cannot
+arise from a product or sum. Flags describe the latest readout independently
+of the standard floating-point CSRs.
+
+NaNs become `0x7ff8000000000000`. Signaling NaNs, zero times infinity,
+opposite infinities and count exhaustion set NV. A quiet NaN alone does not.
 An empty reduction returns +0. Uniformly negative zero products return -0;
 uniformly positive zero products return +0. Exact cancellation of nonzero
-products, or mixed-sign zero products, returns -0 under RDN and +0 otherwise.
+products and mixed-sign zero products return -0 under RDN and +0 otherwise.
 
-## Instruction interface
+## Instruction encoding
 
-All instructions use opcode 0x2b and the R-type register fields. `rd` receives
-a 32-bit response; writes to x0 are discarded by the CPU. Sources are read
-before destination writeback, so register aliasing is permitted.
+Every operation uses opcode `0x2b`. The destination receives a 32-bit response;
+x0 discards it. Sources are read before writeback, so register aliasing works.
 
-| funct3 | Operation | Sources | funct7 | Response |
+| funct3 | Operation | Inputs | Upper encoding | Response |
 |---|---|---|---|---|
-| 0 | Clear context | rs1=rs2=x0 | 0 | 0 |
-| 1 | Load operand A | rs1=low word, rs2=high word | 0 | 0 |
-| 2 | Accumulate A×B | rs1=B low, rs2=B high | 0 | 0 |
-| 3 | Round, read low word | rs1=rs2=x0 | rounding mode | low word |
-| 4 | Round, read high word | rs1=rs2=x0 | rounding mode | high word |
-| 5 | Read state word | rs1=index, rs2=x0 | 0 | state word |
-| 6 | Write state word | rs1=index, rs2=value | 0 | 0 |
-| 7 | Reserved | — | — | illegal |
+| 0 | CLEAR | rs1=rs2=x0 | funct7=0 | 0 |
+| 1 | LOAD.A | rs1=A low, rs2=A high | funct7=0 | 0 |
+| 2 | PRODUCT | rs1=B low, rs2=B high | funct7=0 | Accumulate A×B; return 0 |
+| 3 | ROUND.LO | rs1=rs2=x0 | funct7=rounding mode | Low result word |
+| 4 | ROUND.HI | rs1=rs2=x0 | funct7=rounding mode | High result word |
+| 5 | GET | rs1=context index, rs2=x0 | funct7=0 | Context word |
+| 6 | SET | rs1=context index, rs2=value | funct7=0 | 0 |
+| 7 | IMAC / IMAC.START | rs1=a, rs2=b, rs3=c | R4: rs3=bits 31:27; bit 26=0; bit 25=START | Low word of a×b+c+carry |
 
-State indexes 0–133 are accumulator digits, 134 count, 135 special summary,
-136 flags, 137 A low, 138 A high. Out-of-range indexes and nonzero reserved
-fields are illegal and leave context unchanged. Raw state writes exist for
-context restoration; arbitrary fabricated states are not promised to
-represent a valid sequence of floating-point products.
+IMAC treats its three operands as unsigned 32-bit integers and retains the
+high word as carry. START supplies zero incoming carry and preserves the
+floating accumulator. The largest sum is
+`(2^32-1)^2 + (2^32-1) + (2^32-1) = 2^64-1`, so no intermediate bit is lost.
+CLEAR resets the entire context. [xc_acc.h](include/xc_acc.h) provides C intrinsics.
 
-Special-summary bits are NaN=0, invalid=1, +infinity=2, -infinity=3,
-+zero product=4, -zero product=5, and a finite nonzero product=6.
+Native instructions touch registers and XACC state, so they require no
+compiler memory clobber. The AXI adapter uses volatile register accesses and
+I/O fences. Its register map is in the [MyCPU integration guide](integrations/mycpu/README.md).
 
-## Hardware implementation and state lifetime
+## Context and precise execution
 
-The selected datapath forms the complete 106-bit product with a parallel
-53×53 multiplier. `SERIAL_MUL=1` reuses a 27×27 multiplier over four phases
-for the area/latency alternative. A 32-bit digit datapath updates the
-accumulator and propagates carries/borrows as necessary. The readout scans
-the digits and retains a 96-bit window plus sticky information; it does not
-use a 4288-bit barrel shifter or adder.
+| Index | Contents |
+|---|---|
+| 0–133 | Little-endian two's-complement accumulator digits |
+| 134 | Product count |
+| 135 | NaN, invalid, +Inf, -Inf, +0, -0, nonzero in bits 0–6 |
+| 136 | Latest readout flags |
+| 137–138 | Retained operand A, low/high |
+| 139 | Integer carry |
 
-Clear uses validity bits instead of resetting every stored digit. Debug
-readout and arithmetic share the digit-memory read path. Response data and
-illegal status remain stable until accepted. Reset or flush cancels an
-outstanding transaction and clears the complete context.
+The complete context is 140 words. Malformed instructions and invalid indices
+trap without changing it. GET/SET save and restore valid contexts; arbitrary
+fabricated metadata is outside the arithmetic API.
 
-`xc_dot64` uses these instructions when compiled with `XCAL_DOT_NATIVE=1`
-for RISC-V. It clobbers the extension context. `xc_acc_hw_save` and
-`xc_acc_hw_restore` transfer all 139 state words. The current CPU is a
-single-context bare-metal core; it has no interrupting OS scheduler. An OS
-port must save/restore or serialize this state. No context-switch speedup is
-claimed. Application benchmarks include clear, operand transfer, readout and
-stores, but contain no context switch.
+T4 issues XACC in MEM, when the instruction is oldest. It issues once, waits
+for completion and retires before taking a pending interrupt. Branch flushes
+discard younger instructions and preserve committed XACC state. Reset clears
+it. The unit's own flush input cancels a transaction and clears state; T4 does
+not use it to erase retired state on a branch.
 
-## Numerical interfaces and integer reuse
+R4's third operand uses the register file's combinational debug-read port,
+with ID/WB and EX/MEM/WB forwarding and matching dependency stalls. XACC
+results follow the late-result hazard rules. Disabling XACC removes this path.
+An interrupt handler or scheduler that uses the unit saves/restores all 140
+words. Tests interrupt arithmetic at 64 offsets, use XACC in the handler,
+restore it and check the resumed result, under 0-, 1- and 5-cycle memory waits.
 
-`xc_acc.h` exposes exact strided sums and dot products. Dense GEMV/GEMM and
-CSR row reductions use a complete exact dot before rounding. The vector and
-sparse PCG APIs share the same iteration engine and exact row implementation.
-The adaptive residual verifier can first prove a requested bound with ordinary
-FMA error analysis and invoke exact reduction only when needed.
+## Shared datapath and dispatch
 
-Binary64 vector quadrature uses shared nodes and per-component stopping
-criteria. Its callbacks execute before weighted reduction, permitting nested
-hardware use. Tanh-sinh reduces blocks of 64 values, rounds each block, then
-exactly sums those rounded blocks. Its convergence estimates are exposed by
-the binary64 API. Certified calculus instead uses the separate enclosure API,
-which adds proved quadrature, endpoint and tail bounds to directed arithmetic.
+One 53×53 multiplier supplies complete 106-bit floating products and 32×32
+integer products. A product register separates multiplication from exponent
+alignment and accumulator update. Native IMAC takes two unit cycles. The
+optional `SERIAL_MUL=1` implementation reuses a 27×27 multiplier and takes
+six IMAC cycles.
 
-`src/reduction/xc_mp_acc.c` uses the same XACC state for full integer products.
-Scaling each operand by 2^-1074 aligns the integer product with accumulator
-bit zero. Inputs up to 65 32-bit words fit the finite binary64 encoding range;
-larger products retain the software/NTT path. Aliased squares share symmetric
-cross-products, and zero chunks are removed before issuing device operations.
-The [report](../docs/REPORT.md) derives the bounds and measured crossover.
+A 32-bit digit datapath updates the 4288-bit accumulator and propagates
+carries/borrows. Readout retains a 96-bit window and sticky information.
+Validity bits make CLEAR independent of the number of digits. Sign-extension
+metadata omits repeated all-one digits. Readout normalization is reused while
+the accumulator and rounding mode remain unchanged. These mechanisms save
+work without narrowing the exponent range or rounding intermediate products.
+
+The multiprecision backend selects exact kernels by operand size:
+
+* Short native products use IMAC chains. The first row initializes the output;
+  subsequent rows read only digits already written. The shorter operand is
+  outside the loop, reducing carry reads.
+* Larger products pack 53-bit chunks into the floating accumulator. Scaling
+  both operands by 2^-1074 aligns the integer product at accumulator bit zero.
+  Zero chunks are omitted. Squares compute each cross product once and
+  double it exactly.
+* Operands outside the hardware kernel's 2–65-word range use software/NTT
+  multiplication. This bounds the accelerator kernel, not public precision.
+
+For a full-width n-word operand, scaling by 2^-1074 puts its highest possible
+bit at exponent `32*n-1075`. Keeping that exponent at most 1023 gives
+`n <= 65`; a general 66-word operand can exceed the binary64 chunk encoding.
+The dispatcher uses the software multiplier beyond this full-width range.
+
+Packed dispatch starts at 13 words for native squares and 16 for rectangular
+products. AXI starts at 24 words because register transfers and polling cost
+more than native instructions. All paths retain the same complete product.
 
 ## Verification
 
-`tests/test_acc.py` compares software state transitions with an independent
-Python Fraction oracle in all five rounding modes. `tools/test_accumulator.py`
-drives the selected HDL handshake, including reset/flush, response delays,
-context restoration and malformed instructions; a corrupted expected value
-must fail. `tools/test_calculus_hardware.py` checks 17,160 rectangular/square
-products through actual AXI RTL and complete programs on the clocked CPU.
-The [reproduction guide](../docs/REPRODUCE.md) supplies commands and tool pins.
+The unit tests cover all rounding modes, exponent extremes, special values,
+context restoration, malformed encodings, request stalls, flush/reset and
+negative controls. AXI tests cover byte strobes, independently arriving
+address/data channels and response backpressure. Integer-product tests compare
+all 1×1 through 65×65 shapes and four patterns with Python integer arithmetic.
+Full calculus, heat-source and sparse-solver programs exercise the same unit
+through the T4 pipeline and the official rv32emu/AXI integration.

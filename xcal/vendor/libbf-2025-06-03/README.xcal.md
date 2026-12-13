@@ -33,6 +33,4 @@ See the [current report](../../../docs/REPORT.md) for the algorithms, numerical
 contracts, comparison results and complete build commands, or the
 [Chinese guide](../../../docs/CURRENT_GUIDE_ZH_TW.md) for a walkthrough.
 
-The `target/` runtime and the old multiprecision archive names are retained
-for reproducible historical experiments. They are not the current build path.
-Historical commands explicitly replay their pinned revision.
+The target runtime is shared under `integrations/`.

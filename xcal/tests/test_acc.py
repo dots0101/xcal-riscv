@@ -15,6 +15,7 @@ class Acc(C.Structure):
         ("flags", C.c_uint32),
         ("operand_lo", C.c_uint32),
         ("operand_hi", C.c_uint32),
+        ("integer_carry", C.c_uint32),
     ]
 
 

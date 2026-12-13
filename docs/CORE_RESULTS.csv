@@ -1,0 +1,13 @@
+application,arguments,software_cycles,xacc_cycles,cycles_saved_percent,imac_instructions
+polynomial,integrate x*x 0 1 128 --both,301783,303567,-0.5911532458753476,448
+evaluation,eval exp(sin(x))+sqrt(1+x*x) 0.125 512 --both,3266655,3157647,3.3369915096635547,10943
+derivative,differentiate exp(sin(x)) 0.125 256 4 --both,2739672,2704227,1.2937680131052185,24248
+root,root x^3-2 1 2 1024 --both,4167787,3612963,13.312196616573736,6322
+gaussian,integrate exp(-x*x) 0 1 512 --both,11899328,10675643,10.283647950539727,10733
+quadratic,integrate 3/(2*x*x+3*x+7) -2 1 512 --both,4308718,4055208,5.883652631710871,9306
+hyperbolic,integrate sech(3*x+1)^6 -0.25 1 512 --both,7505346,7002834,6.6953875277702055,13332
+principal-value,pv exp(x) -1 1 0 256 --both,22172654,21875960,1.3381077429882773,156241
+infinite,integrate 1/(1+x*x) 0 inf 256 --both,5311520,5262947,0.9144839895171251,19196
+weighted,integrate-weighted exp(x) -1 2 -1 2 128 --both,24417795,24221568,0.8036229315546305,145685
+pv-infinity,pv-infinity x/(1+x*x) 128 --absolute,7031759,7028321,0.04889246062045073,19037
+heat,3 exp(-x*x),12591588,12403087,1.4970391343808263,87707

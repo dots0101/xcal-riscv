@@ -608,6 +608,10 @@ def eval_expr(expr, z, analytic, work):
         return getattr(a, base)()
     if analytic and not branch_ok(a, name):
         return nan()
+    # acb.atanh can attach a tiny imaginary radius to a real input. The real
+    # Arb operation proves the range real when its entire input is in (-1,1).
+    if name == "atanh" and a.imag.is_zero() and a.real > -1 and a.real < 1:
+        return acb(a.real.atanh())
     method = getattr(a, name, None)
     if method is None:
         raise DomainError("unsupported elementary function: " + name)
@@ -621,9 +625,9 @@ def stable_expr(expr):
         if arg.is_Mul:
             num, den = sp.fraction(arg)
             if den != 1:
-                if sp.simplify(num - sp.sin(den)) == 0:
+                if num.has(sp.sin) and sp.simplify(num - sp.sin(den)) == 0:
                     expr = expr.xreplace({arg: sp.sinc(den)})
-                elif sp.simplify(num - (sp.exp(den) - 1)) == 0:
+                elif num.has(sp.exp) and sp.simplify(num - (sp.exp(den) - 1)) == 0:
                     expr = expr.xreplace({arg: sp.Function("exprel")(den)})
     return expr
 

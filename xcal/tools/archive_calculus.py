@@ -1,158 +1,186 @@
 #!/usr/bin/env python3
-"""Freeze current calculus sources, complete outputs, executables and receipts."""
+"""Package one release's selected evidence; omit build caches and old releases."""
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host-report", type=Path, required=True)
-    parser.add_argument("--rv32-report", type=Path, required=True)
-    parser.add_argument("--mmio-report", type=Path, required=True)
-    parser.add_argument("--comparison", type=Path, required=True)
-    parser.add_argument("--hardware", type=Path, required=True)
-    parser.add_argument("--pipeline", type=Path, default=ROOT / "build/heat-pipeline")
-    parser.add_argument("--public", type=Path, default=ROOT / "build/public-final")
-    parser.add_argument("--public-lto", type=Path, default=ROOT / "build/public-lto")
-    parser.add_argument("--public-modes", type=Path, required=True)
-    parser.add_argument("--ablation-base", type=Path)
-    parser.add_argument("--ablation-direct", type=Path)
-    parser.add_argument(
-        "--host-exe",
-        type=Path,
-        default=ROOT / "build/library-host" / ("xcal.exe" if os.name == "nt" else "xcal"),
-    )
-    parser.add_argument(
-        "--rv32-exe", type=Path, default=ROOT / "build/library-rv32im-software/xcal.elf"
-    )
-    parser.add_argument(
-        "--mmio-exe", type=Path, default=ROOT / "build/library-rv32im-mmio/xcal.elf"
-    )
-    parser.add_argument("--output", type=Path, default=ROOT / "results/calculus")
-    parser.add_argument(
-        "--runner",
-        type=Path,
-        default=ROOT / "build/ecosystem" / ("xcal-rv32.exe" if os.name == "nt" else "xcal-rv32"),
-    )
-    parser.add_argument(
-        "--core", type=Path,
-        default=ROOT / "build/cpu" / ("core.exe" if os.name == "nt" else "core"),
-    )
-    args = parser.parse_args()
-    files = {}
-    for directory in (
+def digest(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def source_files():
+    directories = (
         "src",
         "include",
         "examples",
         "tests",
         "tools",
         "cmake",
-        "data",
-        "integrations/rv32emu",
-        "integrations/mycpu",
         "rtl",
-        "vendor/libbf-2025-06-03",
-        "vendor/musl-1.2.5",
+        "integrations",
+        "vendor",
+        "benchmarks",
+        "data",
+    )
+    ignored = {"target", "build", "__pycache__", ".git", ".bsp", ".metals", "reference"}
+    for directory in directories:
+        for path in sorted((ROOT / directory).rglob("*")):
+            if path.is_file() and not ignored.intersection(path.relative_to(ROOT).parts):
+                if path.suffix not in (".pyc", ".class"):
+                    yield path
+    yield ROOT / "CMakeLists.txt"
+    yield ROOT / "requirements-test.txt"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "results/release")
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    groups = {}
+
+    def add(group, pattern):
+        paths = [p for p in ROOT.glob(pattern) if p.is_file()]
+        if not paths and pattern.endswith(".exe"):
+            paths = [p for p in ROOT.glob(pattern[:-4]) if p.is_file()]
+        if not paths:
+            raise FileNotFoundError(pattern)
+        for path in paths:
+            if "__pycache__" not in path.parts:
+                groups.setdefault(group, {})[path.relative_to(ROOT).as_posix()] = path
+
+    for target in ("host", "software", "custom1", "mmio"):
+        for suite in ("functional", "integrals", "roots", "modes", "heat"):
+            name = f"build/final/{suite}-{target}.json"
+            if not json.loads((ROOT / name).read_text())["passed"]:
+                raise ValueError("Unfinished validation: " + name)
+            add("calculus", name)
+            for row in json.loads((ROOT / name).read_text()).get("negative_controls", []):
+                if "captured_from" in row:
+                    add("calculus", row["captured_from"])
+    for backend in ("software", "custom1", "mmio", "rv32emu-software"):
+        for pattern in ("*.elf", "libxcal.a", "CMakeCache.txt"):
+            add("calculus", f"build/final/library-{backend}/{pattern}")
+    for pattern in (
+        "xcal.exe",
+        "heat-pipeline.exe",
+        "split-integral.exe",
+        "piecewise-integral.exe",
+        "libxcal.a",
+        "Testing/Temporary/LastTest.log",
+    ):
+        add("calculus", "build/release/library-host/" + pattern)
+    for directory in (
+        "public-iss",
+        "public-t4",
+        "analytic-iss",
+        "analytic-t4",
+        "exact-software",
+        "binding",
+        "fma",
+        "public-accumulator",
+    ):
+        for path in (ROOT / "build/final" / directory).rglob("*"):
+            if path.is_file() and path.suffix in (
+                ".json",
+                ".elf",
+                ".exe",
+                ".log",
+                ".out",
+                ".txt",
+                ".zip",
+                ".h",
+                ".c",
+                ".sv",
+                ".mtx",
+            ):
+                add("performance", path.relative_to(ROOT).as_posix())
+    for directory in ("public-primitive", "public-analytic"):
+        if (ROOT / "build" / directory / "results.json").exists():
+            add("performance", f"build/{directory}/results.json")
+    add("performance", "build/final/public-sources/*")
+    for directory in (
+        "build/mycpu/final",
+        "build/mycpu/physical-final",
+        "build/release/polkadot",
+        "build/final/hardware",
+        "build/unified/axi-tests",
+        "build/final/upstream",
     ):
         for path in (ROOT / directory).rglob("*"):
-            if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc":
-                files["sources/" + path.relative_to(ROOT).as_posix()] = path
-    files["sources/CMakeLists.txt"] = ROOT / "CMakeLists.txt"
-    for name, path in [
-        ("runner.exe", args.runner),
-        ("runner_build.json", ROOT / "results/replay/build.json"),
-        ("host.json", args.host_report),
-        ("rv32.json", args.rv32_report),
-        ("mmio.json", args.mmio_report),
-        ("mmio.elf", args.mmio_exe),
-        ("host.exe", args.host_exe),
-        ("rv32.elf", args.rv32_exe),
-        ("package.json", ROOT / "results/replay/package.json"),
-        ("files.json", ROOT / "results/replay/files.json"),
-        ("files.zip", ROOT / "results/replay/files.zip"),
-        ("applications.json", ROOT / "results/replay/applications.json"),
-        ("applications.zip", ROOT / "results/replay/applications.zip"),
-    ]:
-        files["validation/" + name] = path
-    for backend, directory, suffix in (
-        ("host", "library-host", ".exe" if os.name == "nt" else ""),
-        ("software", "library-rv32im-software", ".elf"),
-        ("mmio", "library-rv32im-mmio", ".elf"),
-    ):
-        files[f"public-modes/{backend}.json"] = args.public_modes / f"{backend}.json"
-        files[f"public-modes/{backend}-split"] = (
-            ROOT / "build" / directory / ("split-integral" + suffix)
-        )
-    generated = ROOT / "build/ecosystem/mycpu/build/generated"
-    for name in ("xc_acc_v13_unit.sv", "xc_acc_axi.sv", "XaccPeripheral.sv"):
-        files["validation/generated/" + name] = generated / name
-    for name in ("chisel.log", "firtool.log"):
-        files["validation/" + name] = ROOT / "build/ecosystem" / name
-    files["validation/contracts.log"] = ROOT / "build/library-host/Testing/Temporary/LastTest.log"
-    for name in ("serial", "parallel"):
-        for suffix in (".json", ".log", "_negative.log"):
-            files["validation/accumulator/" + name + suffix] = (
-                ROOT / "build/accumulator" / (name + suffix)
-            )
-    files["hardware/core/simulator.exe"] = args.core
-    for label, directory in (("base", args.ablation_base), ("direct", args.ablation_direct)):
-        if directory is None:
-            continue
-        for path in directory.iterdir():
-            if (
-                path.name in ("build.json", "probe.json", "xcal.elf", "xcal_sources.zip")
-                or path.suffix == ".h"
-                or ("_xcal_" in path.name and path.suffix in (".log", ".out"))
-            ):
-                files["ablations/" + label + "/" + path.name] = path
-    for backend in ("software", "custom1", "software-lto"):
-        files["validation/" + backend + ".a"] = ROOT / f"build/library-rv32im-{backend}/libxcal.a"
-    for label, directory in [
-        ("comparison", args.comparison),
-        ("hardware", args.hardware),
-        ("pipeline", args.pipeline),
-        ("public", args.public),
-        ("public-lto", args.public_lto),
-    ]:
-        for path in directory.rglob("*"):
-            if (
-                path.is_file()
-                and "prior" not in path.relative_to(directory).parts
-                and path.suffix
+            if path.is_file() and (
+                path.name == "core"
+                or path.suffix
                 in (
                     ".json",
-                    ".out",
-                    ".log",
                     ".elf",
                     ".exe",
-                    ".zip",
+                    ".log",
+                    ".out",
+                    ".txt",
+                    ".sv",
+                    ".cpp",
+                    ".c",
+                    ".py",
                     ".h",
-                    ".map",
+                    ".mtx",
                 )
             ):
-                files[label + "/" + path.relative_to(directory).as_posix()] = path
-    if "hardware/core/simulator_build.json" not in files:
-        raise ValueError("Hardware measurements require their simulator_build.json receipt")
-    args.output.mkdir(parents=True, exist_ok=True)
-    hashes = {}
-    with zipfile.ZipFile(args.output / "evidence.zip", "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, path in sorted(files.items()):
-            content = path.read_bytes()
-            hashes[name] = hashlib.sha256(content).hexdigest()
-            archive.writestr(name, content)
-    report = dict(
-        format_version=1,
-        artifacts=hashes,
-        archive_sha256=hashlib.sha256((args.output / "evidence.zip").read_bytes()).hexdigest(),
+                add("hardware", path.relative_to(ROOT).as_posix())
+    for name in ("context", "dispatch", "products"):
+        add("hardware", f"build/release/hardware/{name}.json")
+    for pattern in ("context*", "p*-n*", "products*", "mul*"):
+        paths = list((ROOT / "build/release/hardware").glob(pattern))
+        for path in paths:
+            if path.is_file():
+                add("hardware", path.relative_to(ROOT).as_posix())
+    for name in ("serial", "parallel"):
+        for suffix in (".json", ".log", "_negative.log"):
+            add("hardware", f"build/accumulator/{name}{suffix}")
+    for name in (
+        "build.json",
+        "applications.json",
+        "applications.zip",
+        "files.json",
+        "files.zip",
+        "package.json",
+        "adaptive_target.json",
+        "adaptive_target.zip",
+    ):
+        add("applications", "build/release/ecosystem/" + name)
+    for backend in ("mmio", "rv32emu-software", "custom1"):
+        for name in ("libxcal.a", "xcal.elf"):
+            add("applications", f"build/release/library-{backend}/{name}")
+    add("applications", "build/release/ecosystem-runner/xcal-rv32.exe")
+    add("applications", "build/release/ecosystem-runner/mycpu/build/generated/*.sv")
+    for pattern in ("*.cpp", "*.h"):
+        add("applications", "build/release/ecosystem-runner/model/" + pattern)
+    add("applications", "data/reference/binary64_applications.json")
+    index = dict(
+        format=1,
+        sources={p.relative_to(ROOT).as_posix(): digest(p.read_bytes()) for p in source_files()},
+        archives={},
     )
-    (args.output / "manifest.json").write_text(json.dumps(report, indent=2) + "\n")
-    print("CALCULUS_EVIDENCE_ARCHIVED", len(files), flush=True)
+    for group, paths in groups.items():
+        archive = args.output / (group + ".zip")
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as stream:
+            for name, path in sorted(paths.items()):
+                entry = zipfile.ZipInfo(name, (2026, 12, 13, 0, 0, 0))
+                entry.compress_type = zipfile.ZIP_DEFLATED
+                stream.writestr(entry, path.read_bytes())
+        if archive.stat().st_size >= 100_000_000:
+            raise ValueError("Split evidence group below GitHub's file limit: " + group)
+        index["archives"][archive.name] = dict(
+            sha256=digest(archive.read_bytes()),
+            artifacts={name: digest(path.read_bytes()) for name, path in sorted(paths.items())},
+        )
+        print("ARCHIVED", group, len(paths), archive.stat().st_size, flush=True)
+    (args.output / "index.json").write_text(json.dumps(index, indent=2) + "\n")
 
 
 if __name__ == "__main__":

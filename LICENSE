@@ -21,4 +21,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Vendored third-party numerical implementations retain their own copyright and
-license notices; see xcal/vendor/ and its provenance documentation.
+license notices; see xcal/vendor/ and its provenance documentation. Imported
+CPU modules retain the licenses in xcal/integrations/mycpu/licenses/.
+Comparison dependencies and linked benchmark executables are described in
+xcal/benchmarks/README.md and retain their respective third-party terms.

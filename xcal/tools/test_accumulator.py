@@ -21,8 +21,9 @@ def main():
     a = p.parse_args()
     lib = C.CDLL(str(a.library.resolve()))
     lib.xc_acc_clear.argtypes = [C.POINTER(Acc)]
-    lib.xc_acc_execute.argtypes = [
+    lib.xc_acc_execute_r4.argtypes = [
         C.POINTER(Acc),
+        C.c_uint32,
         C.c_uint32,
         C.c_uint32,
         C.c_uint32,
@@ -33,18 +34,18 @@ def main():
     rng = random.Random(0xACC64)
     lines = []
 
-    def command(op, aa=0, bb=0, rm=0, rs1=None, rs2=None, kind=0, stall=None):
+    def command(op, aa=0, bb=0, rm=0, rs1=None, rs2=None, kind=0, stall=None, cc=0):
         if rs1 is None:
-            rs1 = 5 if op in (1, 2, 5, 6) else 0
+            rs1 = 5 if op in (1, 2, 5, 6, 7) else 0
         if rs2 is None:
-            rs2 = 6 if op in (1, 2, 6) else 0
+            rs2 = 6 if op in (1, 2, 6, 7) else 0
         insn = 0x2B | 7 << 7 | op << 12 | rs1 << 15 | rs2 << 20 | rm << 25
         out = C.c_uint32()
-        illegal = lib.xc_acc_execute(C.byref(s), insn, aa, bb, C.byref(out)) != 0
+        illegal = lib.xc_acc_execute_r4(C.byref(s), insn, aa, bb, cc, C.byref(out)) != 0
         if kind:
             lib.xc_acc_clear(C.byref(s))
         lines.append(
-            f"{kind} {insn:08x} {aa:08x} {bb:08x} {out.value:08x} {int(illegal)} {rng.randrange(3)} {rng.randrange(4) if stall is None else stall}"
+            f"{kind} {insn:08x} {aa:08x} {bb:08x} {cc:08x} {out.value:08x} {int(illegal)} {rng.randrange(3)} {rng.randrange(4) if stall is None else stall}"
         )
         return out.value
 
@@ -98,7 +99,7 @@ def main():
             flag = command(5, 136)
             assert (hi << 32 | lo, flag) == oracle(pairs, rm)
         if n % 29 == 0:
-            snapshot = [command(5, i) for i in range(139)]
+            snapshot = [command(5, i) for i in range(140)]
             command(0)
             for i, w in enumerate(snapshot):
                 command(6, i, w)
@@ -107,10 +108,10 @@ def main():
         # Malformed encodings must not modify the accumulated value.
         if n % 47 == 0:
             command(0, rm=1)
-            command(7)
+            command(7, rm=1)
             command(3, rm=7)
-            command(5, 139)
-            command(6, 139, 0)
+            command(5, 140)
+            command(6, 140, 0)
             command(3)
             command(4)
     # Interrupt both multiplication/accumulation and rounding; the specified
@@ -164,7 +165,7 @@ def main():
         command(4, rm=rm)
         command(3, rm=(rm + 1) % 5)
         command(4, rm=(rm + 1) % 5)
-        command(7)
+        command(7, rm=1)
         command(3, rm=rm)
         command(4, rm=rm)
         command(0)
@@ -174,12 +175,42 @@ def main():
             command(4, rm=rm, kind=kind, stall=0)
             command(3, rm=rm)
             command(4, rm=rm)
+    # Integer MAC/carry is independently checked with Python's unbounded integers.
+    for carry in (0, 1, 0xFFFFFFFF):
+        command(0)
+        command(6, 139, carry)
+        for i in range(2048):
+            aa, bb, cc = (0xFFFFFFFF,)*3 if i % 17 == 0 else tuple(rng.getrandbits(32) for _ in range(3))
+            start = i % 7 == 3
+            value = aa * bb + cc + (0 if start else carry)
+            assert command(7, aa, bb, cc=cc, rm=int(start)) == value & 0xFFFFFFFF
+            carry = value >> 32
+            assert command(5, 139) == carry
+        # Float accumulation and integer carry have independent state.
+        command(1, 0, bits(2) >> 32)
+        command(2, 0, bits(3) >> 32)
+        assert command(5, 139) == carry
+        assert command(4) == bits(6) >> 32
+        assert command(7, 3, 4, cc=5, rm=1) == 17
+        carry = 0
+        assert command(4) == bits(6) >> 32
+        snapshot = [command(5, i) for i in range(140)]
+        command(0)
+        for index, value in enumerate(snapshot):
+            command(6, index, value)
+        assert command(5, 139) == carry
+        assert command(4) == bits(6) >> 32
+        command(0)
+        assert command(5, 139) == 0
+    for kind in (1, 2):
+        command(7, 0xFFFFFFFF, 0xFFFFFFFF, cc=0xFFFFFFFF, kind=kind, stall=0)
+        assert command(5, 139) == 0
     build = ROOT / "build/accumulator"
     build.mkdir(parents=True, exist_ok=True)
     vectors = build / "acc_vectors.txt"
     vectors.write_text("\n".join(lines) + "\n")
     exe = build / "acc_test.vvp"
-    rtl = ROOT / "rtl/xc_acc_v13_unit.sv"
+    rtl = ROOT / "rtl/xc_acc_unit.sv"
     bench = build / "tb_acc.sv"
     bench.write_text(
         (ROOT / "tests/tb_acc.sv").read_text().replace("xc_acc_unit #", rtl.stem + " #")
@@ -203,7 +234,7 @@ def main():
                 "Vacc",
                 "--Mdir",
                 str(generated),
-                "-Wno-fatal",
+                "--timescale", "1ns/1ps",
                 f"-GSERIAL_MUL={int(not a.parallel_multiplier)}",
                 str(rtl),
                 str(bench),
@@ -261,7 +292,7 @@ def main():
         timings.setdefault(op, []).append(int(cycles))
     # A corrupted expected result must be rejected by the same harness.
     broken = lines[0].split()
-    broken[4] = "00000001"
+    broken[5] = "00000001"
     bad = build / "acc_bad_vector.txt"
     bad.write_text(" ".join(broken) + "\n")
     negative = subprocess.run(
@@ -277,6 +308,7 @@ def main():
         "negative_control_rejected": True,
         "vector_cases": len(cases),
         "products": pairs_seen,
+        "integer_products": 6144,
         "commands": len(lines),
         "cycles_by_op": {op: {"min": min(v), "max": max(v)} for op, v in timings.items()},
         "coverage": [
@@ -291,6 +323,7 @@ def main():
             "request gaps",
             "reset and flush during MAC and rounding",
             "count overflow",
+            "unsigned integer MAC, full carry range and independent float state",
         ],
         "source_sha256": {
             p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest()

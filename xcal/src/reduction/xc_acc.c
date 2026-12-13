@@ -17,7 +17,7 @@ static const uint64_t QNAN = UINT64_C(0x7ff8000000000000);
 void xc_acc_clear(xc_acc *s) {
     for (unsigned i = 0; i < XC_ACC_WORDS; ++i)
         s->word[i] = 0;
-    s->count = s->special = s->flags = s->operand_lo = s->operand_hi = 0;
+    s->count = s->special = s->flags = s->operand_lo = s->operand_hi = s->integer_carry = 0;
 }
 
 /* 53 by 53 multiplication without a host __int128 dependency. */
@@ -193,10 +193,10 @@ uint64_t xc_acc_round_bits(xc_acc *s, enum xc_round mode) {
     return (uint64_t)neg << 63 | (uint64_t)exponent << 52 | (q & FRAC);
 }
 
-int xc_acc_execute(xc_acc *s, uint32_t insn, uint32_t a, uint32_t b, uint32_t *out) {
+int xc_acc_execute_r4(xc_acc *s, uint32_t insn, uint32_t a, uint32_t b, uint32_t c, uint32_t *out) {
     unsigned op = (insn >> 12) & 7, rm = insn >> 25, rs1 = (insn >> 15) & 31,
              rs2 = (insn >> 20) & 31;
-    if ((insn & 127) != 0x2b || op == 7 || (op != 3 && op != 4 && rm) ||
+    if ((insn & 127) != 0x2b || (op == 7 && (rm & 2)) || (op != 3 && op != 4 && op != 7 && rm) ||
         ((op == 3 || op == 4) && (rm > 4 || rs1 || rs2)) || (op == 0 && (rs1 || rs2)) ||
         (op == 5 && rs2) || ((op == 5 || op == 6) && a >= XC_ACC_STATE_WORDS))
         return -1;
@@ -226,15 +226,26 @@ int xc_acc_execute(xc_acc *s, uint32_t insn, uint32_t a, uint32_t b, uint32_t *o
                       : a == XC_ACC_WORDS + 1 ? &s->special
                       : a == XC_ACC_WORDS + 2 ? &s->flags
                       : a == XC_ACC_WORDS + 3 ? &s->operand_lo
-                                              : &s->operand_hi;
+                      : a == XC_ACC_WORDS + 4 ? &s->operand_hi
+                                              : &s->integer_carry;
         if (op == 5)
             *out = *v;
         else
             *v = b;
         break;
     }
+    case 7: {
+        uint64_t value = (uint64_t)a * b + c + ((rm & 1) ? 0 : s->integer_carry);
+        *out = (uint32_t)value;
+        s->integer_carry = (uint32_t)(value >> 32);
+        break;
+    }
     }
     return 0;
+}
+
+int xc_acc_execute(xc_acc *s, uint32_t insn, uint32_t a, uint32_t b, uint32_t *out) {
+    return xc_acc_execute_r4(s, insn, a, b, 0, out);
 }
 
 double xc_dot64_sw(const double *x, ptrdiff_t sx, const double *y, ptrdiff_t sy, size_t n,
@@ -260,37 +271,7 @@ double xc_dot64_sw(const double *x, ptrdiff_t sx, const double *y, ptrdiff_t sy,
 }
 double xc_dot64(const double *x, ptrdiff_t sx, const double *y, ptrdiff_t sy, size_t n,
                 unsigned *flags) {
-#if defined(XCAL_BENCH_REDUCTION)
-    /* Benchmark-only alternatives, intentionally DIFFERENT numerical
-     * contracts. Do not enable when promising exact-dot API semantics.
-     * 1 = sequential binary64; 2 = Neumaier compensated rounded products.
-     * Neither reports IEEE exception flags. */
-    if (flags)
-        *flags = 0;
-#if XCAL_BENCH_REDUCTION >= 5
-    extern double xc_fma_dot(const double *, ptrdiff_t, const double *, ptrdiff_t, size_t);
-    return xc_fma_dot(x, sx, y, sy, n);
-#elif XCAL_BENCH_REDUCTION >= 3
-    extern double xc_xsum_dot(const double *, ptrdiff_t, const double *, ptrdiff_t, size_t);
-    return xc_xsum_dot(x, sx, y, sy, n);
-#else
-    double sum = 0, correction = 0;
-    for (size_t i = 0; i < n; ++i) {
-        double term = (*x) * (*y), next = sum + term;
-#if XCAL_BENCH_REDUCTION == 2
-        double as = xc_bits_double(xc_double_bits(sum) & ~(UINT64_C(1) << 63));
-        double at = xc_bits_double(xc_double_bits(term) & ~(UINT64_C(1) << 63));
-        correction += as >= at ? (sum - next) + term : (term - next) + sum;
-#endif
-        sum = next;
-        if (i + 1 < n) {
-            x += sx;
-            y += sy;
-        }
-    }
-    return sum + correction;
-#endif
-#elif defined(__riscv) && defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
+#if defined(__riscv) && defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
     if ((n && (!x || !y)) || n > UINT32_MAX) {
         if (flags)
             *flags = XC_NV;

@@ -44,10 +44,10 @@ static inline double xc_reduction_round(xc_reduction *r, enum xc_round mode) {
     /* The rounding mode is an instruction immediate. */
     if (mode == XC_RDN) {
         __asm__ volatile(".insn r 0x2b,3,2,%0,x0,x0\n\t.insn r 0x2b,4,2,%1,x0,x0"
-                         : "=&r"(lo), "=r"(hi)::"memory");
+                         : "=&r"(lo), "=r"(hi));
     } else if (mode == XC_RUP) {
         __asm__ volatile(".insn r 0x2b,3,3,%0,x0,x0\n\t.insn r 0x2b,4,3,%1,x0,x0"
-                         : "=&r"(lo), "=r"(hi)::"memory");
+                         : "=&r"(lo), "=r"(hi));
     } else {
         return xc_bits_double(xc_acc_hw_round());
     }

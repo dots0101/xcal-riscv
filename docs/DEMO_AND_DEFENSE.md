@@ -1,49 +1,49 @@
-# Xcal presentation and defense preparation
+# Presentation and defense
 
-Use the current [English report](REPORT.md) and [Chinese explanation](CURRENT_GUIDE_ZH_TW.md).
-The course requires a personally voiced illustrated presentation of at least
-25 minutes and a separate AI-agent defense recording of at least 20 minutes.
-Every group member must appear and explain their actual contribution. Use the timeline below to prepare the explanation and live demonstrations.
+The [course requirements](https://hackmd.io/@sysprog/arch2026-projects) specify
+an illustrated presentation of at least 25 minutes using the students' own
+recorded voices, with every member appearing and explaining their contribution.
+A separate full AI defense recording must last at least 20 minutes. Use the
+[report](REPORT.md), [guide](CURRENT_GUIDE_ZH_TW.md) and actual evidence when
+preparing the demonstrations.
 
 ## A 28-minute presentation
 
-| Time | Explain and demonstrate |
+| Time | Explanation and demonstration |
 |---|---|
-| 0–3 min | State the problem: a native RISC-V program needs a numerical answer with a checkable error bound. Run a Gaussian integral and the cube-root example. |
-| 3–6 min | Explain [L,U], absolute versus relative width, and why an interval crossing zero cannot establish relative accuracy for a tiny nonzero answer. Run `x-0.1+1e-100` at x=0.1. |
-| 6–9 min | Run endpoint and infinite integrals. Contrast the ordinary integral of x/(1+x²) over the real line with its symmetric principal value. |
-| 9–12 min | Run the heat pipeline. Trace enclosed source integrals into CSR loads, the shared PCG core, and the combined forward-error certificate. Locate both paths to the same XACC backend. |
-| 12–16 min | Explain how a Gauss panel gets a remainder bound, how the global error budget is checked, and why more samples alone do not prove an infinite tail. Show the exact-integer table certificate. |
-| 16–20 min | Derive the 53-bit decomposition of a multiprecision integer. Explain why the XACC output retains every product bit, the 2,080-bit input limit, and the software fallback. Trace one CUSTOM-1 or AXI operation. |
-| 20–24 min | Open the complete Genz/FLINT results for ordinary and LTO builds. Explain code/data size, heap high-water measurement, cold versus repeated calls, and why CPU cycles are a separate experiment. |
-| 24–26 min | Run the source/evidence checker. Show one full integer-product output, one clocked-CPU log and the matching software/hardware output. |
-| 26–28 min | Attribute established algorithms and upstream software. Explain the actual implementation contribution, intended users, supported contracts and each member's contribution. |
+| 0–3 | Show the complete T4 solve and resource/cycle comparison. State the numerical contract and intended user. |
+| 3–6 | Run a Gaussian integral and bracketed root. Explain lower/upper bounds and absolute/relative accuracy. |
+| 6–9 | Run a logarithmic endpoint, an infinite oscillatory integral and a principal value. Explain their convergence conditions. |
+| 9–12 | Trace heat-source integration into the load vector, shared sparse solver and discrete error bound. |
+| 12–16 | Derive exact binary64 accumulation and 32-bit-limb multiplication through the shared 53×53 multiplier. |
+| 16–20 | Trace an R4 operation through T4 forwarding and MEM completion. Demonstrate context preservation and illegal-instruction tests. |
+| 20–24 | Open the complete public table, including analytic FLINT and exact-software competitors. Explain software gains versus additional hardware gains. |
+| 24–26 | Check the three FPGA seeds, public placement-capacity result, a complete vector and an exact row certificate. |
+| 26–28 | Explain prior art, the measured contribution, reproduction and each member's implementation work. |
 
-For long simulations, show the command and its saved receipt. Identify live
-runs and recorded results, and explain what each measurement establishes.
+Long simulations can be demonstrated using their command, executable hash,
+complete saved output and independent checker. Label live and recorded runs.
 
-## Defense questions
+## Questions to practice
 
-The interviewer should ask one question at a time, listen to the answer, and
-follow the answer into code or experiments. Useful questions include:
+1. Derive the full-width contract for `--both`. Why is relative accuracy hard near zero?
+2. Why does increasing arithmetic precision fail when input uncertainty is already too large?
+3. What proves a quadrature remainder or omitted infinite tail? Which domain assumptions are checked?
+4. Derive the difference between an ordinary improper integral and a principal value.
+5. How do the primitive and endpoint rules handle classes of expressions without recognizing benchmark IDs?
+6. Derive the 4288-bit state requirement and the 2^-2148 product alignment.
+7. Show how 53-bit packed integer chunks reconstruct every product bit. Explain square symmetry and the carry interface.
+8. Why do native and AXI product thresholds differ? When is ordinary software multiplication cheaper?
+9. Why is XACC issued in MEM? Trace a load-use dependency, a canceled younger instruction and a pending interrupt.
+10. What changes in T4 when XACC is disabled? What does the third register operand cost?
+11. Why does a narrow reused accumulator save area, and exactly which extra cycles does it require?
+12. What does the public design's failed placement establish? Why is it insufficient to claim a routed frequency or power advantage?
+13. Why can compiled analytic FLINT beat a general expression engine using the same mathematical identity?
+14. Why is ordinary xsum alone not an exact dot product? Derive the conditions for an error-free TwoProduct.
+15. How did the software-FMA failure invalidate cancellation guarantees, and how is the corrected target implementation checked?
+16. Which full matrix steps execute on RISC-V? What does the host do before and after execution?
+17. Derive the componentwise backward error and the heat example's discrete forward-error bound. Which PDE error remains a modeling/discretization question?
+18. Which evidence binds a result to source, executable and simulator? Why does a hash by itself not prove a numerical theorem?
 
-1. What does a successful `--both` result guarantee? Why is the full interval width used?
-2. Why can an absolute-accuracy result still have no useful relative digits near zero?
-3. How are decimal inputs and decimal outputs rounded? Which side of the enclosure would an incorrect rounding direction break?
-4. Derive the difference between an ordinary improper integral and a Cauchy principal value using x/(1+x²).
-5. Which assumption permits the Gauss remainder bound? What happens if the proposed complex disk crosses a pole or branch cut?
-6. How does the code prove an omitted tail is small? Why does sampling a few distant points fail as a proof?
-7. Explain the regression caused by assigning the same panel budget forever, and the different problem caused by allocating solely by interval length.
-8. Derive the exact integer-product reconstruction from 53-bit pieces and the 2⁻¹⁰⁷⁴ scaling. Where does the output start in the accumulator?
-9. Derive the product and word-transfer counts for software, CUSTOM-1 and AXI. Why do their crossover thresholds differ?
-10. Which public families favor each implementation? Explain the cold/repeated difference and test whether LTO changes the resource result.
-11. What is included in the executable-size and heap measurements? Which memory costs are not measured by the program-break high-water counter?
-12. Which exact CPU and peripheral executed each experiment? How would changing memory wait states affect the interpretation?
-13. How do the frozen executables, source hashes, complete outputs and independent references connect? What does a hash alone fail to prove?
-14. What distinguishes a root enclosure from a uniqueness proof or an all-roots algorithm?
-15. Which parts are established mathematics or upstream code, and which implementation decisions did this project change?
-16. Why could a valid solution previously exhaust 508 iterations? Derive the difference between the normwise residual and componentwise backward-error stopping conditions.
-17. Derive the heat pipeline's combined error bound. Which errors come from quadrature, conversion and the linear solve, and which belong to mesh/model approximation?
-
-Practice by changing an input or predicting a small code change, then checking
-the prediction against the implementation and measurements.
+For each answer, predict the effect of a small input or design change before
+opening the measured result. Use code and arithmetic to explain the prediction.

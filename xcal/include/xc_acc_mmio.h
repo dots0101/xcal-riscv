@@ -28,6 +28,13 @@ static inline void xc_mmio_command(xc_acc_mmio d, unsigned command) {
      * mapping and I/O fence, polling busy here only repeats that handshake. */
 }
 static inline void xc_mmio_clear(xc_acc_mmio d) { xc_mmio_command(d, 0); }
+static inline uint32_t xc_mmio_imac(xc_acc_mmio d, uint32_t a, uint32_t b, uint32_t c, int start) {
+    d.registers[2] = a;
+    d.registers[4] = b;
+    d.registers[11] = c;
+    xc_mmio_command(d, start ? 6 : 5);
+    return d.registers[6];
+}
 static inline void xc_mmio_product(xc_acc_mmio d, uint64_t a, uint64_t b) {
     d.registers[2] = (uint32_t)a;
     d.registers[3] = (uint32_t)(a >> 32);

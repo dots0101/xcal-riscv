@@ -29,7 +29,7 @@ def run(cmd, cwd, log):
         raise RuntimeError(f"Command failed ({result.returncode}); see {log}")
 
 
-def chisel(module):
+def chisel():
     source = ROOT / "integrations/mycpu"
     project = BUILD / "mycpu"
     for name in (
@@ -39,18 +39,11 @@ def chisel(module):
     ):
         dest = project / name
         dest.parent.mkdir(parents=True, exist_ok=True)
-        text = (source / name).read_text().replace("xc_acc_unit.sv", module + ".sv")
-        dest.write_text(text)
+        shutil.copyfile(source / name, dest)
     resources = project / "src/main/resources"
     resources.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(ROOT / "rtl" / (module + ".sv"), resources / (module + ".sv"))
-    (resources / "xc_acc_axi.sv").write_text(
-        (ROOT / "rtl/xc_acc_axi.sv")
-        .read_text()
-        .replace("xc_acc_unit accumulator(", module + " accumulator(")
-    )
-    # Preserve the published builds; all variants use the same port wiring and
-    # original course bundle. The selected unit uses its tested parallel multiplier.
+    for name in ("xc_acc_unit.sv", "xc_acc_axi.sv"):
+        shutil.copyfile(ROOT / "rtl" / name, resources / name)
     text = (source / "build.sbt").read_text().split("Compile / resourceGenerators")[0]
     (project / "build.sbt").write_text(text)
     cmd = [
@@ -89,13 +82,15 @@ def chisel(module):
 
 
 def main():
+    global BUILD
     p = argparse.ArgumentParser()
     p.add_argument("--rv32emu", type=Path, required=True)
+    p.add_argument("--output", type=Path, default=BUILD)
     p.add_argument("--skip-chisel", action="store_true")
-    p.add_argument("--accumulator", choices=("v13",), default="v13")
     p.add_argument("--isa", choices=ISAS, default="rv32im")
     a = p.parse_args()
-    module = "xc_acc_" + a.accumulator + "_unit"
+    BUILD = a.output.resolve()
+    module = "xc_acc_unit"
     upstream = a.rv32emu.resolve()
     assert (
         subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=upstream, text=True).strip()
@@ -105,7 +100,7 @@ def main():
         ["git", "diff", "--name-only", "HEAD"], cwd=upstream, text=True
     ).strip(), "Upstream tracked sources must be unmodified"
     BUILD.mkdir(parents=True, exist_ok=True)
-    generated = BUILD / "mycpu/build/generated" if a.skip_chisel else chisel(module)
+    generated = BUILD / "mycpu/build/generated" if a.skip_chisel else chisel()
     model = BUILD / "model"
     model.mkdir(exist_ok=True)
     sources = [generated / p for p in (module + ".sv", "xc_acc_axi.sv", "XaccPeripheral.sv")]
@@ -162,6 +157,7 @@ def main():
         "CONFIG_LTO=n",
         "CONFIG_OPTIMIZE_SIZE=n",
         "CONFIG_OPTIMIZE_LEVEL=3",
+        "CC=" + os.environ.get("ECOSYSTEM_CC", "gcc"),
         "xcal-runner-object",
     ]
     if os.name == "nt":
@@ -212,7 +208,7 @@ def main():
         "upstream": "sysprog21/rv32emu",
         "commit": PIN,
         "upstream_modified": False,
-        "accumulator": a.accumulator,
+        "accumulator": "xacc-imac",
         "isa": a.isa,
         "upstream_effective_config": (upstream / "build/.effective-config").read_text(),
         "softfloat_commit": subprocess.check_output(

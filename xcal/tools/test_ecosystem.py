@@ -21,16 +21,20 @@ def sha(p):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--isa", choices=ISAS, default="rv32im")
+    parser.add_argument("--runner", type=Path,
+                        default=ROOT / "build/ecosystem" / ("xcal-rv32.exe" if os.name == "nt" else "xcal-rv32"))
+    parser.add_argument("--library", type=Path)
+    parser.add_argument("--build", type=Path, default=ROOT / "build/ecosystem/apps")
     args = parser.parse_args()
-    build = ROOT / "build/ecosystem/apps"
+    build = args.build.resolve()
     build.mkdir(parents=True, exist_ok=True)
     out = Path(os.environ.get("XCAL_ECOSYSTEM_RESULTS", ROOT / "results/replay"))
     out.mkdir(exist_ok=True)
-    exe = ROOT / "build/ecosystem" / ("xcal-rv32.exe" if os.name == "nt" else "xcal-rv32")
+    exe = args.runner.resolve()
     receipt = json.loads((out / "build.json").read_text())
     assert sha(exe) == receipt["executable_sha256"]
     cc = os.environ.get("RISCV_CC", "riscv-none-elf-gcc")
-    library = library_directory(ROOT, args.isa, "mmio") / "libxcal.a"
+    library = (args.library or library_directory(ROOT, args.isa, "mmio") / "libxcal.a").resolve()
     flags = [
         "-std=c11",
         "-O3",
@@ -131,7 +135,6 @@ def main():
         "src/reduction/xc_acc_mmio.c",
         "src/reduction/xc_mmio_backend.c",
         "src/binary64/xcalculus.c",
-        "src/binary64/xcal_ref.c",
         "src/internal/xc_reduction_internal.h",
         "src/internal/xc_sparse_internal.h",
         "tools/test_ecosystem.py",

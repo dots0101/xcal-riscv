@@ -25,29 +25,40 @@ def exact_bounds(p, x):
 
 
 def main():
+    global BUILD
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--isa", choices=ISAS, default="rv32im")
+    parser.add_argument("--host", type=Path)
+    parser.add_argument("--software", type=Path)
+    parser.add_argument("--mmio", type=Path)
+    parser.add_argument("--runner", type=Path)
+    parser.add_argument("--build", type=Path, default=BUILD)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    BUILD = args.build.resolve()
     BUILD.mkdir(parents=True, exist_ok=True)
-    out = Path(os.environ.get("XCAL_ECOSYSTEM_RESULTS", ROOT / "results/replay"))
+    out = args.output or Path(os.environ.get("XCAL_ECOSYSTEM_RESULTS", ROOT / "results/replay"))
+    out.mkdir(parents=True, exist_ok=True)
     rows = []
     files = []
     suffix = ".exe" if os.name == "nt" else ""
-    host = ROOT / "build/library-host" / ("xcal" + suffix)
-    runner = ROOT / "build/ecosystem" / ("xcal-rv32" + suffix)
+    host = (args.host or ROOT / "build/library-host" / ("xcal" + suffix)).resolve()
+    runner = (args.runner or ROOT / "build/ecosystem" / ("xcal-rv32" + suffix)).resolve()
+    programs = {mode: (getattr(args, mode) or library_directory(ROOT, args.isa, mode) / "xcal.elf").resolve()
+                for mode in ("software", "mmio")}
     targets = {
         "host": [str(host)],
         **{
             mode: [
                 str(runner),
-                str(library_directory(ROOT, args.isa, mode) / "xcal.elf"),
+                str(programs[mode]),
             ]
             for mode in ("software", "mmio")
         },
     }
     isa_attributes = {
         mode: check_isa(
-            library_directory(ROOT, args.isa, mode) / "xcal.elf",
+            programs[mode],
             args.isa,
             os.environ.get("RISCV_CC", "riscv-none-elf-gcc"),
         )

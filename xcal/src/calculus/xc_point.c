@@ -232,7 +232,10 @@ static int ball_elementary(ball *out, const ball *a, const ball *b, int operatio
     if (!status && b)
         status = xc_ball_export(&right, b, p);
     if (!status)
-        status = xc_interval_operation(&result, &left, b ? &right : NULL, operation, p);
+        status = operation == EX_ERF ? xi_erf(&result, &left, p)
+                 : operation == EX_XLOG_POWER
+                     ? xi_xlog_power(&result, &left, &right, p)
+                     : xc_interval_operation(&result, &left, b ? &right : NULL, operation, p);
     if (!status)
         status = xc_ball_import(out, &result, p);
     xc_mp_interval_clear(&left);

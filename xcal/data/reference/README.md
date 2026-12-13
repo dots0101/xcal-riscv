@@ -1,16 +1,10 @@
-# Measured implementation pins
+# Binary64 application reference
 
-These files connect current source to executables retained from an earlier
-measurement. They are development evidence; target applications do not load them.
+`binary64_applications.json` records software-exact outputs for eight complete
+binary64 applications. The current installed library is replayed through the
+official RISC-V/AXI integration and compared with these full-output hashes.
+The reference is development evidence; target applications do not load it.
 
-* `cpu_build.json` and `cpu_sources.zip`: the 27 exact HDL, driver and builder
-  source versions for the measured V13 CPU. The current CPU HDL is the selected
-  generated implementation itself; `rtl/cpu_sources.json` lists its dependencies.
-* `runner_sources.zip`: the 12 source versions used by the recorded official
-  rv32emu/Chisel/AXI runner. Regenerated current HDL is checked byte for byte.
-* `binary64_applications.json`: original software-exact output hashes for the
-  eight applications replayed against the current installed library.
-
-`tools/check_calculus.py` verifies these pins alongside current source,
-executable hashes and raw output. All pins required for the current audit are included here. Earlier experiments
-remain in Git history and are independent of the current build and audit.
+Current MyCPU, RTL, physical-design and numerical evidence is packaged under
+`results/release/`. `tools/check_calculus.py` checks its source bindings and
+independently recomputes numerical certificates.

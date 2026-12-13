@@ -2,6 +2,12 @@
 * -text whitespace=cr-at-eol
 xcal/results/** -whitespace linguist-generated
 xcal/vendor/** -whitespace
+# Upstream bytes and unified-diff context lines must remain unchanged.
+xcal/benchmarks/xsum/xsum.c -whitespace
+xcal/benchmarks/xsum/xsum.h -whitespace
+xcal/benchmarks/xsum/NEWS -whitespace
+xcal/integrations/mycpu/licenses/** -whitespace
+xcal/integrations/mycpu/tests/*.patch -whitespace
 xcal/src/calculus/xc_gauss_tables.h linguist-generated
 xcal/src/calculus/xc_gauss_geometry.h linguist-generated
 xcal/data/gauss_rules.json linguist-generated

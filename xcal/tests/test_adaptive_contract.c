@@ -1,8 +1,14 @@
 /* SPDX-License-Identifier: MIT */
 #include "xc_verify_adaptive.h"
 #include "xc_acc.h"
+#include "xc_math.h"
 
 int main(void) {
+    /* Separate multiply/add loses the complete product residual here. */
+    if (xc_fma(1 + 0x1p-27, 1 - 0x1p-27, -1) != -0x1p-54 ||
+        xc_fma(0x1p-1022, 0.5, 0x1p-1074) != 0x0.8000000000001p-1022 ||
+        xc_double_bits(xc_fma(-0x1p-1022, 0x1p-1022, 0)) != UINT64_C(0x8000000000000000))
+        return 11;
     size_t row[] = {0, 1}, column[] = {0};
     double value[] = {1}, rhs[] = {1}, x[] = {1};
     xc_csr_matrix a = {1, 1, row, column, value};

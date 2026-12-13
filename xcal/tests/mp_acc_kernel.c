@@ -44,8 +44,14 @@ static uint32_t input_word(unsigned index) {
     return random;
 }
 #if !XC_KERNEL_METHOD
-static void ordinary(uint32_t *out, const uint32_t *a, unsigned an, const uint32_t *b,
-                     unsigned bn) {
+/* Match the separately compiled hardware adapter: operand values and lengths
+ * reach the arithmetic kernel at runtime, including the all-ones pattern. */
+__attribute__((noipa)) static void ordinary(uint32_t *out, const uint32_t *a, unsigned an,
+                                            const uint32_t *b, unsigned bn) {
+    if (a == b && an == bn && an >= 8) {
+        xc_limb_square(out, a, an);
+        return;
+    }
     uint64_t carry = 0;
     for (unsigned i = 0; i < an; ++i) {
         uint64_t product = (uint64_t)a[i] * b[0] + carry;
@@ -86,10 +92,7 @@ int main(void) {
                 if (!xc_mp_acc_multiply(out, a, n, right, m))
                     return 1;
 #else
-                if (right == a && n >= 8)
-                    xc_limb_square(out, a, n);
-                else
-                    ordinary(out, a, n, right, m);
+                ordinary(out, a, n, right, m);
 #endif
 #ifdef __riscv
                 target_write(out, (n + m) * sizeof(*out));

@@ -46,7 +46,8 @@ def source_files():
         "vendor/musl-1.2.5",
         "integrations/rv32emu",
     ):
-        paths.extend(p for p in (ROOT / directory).rglob("*") if p.is_file())
+        paths.extend(p for p in (ROOT / directory).rglob("*")
+                     if p.is_file() and "reference" not in p.relative_to(ROOT).parts)
     paths.extend(
         ROOT / p
         for p in (
@@ -68,11 +69,13 @@ def build(args):
     if not cc or not args.flint_prefix:
         raise ValueError("build requires --cc (or RISCV_CC) and --flint-prefix")
     source = getattr(args, "source", ROOT / "tests/benchmark_calculus.c")
+    platform = getattr(args, "platform", "rv32emu")
+    runtime = ROOT / "integrations" / platform
     records = []
     common = [
         "-O3",
         "-std=c11",
-        "-march=rv32im",
+        "-march=rv32im_zicsr" if platform == "mycpu" else "-march=rv32im",
         "-mabi=ilp32",
         "-ffunction-sections",
         "-fdata-sections",
@@ -81,7 +84,7 @@ def build(args):
         "-DXCAL_TRACK_HEAP",
         "-nostartfiles",
         "-Wl,--gc-sections",
-        "-T" + str(ROOT / "integrations/rv32emu/linker.ld"),
+        "-T" + str(runtime / "linker.ld"),
     ]
     if getattr(args, "lto", False):
         common.append("-flto")
@@ -92,7 +95,7 @@ def build(args):
             *common,
             "-I" + str(out),
             str(source),
-            str(ROOT / "integrations/rv32emu/start.S"),
+            str(runtime / "start.S"),
             str(ROOT / "integrations/rv32emu/syscalls.c"),
         ]
         if method == "flint":
@@ -132,10 +135,15 @@ def build(args):
             )
         )
     sources = {p.relative_to(ROOT).as_posix(): digest(p) for p in source_files()}
+    if platform == "mycpu":
+        for name in ("start.S", "linker.ld"):
+            path = runtime / name
+            sources[path.relative_to(ROOT).as_posix()] = digest(path)
     with zipfile.ZipFile(out / "xcal_sources.zip", "w", zipfile.ZIP_DEFLATED) as archive:
         for name in sources:
             archive.write(ROOT / name, name)
     report = dict(
+        platform=platform,
         builds=records,
         sources=sources,
         source_archive_sha256=digest(out / "xcal_sources.zip"),
@@ -310,6 +318,7 @@ def main():
     parser.add_argument("--cc", default=os.environ.get("RISCV_CC"))
     parser.add_argument("--size", help="RISC-V size utility (default: compiler prefix + size)")
     parser.add_argument("--lto", action="store_true", help="Link libraries built with -flto")
+    parser.add_argument("--platform", choices=("rv32emu", "mycpu"), default="rv32emu")
     parser.add_argument("--flint-prefix", type=Path)
     parser.add_argument(
         "--flint-without-lll",

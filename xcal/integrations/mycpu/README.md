@@ -1,76 +1,100 @@
-# XACC peripheral for the 2026 MyCPU AXI interface
+# MyCPU T4 with XACC
 
-This project compiles a Chisel wrapper against the **unmodified public**
-`mycpu.soc.Axi4LiteIO` bundle from `sysprog21/ca2026-mycpu` at
-`cac8a96ce4a35c8754f85b6d3858fe428bfb78c3`. It embeds the tested SystemVerilog
-XACC AXI4-Lite slave. Scala 2.13.18, Chisel 7.16.0, sbt 1.13.1 and firtool
-1.160.0 are pinned. The selected V13 accumulator is embedded as a black box. The builder records
-the generated RTL and links it to the official rv32emu process.
+The production CPU is the five-stage MyCPU T4 pipeline from the 2026 course.
+The default configuration is `Forward`, with a four-entry fetch queue and
+RV32IM, machine-mode traps, Zicsr, Zicntr, Zihpm and Zifencei. Adding XACC
+changes its execution unit and operand forwarding; it does not introduce a
+second CPU implementation.
 
-## Use in a completed SoC
+`src/main/scala/mycpu/` contains the T4 pipeline and the arithmetic, decode,
+CSR and memory-access modules it shares with earlier MyCPU stages.
+`src/main/scala/riscv/` contains the required Chisel bootcamp components.
+Only T4 is instantiated. `sources.json` records upstream revisions and the
+origin of each imported module. MyCPU's MIT license and the bootcamp's
+Apache-2.0 license are retained under `licenses/`.
 
-Instantiate `new xcal.XaccPeripheral(base)` and connect its `io` to a slave
-port of the SoC's existing AXI interconnect. Use a free, 64-byte-aligned base
-address; the standalone Xcal platform uses `0x60000000`. Reserve a page in
-the address decoder, and compile the library with `XCAL_MMIO_BASE` set to
-match. Both binary64 reduction and multiprecision products use this address.
-The supplied standalone rv32emu adapter maps the default address; relocating
-the peripheral in another SoC also requires that SoC's matching address map.
-The course bundle does not carry AWPROT/ARPROT, and this device does not require
-them. It accepts separate AW and W handshakes in either order. The write
-response for a command occurs only when that command completes.
-
-The peripheral exposes these 32-bit registers:
-
-| Byte offset | Access | Meaning |
-|---:|---|---|
-| `0x00` | write | Command: 0 clear, 1 exact product-add, 2 round, 3 context read, 4 context write |
-| `0x04` | read | bit 0 busy; bit 1 previous command illegal |
-| `0x08`, `0x0c` | read/write | Operand A, low/high words |
-| `0x10`, `0x14` | read/write | Operand B, low/high words |
-| `0x18`, `0x1c` | read | Rounded result, low/high words |
-| `0x20` | read | RISC-V-style NX, UF, OF, DZ (always zero), NV flags |
-| `0x24` | read/write | Context index, 0 through 138 |
-| `0x28` | read/write | Context data |
-
-For rounding commands, bits 6:4 select RNE=0, RTZ=1, RDN=2, RUP=3 or RMM=4.
-Operand and context writes honor byte strobes. A nonempty command write needs
-all four byte strobes. Zero-strobe writes are no-ops. Invalid addresses,
-commands, rounding modes and context indices receive AXI SLVERR. Responses
-remain stable under backpressure. Synchronous reset cancels transactions and
-clears the accumulator.
-
-`include/xc_acc_mmio.h` and `src/reduction/xc_acc_mmio.c` provide the C access layer and
-`xc_dot64_mmio`. The driver uses volatile accesses and a RISC-V I/O fence.
-The platform must map the region as device memory and propagate AXI errors.
-One dot consumes the peripheral context; applications must serialize access
-or use the context registers around interrupts/other users. No OS scheduler
-is assumed in the supplied standalone platform.
-
-## Build and run
-
-From `xcal/`, use Java 21, sbt, firtool 1.160.0, Verilator and a C++ compiler:
+## One software stack, two CPU configurations
 
 ```sh
-export XCAL_ECOSYSTEM_RESULTS="$PWD/results/replay"
-python tools/reproduce_ecosystem.py --rv32emu /path/to/dedicated-rv32emu
+python tools/build_cpu.py
+cmake -S . -B build/t4-software -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/rv32.cmake -DCMAKE_BUILD_TYPE=Release \
+  -DXCAL_PLATFORM=mycpu -DXCAL_BACKEND=software
+cmake --build build/t4-software
+cmake -S . -B build/t4-xacc -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/rv32.cmake -DCMAKE_BUILD_TYPE=Release \
+  -DXCAL_PLATFORM=mycpu -DXCAL_BACKEND=custom1
+cmake --build build/t4-xacc
+build/mycpu/software/core build/t4-software/xcal.elf integrate 'exp(-x*x)' 0 1 128
+build/mycpu/xacc/core build/t4-xacc/xcal.elf integrate 'exp(-x*x)' 0 1 128
 ```
 
-The recipe pins and checks upstream sources, elaborates the course bundle,
-builds the actual generated RTL, and connects MMIO accesses from official
-rv32emu to its AXI signals. The default RV32IM configuration disables F/D.
-`JAVA`, `SBT_LAUNCH`, `FIRTOOL`, `VERILATOR_ROOT`, `ECOSYSTEM_CC` and
-`ECOSYSTEM_CXX` identify installed tools. Full setup and standalone commands
-are in the [reproduction guide](../../../docs/REPRODUCE.md).
+On Windows the simulators have an `.exe` suffix. The builder uses Java 21,
+sbt 1.13.1, Scala 2.13.18, Chisel 7.16.0, firtool 1.160.0, Verilator and a
+C++17 compiler. `JAVA`, `SBT_LAUNCH`, `FIRTOOL`, `VERILATOR_ROOT`, `CXX` and
+`RISCV_CC` can select installed tools. Every build records source hashes,
+generated RTL, compiler commands and the simulator hash.
 
-`tools/test_ecosystem.py` links eight applications against the same CMake-built
-MMIO archive used by the calculus CLI. It checks their output bytes over 14
-runs, including bus delays. `tools/test_file_workflow.py` exercises external
-matrix files and all-row residual certificates. Current receipts are written
-to `results/replay/`; the final calculus archive includes their complete inputs
-and outputs.
+Both configurations execute the same C API and CLI. The software build uses
+RV32IM arithmetic. The `custom1` build additionally uses the XACC unit for
+exact binary64 reductions and arbitrary-precision limb products. Software
+algorithms, accuracy policies and application inputs are shared.
 
-The adapter connects to a course-compatible AXI interface. A student's full
-MyCPU SoC can instantiate it through the interconnect described above; the
-published full-CPU timing experiment uses the separately identified Xcal CPU.
-Upstream bundle files retain their licenses and revision pins.
+## Precise execution
+
+XACC executes in MEM, where the instruction is oldest. A command is issued
+once; its response completes before a pending interrupt is taken. Branch
+flushes discard younger instructions and preserve committed XACC state.
+Reset clears that state. Illegal encodings trap without changing it.
+
+The R4 integer multiply/add instruction reads three integer registers.
+The third register uses the existing register file's combinational debug
+read port, with ID/WB and EX/MEM/WB forwarding and matching dependency stalls.
+XACC results follow the late-result hazard rules. With XACC disabled, the
+third operand path and execution unit are eliminated during elaboration.
+
+The 140-word context contains the exact accumulator, special-value and
+rounding flags, the retained floating operand and integer carry. Interrupt
+handlers that use XACC save and restore this context. `tests/mycpu_xacc.c`
+interrupts arithmetic at 64 offsets, uses the unit in the handler, restores
+it, then checks the continued calculation and illegal-instruction traps.
+
+## Target runtime
+
+`start.S` installs a machine-mode trap handler and calls the ordinary C
+`main(argc, argv)`. The target handles ECALL and MRET. `sim.cpp` supplies
+64 MiB of memory and console/file devices; evaluation, precision control,
+iteration, solving and error certification execute as RISC-V instructions.
+File output includes complete Matrix Market solution vectors.
+
+The simulator reports retired instructions, CPU cycles, traps, ECALLs and
+counts for each XACC operation. `+memory_wait=N` adds the same latency to
+both instruction and data memory. These are clocked RTL cycles. Host elapsed
+time measures simulation throughput and is not a processor speed claim.
+
+## AXI transport
+
+`xcal.XaccPeripheral` connects the same `rtl/xc_acc_unit.sv` through the
+unmodified course `mycpu.soc.Axi4LiteIO` interface. It is useful when the
+unit is attached as a peripheral instead of a native execution unit. The
+standalone official rv32emu adapter uses base `0x60000000`; another SoC can
+choose a free 64-byte-aligned base and set `XCAL_MMIO_BASE` accordingly.
+
+| Offset | Access | Value |
+|---|---|---|
+| `0x00` | write | Command: 0 clear, 1 product-add, 2 round, 3 context read, 4 context write, 5 IMAC, 6 IMAC.START |
+| `0x04` | read | Busy and previous-command-illegal bits |
+| `0x08`, `0x0c` | read/write | Operand A, low/high words |
+| `0x10`, `0x14` | read/write | Operand B, low/high words |
+| `0x18`, `0x1c` | read | Rounded binary64 result; IMAC returns its low word at `0x18` |
+| `0x20` | read | NX, UF, OF, DZ and NV flags |
+| `0x24` | read/write | Context index, 0 through 139 |
+| `0x28` | read/write | Context data |
+| `0x2c` | read/write | Integer addend |
+
+Round commands select RNE, RTZ, RDN, RUP or RMM in bits 6:4. Operand writes
+honor byte strobes. Commands require all four strobes; zero strobes do
+nothing. Invalid addresses, commands, modes and context indices return
+SLVERR. AW and W can arrive independently, and responses remain stable
+under backpressure. The C MMIO adapter retains volatile accesses and I/O
+fences. Native CUSTOM-1 register operations do not touch memory.

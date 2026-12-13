@@ -1,0 +1,956 @@
+diff --git a/1-single-cycle/src/main/scala/mycpu/singlecycle/CPU.scala b/1-single-cycle/src/main/scala/mycpu/singlecycle/CPU.scala
+index 50fb2a0..c2d88aa 100644
+--- a/1-single-cycle/src/main/scala/mycpu/singlecycle/CPU.scala
++++ b/1-single-cycle/src/main/scala/mycpu/singlecycle/CPU.scala
+@@ -146,7 +146,12 @@ object CPU {
+     // The golden model reports the one it meets first as it processes the instruction step by step
+     // (bootcamp riscv/DESIGN.md), and co-simulation compares the cause: an earlier stage wins
+     // below, and within a stage the order is yours to get right (handout §T1.7).
+-    ?
++    stage_cause(0) := Mux(fetch.io.fetch_fault, HaltCause.BadAddress, HaltCause.Running)
++    stage_cause(1) := Mux(!d.legal, HaltCause.Illegal,
++      Mux(d.ecall, HaltCause.Ecall, Mux(d.ebreak, HaltCause.Ebreak, HaltCause.Running)))
++    stage_cause(2) := Mux(target_misaligned, HaltCause.Misaligned, HaltCause.Running)
++    stage_cause(3) := Mux(memory.io.misaligned, HaltCause.Misaligned,
++      Mux(memory.io.fault, HaltCause.BadAddress, HaltCause.Running))
+ 
+     // the cause of the first stage that has one (the last stage's, `Running` or not, if none before it has)
+     PriorityMux(stage_cause.map(_ =/= HaltCause.Running), stage_cause)
+@@ -181,7 +186,18 @@ object CPU {
+     // meaning that `TrapRetire` (common/Sim.scala) and the bootcamp's `riscv.RetireInfo` give the
+     // fields. The golden model compares every field of every record; the stages report most of
+     // them already (handout §T1.7).
+-    ?
++    when(!halts) {
++      r.nextPc := fetch.io.next_pc
++      r.rd := write_back.io.retire_rd
++      r.rdValue := write_back.io.retire_value
++      r.mem.valid := memory.io.access
++      when(memory.io.access) {
++        r.mem.bits.addr := alu_result
++        r.mem.bits.write := d.store
++        r.mem.bits.bytes := memory.io.access_bytes
++        r.mem.bits.data := memory.io.access_data
++      }
++    }
+     r
+   }
+ }
+diff --git a/1-single-cycle/src/main/scala/mycpu/singlecycle/DataBus.scala b/1-single-cycle/src/main/scala/mycpu/singlecycle/DataBus.scala
+index 2c6927d..fb0a76a 100644
+--- a/1-single-cycle/src/main/scala/mycpu/singlecycle/DataBus.scala
++++ b/1-single-cycle/src/main/scala/mycpu/singlecycle/DataBus.scala
+@@ -43,7 +43,7 @@ class DataBus(regions: Seq[(Long, Long)]) extends Module {
+   }
+   when(select.reduce(_ || _)) {
+     io.core.req.ready  := Mux1H(select, io.devices.map(_.req.ready))
+-    io.core.resp.valid := io.core.req.valid
++    io.core.resp.valid := Mux1H(select, io.devices.map(_.resp.valid))
+     io.core.resp.bits  := Mux1H(select, io.devices.map(_.resp.bits))
+   }.otherwise {
+     io.core.req.ready       := true.B
+diff --git a/1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala b/1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala
+index 9f045a5..b8a0def 100644
+--- a/1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala
++++ b/1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala
+@@ -60,13 +60,14 @@ class Execute(mutant: Option[String] = None) extends Module {
+   branch_unit.io.b      := io.rs2_data
+   val transfers = Wire(Bool()) // the ISA says control goes to the target, if the target allows it
+ 
+-  // [CA26: Exercise 1.4] Control transfers: the redirect, and a target that is no instruction address
+-  // Contract: `redirect.valid` is high in exactly the cycles in which the instruction at `pc`
+-  // passes control to `redirect.bits`. The Unprivileged spec gives the target of JAL, of JALR and
+-  // of the branches, and says which instruction raises an instruction-address-misaligned
+-  // exception and in which case ("Control Transfer Instructions"): `target_misaligned` is that
+-  // exception. An instruction that raises it passes control nowhere (bootcamp 5.4; handout §T1.3).
+-  ?
++  transfers := d.jal || d.jalr || (d.branch && branch_unit.io.taken)
++  val target = Mux(d.jalr, alu.io.out & "hfffffffe".U, alu.io.out)
++  // Every control-transfer target uses ADD. Its alignment depends on two
++  // low sum bits only, not the full ALU result mux or the 32-bit comparison.
++  val lowTarget = alu.io.a(1, 0) + alu.io.b(1, 0)
++  io.target_misaligned := transfers && (lowTarget(1) || (!d.jalr && lowTarget(0)))
++  io.redirect.valid := transfers && !io.target_misaligned
++  io.redirect.bits := target
+ }
+ 
+ object Execute {
+diff --git a/1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala b/1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala
+index 7e1297a..0139c2a 100644
+--- a/1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala
++++ b/1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala
+@@ -81,9 +81,9 @@ class InstructionDecode extends Module {
+   // ("Zifencei") says which fields of the word make it a FENCE.I and what to do with the others.
+   // `is_kind(k)`: the word is an instruction of kind `k`. Mind what the table's fields hold for a
+   // word that it does not cover (bootcamp 5.3; handout §T1.6).
+-  val is_fence_i = ?
+-  d.legal := ?
+-  def is_kind(k: Kind.Type): Bool = ?
++  val is_fence_i = io.inst(6, 0) === Opcode.MiscMem.asUInt && io.inst(14, 12) === 1.U
++  d.legal := ctrl.legal || is_fence_i
++  def is_kind(k: Kind.Type): Bool = ctrl.legal && ctrl.kind === k
+ 
+   d.load   := is_kind(Kind.Load)
+   d.store  := is_kind(Kind.Store)
+@@ -94,5 +94,5 @@ class InstructionDecode extends Module {
+   d.ebreak := is_kind(Kind.Ebreak)
+ 
+   d.rd_write  := is_kind(Kind.Alu) || d.load || d.jal || d.jalr
+-  d.rd_source := Mux(d.load, RdSource.Load, Mux(d.jal, RdSource.Link, RdSource.Alu))
++  d.rd_source := Mux(d.load, RdSource.Load, Mux(d.jal || d.jalr, RdSource.Link, RdSource.Alu))
+ }
+diff --git a/1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionFetch.scala b/1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionFetch.scala
+index 6ffe8d8..7012c4d 100644
+--- a/1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionFetch.scala
++++ b/1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionFetch.scala
+@@ -55,5 +55,6 @@ class InstructionFetch(resetPc: Long) extends Module {
+   // order, whether or not it completes in this cycle. The PC register moves there only when the
+   // current instruction is done with: an instruction that waits for a device, or that halts the
+   // core, must find the PC unchanged in the next cycle (bootcamp 5.4; handout §T1.1).
+-  ?
++  io.next_pc := Mux(io.redirect.valid, io.redirect.bits, io.pc_plus4)
++  when(io.commit) { pc := io.next_pc }
+ }
+diff --git a/1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala b/1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala
+index 8a5e3bb..4a601fb 100644
+--- a/1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala
++++ b/1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala
+@@ -67,7 +67,12 @@ class MemoryAccess extends Module {
+   // addresses: `lane_strobe(i)` says whether lane i of that word is written, and `lane_data(i)`
+   // is the byte that goes there. A lane that is not written may carry anything. A load writes no
+   // lane, which is what makes its request a read (`riscv.MemReq`; bootcamp 2.8; handout §T1.4).
+-  ?
++  io.misaligned := (io.load || io.store) &&
++    ((size === 1.U && offset(0)) || (size === 2.U && offset =/= 0.U))
++  for (i <- 0 until 4) {
++    lane_strobe(i) := io.store && i.U >= offset && i.U < (offset +& bytes)
++    lane_data(i) := rs2_bytes((i.U - offset)(1, 0))
++  }
+ 
+   val extend = Module(new riscv.LoadExtend)
+   extend.io.funct3 := io.funct3
+@@ -86,8 +91,11 @@ class MemoryAccess extends Module {
+   // access to make; see the note on stray requests above this class. `access`, `done` and
+   // `access_data` are as the header of this class describes them; `access_data` is taken before
+   // any sign extension (`TrapRetire` in common/Sim.scala; bootcamp 5.4; handout §T1.4, §T1.5).
+-  io.access         := ?
+-  io.dmem.req.valid := ?
+-  io.done           := ?
+-  io.access_data    := ?
++  io.access         := (io.load || io.store) && !io.misaligned
++  io.dmem.req.valid := io.enable && io.access
++  io.done           := !io.access || io.dmem.resp.valid
++  io.access_data    := MuxLookup(size, Mux(io.store, io.store_data, read_bytes))(Seq(
++    0.U -> Mux(io.store, io.store_data(7, 0), read_bytes(7, 0)),
++    1.U -> Mux(io.store, io.store_data(15, 0), read_bytes(15, 0))
++  ))
+ }
+diff --git a/1-single-cycle/src/main/scala/mycpu/singlecycle/WriteBack.scala b/1-single-cycle/src/main/scala/mycpu/singlecycle/WriteBack.scala
+index 81842bd..215fcab 100644
+--- a/1-single-cycle/src/main/scala/mycpu/singlecycle/WriteBack.scala
++++ b/1-single-cycle/src/main/scala/mycpu/singlecycle/WriteBack.scala
+@@ -35,8 +35,10 @@ class WriteBack extends Module {
+   // exactly in a cycle in which the architectural state of some register changes because of
+   // this instruction, and the retire record below reports that change (bootcamp 5.4; handout
+   // §T1.2 and §T1.7).
+-  val value = ?
+-  val changes = ?
++  val value = MuxLookup(io.rd_source, io.alu_result)(Seq(
++    RdSource.Load -> io.load_value, RdSource.Link -> io.pc_plus4
++  ))
++  val changes = io.commit && io.rd_write && io.rd =/= 0.U
+ 
+   io.reg_wen      := changes
+   io.reg_wdata    := value
+diff --git a/2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala b/2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala
+index 506ec6f..6ebe343 100644
+--- a/2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala
++++ b/2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala
+@@ -170,7 +170,17 @@ object Decode {
+     // the instruction is (`load`, `store`, `branch`, `jal`, `jalr`, `ecall`, `ebreak`), whether
+     // it writes `rd`, and from where (`writes`). A kind that only moves the pc on sets nothing
+     // (bootcamp 5.1 for the instruction formats, 5.3 for `Kind`; handout §T2.1).
+-    val rows: Seq[(Kind.Type, ControlRow)] = ?
++    val rows: Seq[(Kind.Type, ControlRow)] = Seq(
++      Kind.Alu -> writes(ResultSource.Alu),
++      Kind.Load -> writes(ResultSource.Load).copy(load = true),
++      Kind.Store -> alu.copy(store = true),
++      Kind.Branch -> alu.copy(branch = true),
++      Kind.Jal -> writes(ResultSource.Link).copy(jal = true),
++      Kind.Jalr -> writes(ResultSource.Link).copy(jalr = true),
++      Kind.Fence -> alu,
++      Kind.Ecall -> alu.copy(ecall = true),
++      Kind.Ebreak -> alu.copy(ebreak = true)
++    )
+     // collectFirst would hide a second row of a kind behind the first one
+     require(rows.map(_._1.litValue).distinct.size == rows.size, "a kind has two control rows")
+     rows
+@@ -203,14 +213,17 @@ object Decode {
+   // any registers. A word that differs in a fixed bit of the encoding must not match, or an
+   // illegal word becomes legal (Unprivileged spec, "M" extension and the instruction listings;
+   // bootcamp 5.3 for `BitPat`; handout §T2.1).
+-  private def mPattern(funct3: Int): BitPat = ?
++  private def mPattern(funct3: Int): BitPat =
++    BitPat("b0000001") ## any(10) ## BitPat(funct3.U(3.W)) ## any(5) ## BitPat(Opcode.Op)
+ 
+   // [CA26: Exercise 2.1] The rows of the decode table, and the result of the execute stage
+   // Contract: the rows of a multiplication and of a division. Both write `rd`; the operands
+   // are the two registers, which reach the multiplier and the divider directly, not through
+   // the ALU (bootcamp 5.3 for don't-care fields; handout §T2.1).
+-  private def mulRow(op: MulOp.Type): ControlRow = ?
+-  private def divRow(op: DivOp.Type): ControlRow = ?
++  private def mulRow(op: MulOp.Type): ControlRow =
++    ControlRow(rdWrite = true, rdSource = Some(ResultSource.Mul), mulOp = Some(op))
++  private def divRow(op: DivOp.Type): ControlRow =
++    ControlRow(rdWrite = true, rdSource = Some(ResultSource.Div), divOp = Some(op))
+ 
+   /** The eight M instructions. */
+   def m: Seq[DecodeEntry] = mNames.zipWithIndex.map { case (name, funct3) =>
+diff --git a/2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala b/2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala
+index 8a72710..8f0c68b 100644
+--- a/2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala
++++ b/2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala
+@@ -131,10 +131,10 @@ class Divider(val latency: Int = Divider.DIV_LATENCY, mutant: Option[String] = N
+   // without a division, and `special_quotient` and `special_remainder` are the results it gives
+   // (Unprivileged spec, "M" extension, division operations and the table of their special
+   // cases; handout §T2.3).
+-  val overflow          = ?
++  val overflow          = is_signed && quotient === "h80000000".U && divisor === "hffffffff".U
+   val is_special        = divide_by_zero || overflow
+-  val special_quotient  = ?
+-  val special_remainder = ?
++  val special_quotient  = Mux(divide_by_zero, "hffffffff".U, "h80000000".U)
++  val special_remainder = Mux(divide_by_zero, quotient, 0.U)
+   val special_result    = Mux(wants_remainder, special_remainder, special_quotient)
+ 
+   when(state === DivState.Setup) {
+@@ -149,7 +149,13 @@ class Divider(val latency: Int = Divider.DIV_LATENCY, mutant: Option[String] = N
+   // the operation returns (the quotient or the remainder) must be negated afterwards. Signed
+   // division rounds toward zero, and dividend = divisor x quotient + remainder holds
+   // (Unprivileged spec, "M" extension; bootcamp 2.4 and 2.7 for two's complement).
+-  ?
++  when(state === DivState.Setup) {
++    val dividend_negative = is_signed && quotient(31)
++    val divisor_negative = is_signed && divisor(31)
++    quotient := Mux(dividend_negative, -quotient, quotient)
++    divisor := Mux(divisor_negative, -divisor, divisor)
++    negate_result := Mux(wants_remainder, dividend_negative, dividend_negative ^ divisor_negative)
++  }
+ 
+   // The iterations. Invariant, before and after each one: `remainder` and the top bits of
+   // `quotient` are what is left of the dividend, the low `count` bits of `quotient` are the
+@@ -163,13 +169,35 @@ class Divider(val latency: Int = Divider.DIV_LATENCY, mutant: Option[String] = N
+   // finds the next quotient bit and keeps the invariant above. `last_step` is high in the cycle
+   // that completes the 32nd iteration (bootcamp 2.4 for widths, 2.7 for a datapath under a state
+   // machine; handout §T2.3).
+-  ?
++  val shifted = Cat(remainder, quotient(31))
++  val difference = shifted -& Cat(0.U(1.W), divisor)
++  val fits = !difference(33)
++  when(state === DivState.Iterate) {
++    if (twoCycle) {
++      when(!commit_phase) {
++        trial_fits := fits
++        trial_difference := difference(31, 0)
++        commit_phase := true.B
++      }.otherwise {
++        remainder := Mux(trial_fits, trial_difference, shifted(31, 0))
++        quotient := Cat(quotient(30, 0), trial_fits)
++        count := count + 1.U
++        commit_phase := false.B
++        last_step := count === 31.U
++      }
++    } else {
++      remainder := Mux(fits, difference(31, 0), shifted(31, 0))
++      quotient := Cat(quotient(30, 0), fits)
++      count := count + 1.U
++      last_step := count === 31.U
++    }
++  }
+ 
+   val unsigned_result = Mux(wants_remainder, remainder, quotient)
+   // [CA26: Exercise 2.4] Special cases and signs
+   // Contract: the result of the operation, from the unsigned result of the iterations and the
+   // sign decided in the setup cycle.
+-  val signed_result = ?
++  val signed_result = Mux(negate_result, -unsigned_result, unsigned_result)
+   val result        = if (mutant.contains("no-sign-fix")) unsigned_result else signed_result
+   io.resp.bits := Mux(state === DivState.Setup, special_result, result)
+ 
+@@ -180,7 +208,19 @@ class Divider(val latency: Int = Divider.DIV_LATENCY, mutant: Option[String] = N
+   // one cycle and presents `result`. In a cycle with `kill` nothing is accepted, nothing is
+   // answered, and the next state is `Idle` (bootcamp 2.6 for `Decoupled` and `Valid`, 2.7 for
+   // state machines; handout §T2.4).
+-  ?
++  io.req.ready := state === DivState.Idle && !io.kill
++  io.busy := state =/= DivState.Idle
++  io.resp.valid := !io.kill && (state === DivState.Finish || (state === DivState.Setup && is_special))
++  when(io.kill) {
++    state := DivState.Idle
++  }.otherwise {
++    switch(state) {
++      is(DivState.Idle) { when(io.req.fire) { state := DivState.Setup } }
++      is(DivState.Setup) { state := Mux(is_special, DivState.Idle, DivState.Iterate) }
++      is(DivState.Iterate) { when(last_step) { state := DivState.Finish } }
++      is(DivState.Finish) { state := DivState.Idle }
++    }
++  }
+ }
+ 
+ object Divider {
+diff --git a/2-rv32im/src/main/scala/mycpu/rv32im/Execute.scala b/2-rv32im/src/main/scala/mycpu/rv32im/Execute.scala
+index 1c31308..300d73d 100644
+--- a/2-rv32im/src/main/scala/mycpu/rv32im/Execute.scala
++++ b/2-rv32im/src/main/scala/mycpu/rv32im/Execute.scala
+@@ -99,7 +99,7 @@ class Execute(divLatency: Int = Divider.DIV_LATENCY, mutant: Option[String] = No
+   divider.io.kill              := io.kill
+ 
+   divider.io.req.valid := io.valid && io.m.div
+-  io.done := !io.m.div || divider.io.req.ready
++  io.done := !io.m.div || divider.io.resp.valid
+   if (mutant.contains(Execute.NoDivStall)) io.done := true.B
+ 
+   // [CA26: Exercise 2.1] The rows of the decode table, and the result of the execute stage
+@@ -107,7 +107,9 @@ class Execute(divLatency: Int = Divider.DIV_LATENCY, mutant: Option[String] = No
+   // ALU, the multiplier or the divider as the source (`m.rd_source`, see `ControlSignals` for
+   // when the field means something). For the other instructions `result` is not used, and
+   // `alu_result` above is not affected by this choice (bootcamp 5.3; handout §T2.5).
+-  io.result := ?
++  io.result := MuxLookup(io.m.rd_source, base.io.alu_result)(Seq(
++    ResultSource.Mul -> multiplier.io.result, ResultSource.Div -> divider.io.resp.bits
++  ))
+ }
+ 
+ object Execute {
+diff --git a/2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala b/2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala
+index 54b436b..a607fc8 100644
+--- a/2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala
++++ b/2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala
+@@ -38,8 +38,11 @@ class Multiplier extends RawModule {
+   // of this class; `result` is the half the instruction returns (Unprivileged spec, "M"
+   // extension, multiplication operations; bootcamp 2.4 and 2.7 for widths and signed
+   // arithmetic; handout §T2.2).
+-  val product = ?
++  val aSigned = io.op === MulOp.Mulh || io.op === MulOp.Mulhsu
++  val bSigned = io.op === MulOp.Mulh
++  val product = (Cat(aSigned && io.a(31), io.a).asSInt *
++    Cat(bSigned && io.b(31), io.b).asSInt).asUInt
+   // [CA26: Exercise 2.2] One signed multiplier for four instructions
+   // Contract: the half of `product` that `op` returns.
+-  io.result := ?
++  io.result := Mux(io.op === MulOp.Mul, product(31, 0), product(63, 32))
+ }
+diff --git a/3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala b/3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala
+index 30e7c75..d40d29f 100644
+--- a/3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala
++++ b/3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala
+@@ -152,7 +152,9 @@ class CPU(
+   // started for it in the execute stage, and a division in progress for it is abandoned. The
+   // divider's handshake and its `kill` are defined in `Divider` (T2), whose paragraph on
+   // combinational paths says what `kill` may depend on (handout §T3.3).
+-  ?
++  take_interrupt := active && csr.io.irq.valid && !wfi_waiting
++  execute.io.valid := fetched && !take_interrupt
++  execute.io.kill := take_interrupt
+ 
+   // ---- CSR instructions: presented in the cycle in which they execute (they never wait)
+   val cmd = csr.io.csr.cmd
+@@ -192,7 +194,13 @@ class CPU(
+   // of this class: whether the WFI at the pc has already waited, and the `mip` its record shows.
+   // `csr.io.irq.wake` says that an enabled interrupt is pending (`InterruptRequest`; Privileged
+   // spec §3.3.3, "Wait for Interrupt"; handout §T3.3).
+-  ?
++  completes := fetched && execute.io.done && memory.io.done && (!sys.wfi || csr.io.irq.wake)
++  when(take_interrupt || completes) {
++    wfi_waiting := false.B
++  }.elsewhen(fetched && sys.wfi && !wfi_waiting) {
++    wfi_waiting := true.B
++    wfi_mip := csr.io.mip
++  }
+ 
+   // [CA26: Exercise 3.7] Traps and commit: what an instruction that traps leaves undone
+   // Contract: `trap` and `commit` as their comments above say, and `memory.io.enable`, the data
+@@ -201,7 +209,9 @@ class CPU(
+   // lists the effects that must not happen. Every effect below is gated by `commit` or `trap`
+   // alone, and `MemoryAccess` explains why a request on the data port is an effect in itself
+   // (`CsrFile` for the contract of its ports; handout §T3.2).
+-  ?
++  trap := take_interrupt || (completes && exception.valid)
++  commit := completes && !trap
++  memory.io.enable := fetched && !take_interrupt && !fetch.io.fetch_fault && d.legal
+ 
+   csr.io.trap.interrupt := take_interrupt
+   csr.io.trap.exception := trap && !take_interrupt
+@@ -304,7 +314,17 @@ object CPU {
+     // exception priority"); T3-02 fixes the order of the two memory causes. `c` has what the
+     // stages found, with the target of a jump or branch and the address of an access
+     // (`ExceptionCauses`; handout §T3.2).
+-    ?
++    val choices = Seq(
++      c.fetch_fault -> RaisedException(Trap.InstAccessFault.U, c.pc),
++      c.illegal -> RaisedException(Trap.Illegal.U, c.inst),
++      c.ebreak -> RaisedException(Trap.Breakpoint.U, c.pc),
++      c.ecall -> RaisedException(Trap.EcallM.U, 0.U),
++      c.target_misaligned -> RaisedException(Trap.InstMisaligned.U, c.target),
++      c.misaligned -> RaisedException(Mux(c.store, Trap.StoreMisaligned.U, Trap.LoadMisaligned.U), c.addr),
++      c.fault -> RaisedException(Mux(c.store, Trap.StoreAccess.U, Trap.LoadAccessFault.U), c.addr)
++    )
++    exception.valid := choices.map(_._1).reduce(_ || _)
++    exception.bits := PriorityMux(choices :+ (true.B -> RaisedException(0.U, 0.U)))
+     exception
+   }
+ }
+diff --git a/3-csr-trap/src/main/scala/mycpu/csrtrap/Clint.scala b/3-csr-trap/src/main/scala/mycpu/csrtrap/Clint.scala
+index 04683c1..06ed8ed 100644
+--- a/3-csr-trap/src/main/scala/mycpu/csrtrap/Clint.scala
++++ b/3-csr-trap/src/main/scala/mycpu/csrtrap/Clint.scala
+@@ -93,7 +93,12 @@ class Clint(tickDivisor: Int = 1) extends Module {
+   // timer interrupt is pending, from the two 64-bit registers alone, so it needs no acknowledge
+   // (handout §T3.5; bootcamp 2.4 for `Cat` and bit ranges; Privileged spec §3.2.1, "Machine
+   // Timer Registers", for when the interrupt is pending).
+-  ?
++  when(write && at(MtimecmpLo)) { mtimecmp := Cat(mtimecmp(63, 32), wdata) }
++  when(write && at(MtimecmpHi)) { mtimecmp := Cat(wdata, mtimecmp(31, 0)) }
++  val written_time = Mux(write && at(MtimeLo), Cat(mtime(63, 32), wdata),
++    Mux(write && at(MtimeHi), Cat(wdata, mtime(31, 0)), mtime))
++  mtime := written_time + tick.asUInt
++  io.mtip := mtime >= mtimecmp
+ }
+ 
+ object Clint {
+diff --git a/3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala b/3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala
+index cc7dc4a..2c3980a 100644
+--- a/3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala
++++ b/3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala
+@@ -260,7 +260,9 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
+   // value `rdata` and from `operand` (the source register, or the zero-extended immediate), for
+   // each of the three operations of `CsrOp` (Unprivileged spec, "Zicsr" extension, the
+   // descriptions of CSRRW, CSRRS and CSRRC; bootcamp 2.3 for `MuxLookup` and bitwise operators).
+-  val wdata = ?
++  val wdata = MuxLookup(cmd.op, operand)(Seq(
++    CsrOp.Rs -> (rdata | operand), CsrOp.Rc -> (rdata & ~operand)
++  ))
+   io.csr.wdata := wdata
+ 
+   val trap_taken = io.trap.exception || io.trap.interrupt
+@@ -272,7 +274,9 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
+   // at `addr`; which addresses are read-only is a property of the address (Privileged spec §2.1,
+   // "CSR Address Mapping Conventions"). A CSR whose fields are hardwired or WARL is not
+   // read-only in this sense: writing it is legal (handout §T3.1).
+-  ?
++  writes := cmd.op === CsrOp.Rw || cmd.rs1 =/= 0.U
++  io.csr.illegal := io.csr.cmd.valid && (!exists || (writes && addr(11, 10) === 3.U))
++  io.csr.write := io.csr.cmd.valid && writes && !io.csr.illegal && !trap_taken
+ 
+   /** Whether the instruction writes the CSR at `a` in this cycle. */
+   def writes_to(a: Int): Bool = io.csr.write && addr === a.U
+@@ -326,7 +330,18 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
+   // `writes_to(address)` says that the instruction writes that CSR in this cycle, with `wdata`;
+   // a high half is 0x80 above its low half; `event_pulses(id)` is the pulse of event `id`
+   // (Privileged spec §3.1.10 and §3.1.12; handout §T3.4; bootcamp 2.4 for `Cat`).
+-  ?
++  for ((value, address, number) <- counters) {
++    val pulse = if (number == 0) true.B
++      else if (number == 2) instruction_retired
++      else event_pulses(hpm_events(number - firstHpm))
++    when(writes_to(address)) {
++      value := Cat(value(63, 32), wdata)
++    }.elsewhen(writes_to(address + 0x80)) {
++      value := Cat(wdata, value(31, 0))
++    }.elsewhen(!mcountinhibit(number) && pulse) {
++      value := value + 1.U
++    }
++  }
+ 
+   // ---- interrupts (T3-03)
+   val irq_cause = Wire(UInt(4.W))
+@@ -336,7 +351,10 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
+   // is the one the specification ranks highest; when none can, the cause is not looked at
+   // (Privileged spec §3.1.9, "Machine Interrupt Registers", for the condition and the priority
+   // order; §3.1.6.1 for the global enable; §3.3.3 for what ends a WFI; handout §T3.3).
+-  ?
++  val pending = mip & mie
++  io.irq.wake := pending.orR
++  io.irq.valid := mstatus_mie && io.irq.wake
++  irq_cause := Mux(pending(Mei), Mei.U, Mux(pending(Msi), Msi.U, Mti.U))
+   io.irq.cause := irq_cause
+ 
+   // ---- trap return and trap entry (T3-02)
+@@ -347,7 +365,10 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
+   // saved and leaves the saved copy in the state the specification gives it. `MPP` is hardwired
+   // in an M-mode-only hart and needs nothing (Privileged spec §3.1.6.1, "Privilege and Global
+   // Interrupt-Enable Stack in mstatus register", and §3.3.2, "Trap-Return Instructions").
+-  ?
++  when(mret_taken) {
++    mstatus_mie := mstatus_mpie
++    mstatus_mpie := true.B
++  }
+ 
+   // [CA26: Exercise 3.4] Where a trap goes
+   // Contract: `io.trap.handler_pc` is the address of the handler by `mtvec` (`mtvec_base` is
+@@ -355,7 +376,9 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
+   // is high and for an exception otherwise, modulo 2^32. `io.trap.interrupt` comes late in the
+   // cycle, so no arithmetic may wait for it (`HandlerPathSpec` checks it; Privileged spec §3.1.7,
+   // "Machine Trap-Vector Base-Address Register"; handout §T3.2; bootcamp 2.4 for `Cat`).
+-  io.trap.handler_pc := ?
++  val direct_pc = Cat(mtvec_base, 0.U(2.W))
++  val vector_pc = Cat((mtvec_base + irq_cause)(29, 0), 0.U(2.W))
++  io.trap.handler_pc := Mux(io.trap.interrupt && mtvec_mode === 1.U, vector_pc, direct_pc)
+ 
+   // a core's pc is always word-aligned (IALIGN is 32), it takes only an interrupt that is
+   // requested, and it raises only the exceptions of T3-02
+@@ -374,7 +397,14 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
+   // high, and what `mtval` gets). Nothing else writes these registers in such a cycle: a CSR
+   // write and an `mret` are canceled above (Privileged spec §3.1.6.1 for `mstatus`, §3.1.14
+   // `mepc`, §3.1.15 `mcause` and its Interrupt bit, §3.1.16 `mtval`; handout §T3.2).
+-  ?
++  when(trap_taken) {
++    mepc := io.trap.epc
++    mcause_interrupt := io.trap.interrupt
++    mcause_code := Mux(io.trap.interrupt, irq_cause, io.trap.cause)
++    mtval := Mux(io.trap.interrupt, 0.U, io.trap.tval)
++    mstatus_mpie := mstatus_mie
++    mstatus_mie := false.B
++  }
+ }
+ 
+ object CsrFile {
+diff --git a/4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala b/4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala
+index e2fd7eb..41ada55 100644
+--- a/4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala
++++ b/4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala
+@@ -20,7 +20,7 @@ import mycpu.csrtrap.{
+ }
+ import mycpu.rv32im.{Decode, Execute, MulDivControl, ResultSource}
+ import mycpu.singlecycle.{DecodedInst, MemoryAccess, RdSource, WriteBack}
+-import riscv.{ASel, BSel, HaltCause}
++import riscv.{ASel, AluOp, BSel, HaltCause}
+ 
+ /** What ID hands to EX: the decoded instruction, the operands read in ID, whether the fetch
+   * failed, and for the `EarlyBranch` variant the outcome of a branch or jump resolved in ID.
+@@ -32,9 +32,11 @@ class IdEx extends Bundle {
+   val m           = new MulDivControl
+   val sys         = new SystemControl
+   val serializing = Bool()
++  val xacc        = Bool()
+   val fault       = Bool()
+   val rs1_data    = UInt(32.W)
+   val rs2_data    = UInt(32.W)
++  val rs3_data    = UInt(32.W)
+   // resolved in ID (EarlyBranch only)
+   val taken      = Bool()
+   val target     = UInt(32.W)
+@@ -51,11 +53,14 @@ class ExMem extends Bundle {
+   val d           = new DecodedInst
+   val sys         = new SystemControl
+   val serializing = Bool()
++  val xacc        = Bool()
++  val forwardable = Bool()
+   val fault       = Bool()
+   val result      = UInt(32.W)
+   val addr        = UInt(32.W)
+   val store_data  = UInt(32.W)
+   val rs1_data    = UInt(32.W)
++  val rs3_data    = UInt(32.W)
+   val taken       = Bool()
+   val target      = UInt(32.W) // of a jump or branch, also a misaligned one
+   val misaligned  = Bool()     // the target of a jump or taken branch is misaligned
+@@ -133,7 +138,8 @@ class CPU(
+     resetPc: Long = MemMap.ramBase,
+     config: PipelineConfig = PipelineConfig(),
+     csrFile: () => CsrFile = () => new CsrFile(),
+-    flushUnit: () => riscv.PipelineFlush = () => new riscv.PipelineFlush
++    flushUnit: () => riscv.PipelineFlush = () => new riscv.PipelineFlush,
++    enableXacc: Boolean = false
+ ) extends Module {
+   val io = IO(new Bundle {
+     val imem   = new riscv.MemPort
+@@ -189,7 +195,22 @@ class CPU(
+ 
+   // ======== ID: the head of the fetch unit's queue
+   val head = fetch.io.deq
+-  val d    = decode.io.decoded
++  val d    = WireInit(decode.io.decoded)
++  val m    = WireInit(decode.io.m)
++  def isXacc(inst: UInt): Bool = enableXacc.B && inst(6, 0) === "h2b".U
++  val id_xacc = isXacc(head.bits.inst)
++  val id_rs3 = head.bits.inst(31, 27)
++  val uses_rs3 = id_xacc && head.bits.inst(14, 12) === 7.U
++  when(id_xacc) {
++    d.legal := true.B // Operand/encoding checks belong to the commit-stage unit.
++    d.rd_write := true.B
++    d.rd_source := RdSource.Alu
++    d.alu_op := AluOp.Add
++    d.op_a_sel := ASel.Rs1
++    d.op_b_sel := BSel.Rs2
++    m.rd_source := ResultSource.Alu
++    m.div := false.B
++  }
+   val sys  = decode.io.system
+   decode.io.inst := head.bits.inst
+   // fence.i: the pattern of T2's Zifencei entry (not a copy of it)
+@@ -200,22 +221,20 @@ class CPU(
+   val alu_kind = d.rd_write && decode.io.m.rd_source === ResultSource.Alu && !sys.csr
+   val m_kind   =
+     d.rd_write && (decode.io.m.rd_source === ResultSource.Mul || decode.io.m.rd_source === ResultSource.Div)
+-  val uses_rs1 = ((alu_kind || d.load || d.store || d.jalr) && d.op_a_sel === ASel.Rs1) || d.branch || m_kind ||
++  val uses_rs1 = id_xacc || ((alu_kind || d.load || d.store || d.jalr) && d.op_a_sel === ASel.Rs1) || d.branch || m_kind ||
+     (sys.csr && !d.funct3(2))
+-  val uses_rs2 = (alu_kind && d.op_b_sel === BSel.Rs2) || d.branch || d.store || m_kind
++  val uses_rs2 = id_xacc || (alu_kind && d.op_b_sel === BSel.Rs2) || d.branch || d.store || m_kind
+ 
+   regs.io.rs1     := d.rs1
+   regs.io.rs2     := d.rs2
+-  regs.io.dbgAddr := 0.U
++  // The existing third combinational register-file port supplies R4's rs3.
++  // With XACC disabled its address is constant and synthesis removes the port.
++  regs.io.dbgAddr := (if (enableXacc) id_rs3 else 0.U)
+   // the register file is written in WB and read in ID in the same cycle (write-through)
+-  // [CA26: Exercise 4.2] Stalls in ID, and forwarding into ID
+-  // Contract: `id_from_mem` is what ID's operands may take from EX/MEM in this variant, as the
+-  // variants table of the handout says where each variant needs a branch's operands, and what
+-  // `HazardUnit` waits for; `no_result` is a source that never matches. MEM/WB always reaches ID,
+-  // through `forwarded` (handout §T4.3).
+-  val id_from_mem = ?
++  val id_from_mem = if (early) mem_fwd else no_result
+   val id_rs1      = forwarded(d.rs1, regs.io.rs1Data, id_from_mem)
+   val id_rs2      = forwarded(d.rs2, regs.io.rs2Data, id_from_mem)
++  val id_rs3_data = if (enableXacc) forwarded(id_rs3, regs.io.dbgData, id_from_mem) else 0.U
+ 
+   // EarlyBranch: the branch decision and the target in ID, with T1's execute stage
+   // (the other variants resolve them in EX: no branch decision in ID)
+@@ -256,19 +275,16 @@ class CPU(
+   val ex_rs1 = if (variant == Variant.Stall) e.rs1_data else forwarded(e.d.rs1, e.rs1_data, mem_fwd)
+   val ex_rs2 = if (variant == Variant.Stall) e.rs2_data else forwarded(e.d.rs2, e.rs2_data, mem_fwd)
+ 
++  val ex_rs3 = if (!enableXacc) 0.U else if (variant == Variant.Stall) e.rs3_data
++    else forwarded(e.inst(31, 27), e.rs3_data, mem_fwd)
++
+   // The divider answers once, for one cycle; EX keeps the answer (`div_value`) while it cannot
+   // leave yet (an older access waits in MEM), so the division is not started a second time.
+   val div_held  = RegInit(false.B)
+   val div_value = Reg(UInt(32.W))
+ 
+-  // [CA26: Exercise 4.7] The divider in the pipeline
+-  // Contract: drive the execute stage's `valid` and `kill` (T2's `Execute`, whose header and the
+-  // divider's give the contract of both). A division is carried out once for each time its
+-  // instruction is in EX and is not canceled: an answer it got is kept above, and an instruction
+-  // that a trap removes from EX (its own interrupt, or an older instruction's exception) leaves
+-  // no division behind; it is fetched again and divides from the beginning. Mind which signals
+-  // `kill` may depend on (handout §T4.4).
+-  ?
++  execute.io.valid := active && ex.valid && !div_held && !trap && !mret_commit
++  execute.io.kill := trap || mret_commit
+   execute.io.pc       := e.pc
+   execute.io.decoded  := e.d
+   execute.io.m        := e.m
+@@ -297,6 +313,7 @@ class CPU(
+     ex_next               := ex
+     ex_next.bits.rs1_data := ex_rs1
+     ex_next.bits.rs2_data := ex_rs2
++    ex_next.bits.rs3_data := ex_rs3
+   }
+   when(trap || ex_moves) {
+     div_held := false.B
+@@ -311,11 +328,16 @@ class CPU(
+   exm.d           := e.d
+   exm.sys         := e.sys
+   exm.serializing := e.serializing
++  exm.xacc        := e.xacc
++  // Decode before the MEM register: the forwarding-to-branch path must not
++  // repeat opcode and result-kind decoding in front of the execute ALU.
++  exm.forwardable := e.d.rd_write && !e.d.load && !e.sys.csr && !e.xacc
+   exm.fault       := e.fault
+   exm.result      := Mux(e.d.rd_source === RdSource.Link, e.pc + 4.U, Mux(div_held, div_value, execute.io.result))
+   exm.addr        := execute.io.alu_result
+   exm.store_data  := ex_rs2
+   exm.rs1_data    := ex_rs1
++  exm.rs3_data    := ex_rs3
+   exm.taken       := ex_taken
+   exm.target      := ex_target
+   exm.misaligned  := ex_misaligned
+@@ -336,6 +358,31 @@ class CPU(
+   memory.io.dmem <> io.dmem
+   when(io.dmem.resp.valid)(req_sent := false.B).elsewhen(io.dmem.req.fire)(req_sent := true.B)
+ 
++  // Only the oldest instruction may change XACC context. Once accepted, its
++  // response completes before an interrupt; ordinary redirects never clear it.
++  val mem_xacc = mm.xacc
++  val xacc_done = WireDefault(true.B)
++  val xacc_result = WireDefault(0.U(32.W))
++  val xacc_illegal = WireDefault(false.B)
++  if (enableXacc) {
++    val unit = Module(new XaccUnit)
++    val issued = RegInit(false.B)
++    unit.clk := clock
++    unit.reset := reset.asBool
++    unit.flush := false.B
++    unit.req_valid := active && mem.valid && mem_xacc && !mm.fault && !take_interrupt && !issued
++    unit.req_insn := mm.inst
++    unit.req_a := mm.rs1_data
++    unit.req_b := mm.store_data
++    unit.req_c := mm.rs3_data
++    unit.resp_ready := true.B
++    when(unit.resp_valid) { issued := false.B }
++      .elsewhen(unit.req_valid && unit.req_ready) { issued := true.B }
++    xacc_done := !mem_xacc || mm.fault || unit.resp_valid
++    xacc_result := unit.resp_result
++    xacc_illegal := mem_xacc && unit.resp_valid && unit.resp_illegal
++  }
++
+   val cmd = csr.io.csr.cmd
+   cmd.valid   := mem.valid && mm.sys.csr && !take_interrupt
+   cmd.bits.op := suppressEnumCastWarning(
+@@ -355,7 +402,7 @@ class CPU(
+   causes.pc                := mm.pc
+   causes.inst              := mm.inst
+   causes.fetch_fault       := mm.fault
+-  causes.illegal           := !mm.d.legal || csr.io.csr.illegal
++  causes.illegal           := !mm.d.legal || csr.io.csr.illegal || xacc_illegal
+   causes.ecall             := mm.d.ecall
+   causes.ebreak            := mm.d.ebreak
+   causes.target_misaligned := mm.misaligned
+@@ -374,26 +421,18 @@ class CPU(
+   val oldest_pc =
+     Mux(mem.valid, mm.pc, Mux(ex.valid, e.pc, Mux(head.valid, head.bits.pc, fetch.io.expected_pc)))
+ 
+-  // [CA26: Exercise 4.6] Where an interrupt is taken
+-  // Contract: `take_interrupt` is high in the cycles in which the core takes the interrupt that
+-  // the CSR file requests (`csr.io.irq.valid`), on the oldest instruction that has not committed
+-  // (`oldest_pc`), as the "Precise traps" paragraph of this class describes it; `mem_waiting` and
+-  // `mem_mip` say whether MEM's instruction has already decided that no interrupt was due and is
+-  // still there in the next cycle (an access presented to the data port and not answered, or a WFI
+-  // that waits), and with which `mip`. A WFI that is reached with an interrupt due is preceded by
+-  // it; one that waits retires when it wakes, and the interrupt is taken after it (the WFI rules
+-  // of 3-csr-trap/README.md, "Interrupts and WFI"; Privileged spec §3.3.3; handout §T4.4).
+-  ?
+-
+-  // [CA26: Exercise 4.5] The commit stage: trap or commit
+-  // Contract: drive `completes`, `trap`, `commit` and `mem_free` (see their comments where they
+-  // are declared) for the instruction in MEM, whose exception, if it raises one, is `exception`.
+-  // MEM's instruction is over by T3's rule, WFI included (`wake` is T3's). An interrupt wins over
+-  // everything MEM's instruction would do; an exception is taken when the instruction would leave
+-  // MEM, never earlier; an instruction that traps neither commits nor goes on to WB. MEM can take
+-  // the next instruction when it is empty or its instruction leaves in this cycle, also by a trap
+-  // (handout §T4.4).
+-  ?
++  take_interrupt := active && csr.io.irq.valid && !mem_waiting
++  when(trap || completes) {
++    mem_waiting := false.B
++  }.elsewhen(mem.valid && !mem_waiting) {
++    mem_waiting := true.B
++    mem_mip := csr.io.mip
++  }
++
++  completes := mem.valid && memory.io.done && xacc_done && (!mm.sys.wfi || wake)
++  trap := take_interrupt || (completes && exception.valid)
++  commit := completes && !trap
++  mem_free := !mem.valid || completes || trap
+   mret_commit := commit && mm.sys.mret
+ 
+   csr.io.trap.interrupt := take_interrupt
+@@ -409,12 +448,12 @@ class CPU(
+   write_back.io.rd_write   := mm.d.rd_write
+   write_back.io.rd         := mm.d.rd
+   write_back.io.rd_source  := mm.d.rd_source
+-  write_back.io.alu_result := Mux(mm.sys.csr, csr.io.csr.rdata, mm.result)
++  write_back.io.alu_result := Mux(mm.sys.csr, csr.io.csr.rdata, Mux(mem_xacc, xacc_result, mm.result))
+   write_back.io.load_value := memory.io.load_value
+   write_back.io.pc_plus4   := mem_pc4
+ 
+   // what EX/MEM forwards: a result that EX computed (not a load's or a CSR's, which come in MEM)
+-  mem_fwd.valid      := mem.valid && mm.d.rd_write && !mm.d.load && !mm.sys.csr && !config.has("no-forward-mem").B
++  mem_fwd.valid      := mem.valid && mm.forwardable && !config.has("no-forward-mem").B
+   mem_fwd.bits.rd    := mm.d.rd
+   mem_fwd.bits.value := mm.result
+ 
+@@ -435,12 +474,12 @@ class CPU(
+   regs.io.wdata := wb.bits.value
+ 
+   // ======== hazards, serialization, issue (ID)
+-  def producer(valid: Bool, d: DecodedInst, s: SystemControl, waits: Bool): HazardProducer = {
++  def producer(valid: Bool, d: DecodedInst, s: SystemControl, waits: Bool, xacc: Bool): HazardProducer = {
+     val p = Wire(new HazardProducer)
+     p.valid  := valid
+     p.writes := d.rd_write
+     p.rd     := d.rd
+-    p.late   := d.load || s.csr
++    p.late   := d.load || s.csr || xacc
+     p.waits  := waits
+     p
+   }
+@@ -450,26 +489,27 @@ class CPU(
+   hazard.io.id.uses_rs1 := uses_rs1
+   hazard.io.id.uses_rs2 := uses_rs2
+   hazard.io.id.early    := early.B && (d.branch || d.jalr)
+-  hazard.io.ex          := producer(ex.valid, e.d, e.sys, false.B)
+-  hazard.io.mem         := producer(mem.valid, mm.d, mm.sys, !completes)
++  hazard.io.ex          := producer(ex.valid, e.d, e.sys, false.B, e.xacc)
++  hazard.io.mem         := producer(mem.valid, mm.d, mm.sys, !completes, mem_xacc)
++
++  val third_stall = if (enableXacc) {
++    def reads(p: HazardProducer): Bool = p.valid && p.writes && p.rd =/= 0.U && id_rs3 === p.rd
++    head.valid && uses_rs3 && HazardUnit.blocked(variant, false.B,
++      hazard.io.ex, hazard.io.mem, reads(hazard.io.ex), reads(hazard.io.mem))
++  } else false.B
++  val data_stall = hazard.io.stall || third_stall
+ 
+   val serial_wait   = Wire(Bool()) // ID's instruction waits for older ones (exercise 4.4)
+   val behind_serial = Wire(Bool()) // ID's instruction waits for an older one that serializes
+-  // [CA26: Exercise 4.4] Serializing CSR instructions, mret, wfi and fence.i
+-  // Contract: `serializing` says that the instruction in ID is one of those that the
+-  // "Serialization" paragraph of this class lists (`sys` and `fencei` decode them), and
+-  // `serial_wait` and `behind_serial` hold the instruction in ID as that paragraph describes it:
+-  // one that serializes leaves ID only once every older instruction has committed, and no
+-  // instruction leaves ID while one that serializes has not committed. The stage registers'
+-  // `serializing` fields say what EX and MEM hold; an instruction in WB has committed
+-  // (Privileged spec §2.1 for the order of CSR accesses; handout §T4.5).
+-  ?
+-  id_issue := head.valid && ex_free && !hazard.io.stall && !serial_wait && !behind_serial && !flush_id_ex
++  serializing := sys.csr || sys.mret || sys.wfi || fencei
++  serial_wait := serializing && (ex.valid || mem.valid)
++  behind_serial := (ex.valid && e.serializing) || (mem.valid && mm.serializing)
++  id_issue := head.valid && ex_free && !data_stall && !serial_wait && !behind_serial && !flush_id_ex
+   // a cycle that ID would lose to serialization anyway is not one lost to a data hazard
+   id_bubble := Mux(
+     !head.valid,
+     fetch.io.gap,
+-    Mux(hazard.io.stall && !serial_wait && !behind_serial, HpmEvents.LoadUseStall.U, HpmEvents.Other.U)
++    Mux(data_stall && !serial_wait && !behind_serial, HpmEvents.LoadUseStall.U, HpmEvents.Other.U)
+   )
+   head.ready := id_issue
+ 
+@@ -477,12 +517,14 @@ class CPU(
+   ide.pc          := head.bits.pc
+   ide.inst        := head.bits.inst
+   ide.d           := d
+-  ide.m           := decode.io.m
++  ide.m           := m
+   ide.sys         := sys
+   ide.serializing := serializing
++  ide.xacc        := id_xacc
+   ide.fault       := head.bits.fault
+   ide.rs1_data    := id_rs1
+   ide.rs2_data    := id_rs2
++  ide.rs3_data    := id_rs3_data
+   ide.taken       := id_branch.valid
+   ide.target      := id_branch.bits
+   ide.misaligned  := id_misaligned
+@@ -492,24 +534,18 @@ class CPU(
+   val id_taken  = if (early) id_issue && id_branch.valid else false.B
+   val id_fencei = Wire(Bool())     // the redirect of a fence.i (exercise 4.3)
+   val id_target = Wire(UInt(32.W)) // where a redirect from ID fetches from
+-  // [CA26: Exercise 4.3] Flushes and redirects, FENCE.I included
+-  // Contract: `id_fencei` is high in the cycle in which the fence.i in ID may make the fetch unit
+-  // start again, and `id_target` is where ID's redirect fetches from, for a fence.i and for a
+-  // branch or jump resolved in ID (`id_branch`). By then every older store must have completed,
+-  // which the serialization of exercise 4.4 provides, and what the fetch unit holds or has
+-  // requested may be stale: the instructions after the fence.i are fetched again (Unprivileged
+-  // spec, "Zifencei"; T4-07; handout §T4.7).
+-  ?
++  id_fencei := id_issue && fencei
++  id_target := Mux(fencei, head.bits.pc + 4.U, id_branch.bits)
+   val halt        = trap || mret_commit // every younger instruction is canceled
+   val id_redirect = Wire(Bool())        // ID redirects the fetch unit: a branch resolved there, or a fence.i
+-  // [CA26: Exercise 4.3] Flushes and redirects, FENCE.I included
+-  // Contract: connect the bootcamp's `PipelineFlush` (5.6) and drive `flush_id_ex`, `flush_ex_mem`
+-  // (EX, MEM get a bubble in place of the instruction before), `id_redirect` and the fetch unit's
+-  // redirect, which also drops what the fetch unit holds and has requested. A trap or mret in
+-  // MEM, a taken branch or jump in EX, one resolved in ID and a fence.i each cancel exactly the
+-  // instructions younger than themselves, wherever those are, and the fetch goes on from the new
+-  // address (`id_target` for ID's). An older stage's redirect wins (handout §T4.4).
+-  ?
++  flush.io.redirect := ex_redirect
++  flush.io.halt := halt
++  flush_id_ex := flush.io.flushIdEx
++  flush_ex_mem := flush.io.flushExMem
++  id_redirect := id_taken || id_fencei
++  fetch.io.redirect.valid := flush.io.flushIfId || id_redirect
++  fetch.io.redirect.bits := Mux(trap, csr.io.trap.handler_pc,
++    Mux(mret_commit, csr.io.mret.pc, Mux(ex_redirect, ex_target, id_target)))
+ 
+   // ======== the counters' view of the cycle (T3-04)
+   val status = classifier.io.status
+diff --git a/4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala b/4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala
+index a0ae28b..ff51a8e 100644
+--- a/4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala
++++ b/4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala
+@@ -76,17 +76,25 @@ class Fetch(resetPc: Long, depth: Int) extends Module {
+   val keep      = Wire(Bool())            // the response of this cycle goes into the queue
+   val in_flight = Wire(UInt(countBits.W)) // requests in flight after this cycle
+ 
+-  // [CA26: Exercise 4.8] A fetch unit for a memory of any latency
+-  // Contract: drive `req.valid` and `keep`, and update `pc`, `expected_pc`, `outstanding` and
+-  // `dropping`, so that the unit keeps the rules of this class's comment: the number of
+-  // instructions requested and not yet handed to ID never exceeds `depth` (`queue.io.count` is
+-  // the queue's part of it), a request is never made from a combinational function of the
+-  // response port, and after a redirect exactly the responses of the requests accepted up to and
+-  // including that cycle are dropped, whenever they arrive. Responses come in the order of the
+-  // requests (handout §T4.6; bootcamp 2.6 for `Decoupled`).
+-  ?
++  req.valid := io.active && (outstanding +& queue.io.count) < depth.U
++  in_flight := outstanding + req.fire.asUInt - resp.valid.asUInt
++  outstanding := in_flight
++  val arrival = io.active && resp.valid && dropping === 0.U
++  keep := arrival && !flush
++  when(flush) {
++    pc := io.redirect.bits
++    expected_pc := io.redirect.bits
++    dropping := in_flight
++  }.otherwise {
++    when(req.fire) { pc := pc + 4.U }
++    when(keep) { expected_pc := expected_pc + 4.U }
++    when(resp.valid && dropping =/= 0.U) { dropping := dropping - 1.U }
++  }
+ 
+-  queue.io.enq.valid      := keep
++  // Queue.flush resets its pointers/count even if an old-path word is written
++  // in this cycle. Gating RAM write-enable with redirect would unnecessarily
++  // put the MEM bypass, EX branch, and fetch RAM on one combinational path.
++  queue.io.enq.valid      := arrival
+   queue.io.enq.bits.pc    := expected_pc
+   queue.io.enq.bits.fault := resp.bits.error
+   queue.io.enq.bits.inst  := Mux(resp.bits.error, 0.U, resp.bits.rdata)
+diff --git a/4-pipeline/src/main/scala/mycpu/pipeline/Hazard.scala b/4-pipeline/src/main/scala/mycpu/pipeline/Hazard.scala
+index f4bfa2f..a8e71ed 100644
+--- a/4-pipeline/src/main/scala/mycpu/pipeline/Hazard.scala
++++ b/4-pipeline/src/main/scala/mycpu/pipeline/Hazard.scala
+@@ -74,5 +74,21 @@ class HazardUnit(variant: Variant) extends RawModule {
+   // ahead of the consumer, the producer in MEM two. It must not stall for an operand that the
+   // variant can forward in time, since the stall counts of `HazardSpec` are exact. `reads(p)` says
+   // that the instruction depends on producer `p` (bootcamp 5.7, `Forward`; handout §T4.2).
+-  ?
++  forward := HazardUnit.blocked(Variant.Forward, false.B,
++    io.ex, io.mem, reads(io.ex), reads(io.mem))
++  io.stall := io.id.valid && HazardUnit.blocked(variant, io.id.early,
++    io.ex, io.mem, reads(io.ex), reads(io.mem))
++}
++
++object HazardUnit {
++  /** Availability rule shared by the ordinary operands and XACC's R4 operand. */
++  def blocked(variant: Variant, early: Bool, ex: HazardProducer, mem: HazardProducer,
++      readsEx: Bool, readsMem: Bool): Bool = {
++    val forward = (readsEx && ex.late) || (readsMem && mem.late && mem.waits)
++    variant match {
++      case Variant.Stall => readsEx || readsMem
++      case Variant.Forward => forward
++      case Variant.EarlyBranch => Mux(early, readsEx || (readsMem && mem.late), forward)
++    }
++  }
+ }
+diff --git a/4-pipeline/src/main/scala/mycpu/pipeline/Stage.scala b/4-pipeline/src/main/scala/mycpu/pipeline/Stage.scala
+index 8f59581..93541d4 100644
+--- a/4-pipeline/src/main/scala/mycpu/pipeline/Stage.scala
++++ b/4-pipeline/src/main/scala/mycpu/pipeline/Stage.scala
+@@ -60,7 +60,10 @@ object Stage {
+     // what a stall and a cancellation that meet require (work it out in handout §T4.1; `StageSpec`
+     // checks it). A flush bubble is counted as a flush (its `bubble` is `flushEvent`). `bits` of
+     // a bubble mean nothing (bootcamp 5.6, `Stage`).
+-    ?
++    when(flush) {
++      r.valid := false.B
++      r.bubble := flushEvent
++    }.elsewhen(enable) { r := next }
+     r
+   }
+ }

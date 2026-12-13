@@ -5,33 +5,18 @@
  */
 #include "xc_verify_adaptive.h"
 #include "xc_acc.h"
-#if defined(XCAL_CVFPU_STREAM)
-#include "xc_fma.h"
-#endif
+#include "xc_math.h"
 static int finite_value(double x) {
     return (xc_double_bits(x) & UINT64_C(0x7ff0000000000000)) != UINT64_C(0x7ff0000000000000);
 }
 static double absolute_value(double x) {
     return xc_bits_double(xc_double_bits(x) & UINT64_C(0x7fffffffffffffff));
 }
-static int zero_value(double x) {
-#if defined(XCAL_CVFPU_STREAM)
-    return (xc_double_bits(x) & UINT64_C(0x7fffffffffffffff)) == 0;
-#else
-    return x == 0;
-#endif
-}
+static int zero_value(double x) { return (xc_double_bits(x) & UINT64_C(0x7fffffffffffffff)) == 0; }
 /* Positive binary64 encodings have the same order as their values. These
  * comparisons apply only to nonnegative bounds (never NaNs), and avoid a
  * scalar floating-point transaction on the integer-ABI accelerator target. */
-static int greater_bound(double x, double y) {
-#if defined(XCAL_CVFPU_STREAM)
-    return xc_double_bits(x) > xc_double_bits(y);
-#else
-    /* Ordinary FP instruction targets need no peripheral transaction. */
-    return x > y;
-#endif
-}
+static int greater_bound(double x, double y) { return xc_double_bits(x) > xc_double_bits(y); }
 static double upward(double x) {
     uint64_t u = xc_double_bits(x);
     return xc_bits_double(u + 1);
@@ -39,23 +24,16 @@ static double upward(double x) {
 static double row_sum(const xc_csr_matrix *a, const double *b, const double *x, size_t i,
                       int positive) {
     double sum = positive ? absolute_value(b[i]) : b[i];
-#if defined(XCAL_CVFPU_STREAM)
-    xc_fma_set(xc_double_bits(sum));
-#endif
     for (size_t k = a->row[i]; k < a->row[i + 1]; ++k) {
         double v = positive ? absolute_value(a->value[k]) : -a->value[k];
         double y = positive ? absolute_value(x[a->column[k]]) : x[a->column[k]];
-#if defined(XCAL_CVFPU_STREAM)
-        xc_fma_product(xc_double_bits(v), xc_double_bits(y));
-#else
+#if defined(__riscv_flen) && __riscv_flen >= 64
         sum = __builtin_fma(v, y, sum);
+#else
+        sum = xc_fma(v, y, sum);
 #endif
     }
-#if defined(XCAL_CVFPU_STREAM)
-    return xc_bits_double(xc_fma_read());
-#else
     return sum;
-#endif
 }
 enum xc_status xc_verify_solution_adaptive(const xc_csr_matrix *a, const double *b, const double *x,
                                            double threshold, xc_solution_certificate *out,
@@ -123,9 +101,6 @@ enum xc_status xc_verify_solution_adaptive(const xc_csr_matrix *a, const double 
             goto fallback;
         bound = upward(bound);
         if (greater_bound(bound, threshold)) {
-#if defined(XCAL_DISABLE_TIGHTER_BOUND)
-            goto fallback;
-#else
             /* |Dhat-D| <= error, so round(Dhat-error) downward is a valid
              * tighter lower bound. No new dot product or storage is needed. */
             double tighter = denominator - error;
@@ -138,7 +113,6 @@ enum xc_status xc_verify_solution_adaptive(const xc_csr_matrix *a, const double 
             bound = upward(bound);
             if (greater_bound(bound, threshold))
                 goto fallback;
-#endif
         }
         if (greater_bound(numerator, out->residual_inf_upper))
             out->residual_inf_upper = numerator;

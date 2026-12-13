@@ -71,6 +71,16 @@ jobs:
       - name: Check the complete primary QUADPACK corpus and oscillatory regressions
         working-directory: xcal
         run: /tmp/xcal-oracles/bin/python tools/test_public_modes.py --exe build/ci/xcal --split-exe build/ci/split-integral --output build/ci/public-modes.json
+      - name: Check public integration and root families
+        working-directory: xcal
+        run: |
+          /tmp/xcal-oracles/bin/python tools/test_integrals.py --exe build/ci/xcal --pieces build/ci/piecewise-integral --output build/ci/integrals.json
+          /tmp/xcal-oracles/bin/python tools/test_roots.py --exe build/ci/xcal --output build/ci/roots.json
+      - name: Check fused arithmetic and adaptive certification
+        working-directory: xcal
+        run: |
+          ${{ matrix.compiler }} -std=c11 -O2 -ffp-contract=off -fno-fast-math -Iinclude tests/test_adaptive_contract.c build/ci/libxcal.a -lm -o build/ci/adaptive-contract
+          build/ci/adaptive-contract
       - name: Build with memory and undefined-behavior checks
         if: ${{ !cancelled() }}
         run: |

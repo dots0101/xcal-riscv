@@ -1,19 +1,44 @@
 # Instructor email draft
 
-Subject: Xcal: certified RV32IM calculus with 94.0% less code/data than FLINT and shared XACC acceleration
+Subject: Xcal on MyCPU T4: 4.01× over matched exact software, with 85.38% less logic than parallel hardware
 
 Dear Professor Huang,
 
-The integration client for my native RV32IM calculus library uses 94.02% less linked code and initialized data than FLINT 3.6.0 (412,680 versus 6,900,892 bytes), and at 512 bits FLINT needs 4.86 times as many cold-process instructions by geometric mean across 63 fixed public Genz/FLINT problems. Both implementations meet every 128- and 512-bit enclosure contract. Matched whole-library LTO preserves a 94.54% space reduction and a 4.84 cold instruction ratio. Reusing the exact accumulator also reduces complete-CPU cycles by 21.08% for a 1024-bit root and 13.52% for a 512-bit Gaussian integral, with identical output bounds.
+On a complete public 1,138-unknown power-network solve, my MyCPU T4 extension
+is 4.01× faster than the strongest tested xsum/TwoProduct software adaptation,
+and 3.53× faster than Xcal's own software, with identical complete outputs. Against a public
+parallel exact accumulator installed in the same T4, the complete CPU uses
+85.38% fewer ECP5 logic cells for 1.74% more solve cycles. The extended T4
+uses 12,494 logic cells and routes above 25 MHz in three seeds; the parallel
+configuration requires 85,453 and exceeds the selected ECP5's capacity.
 
-Xcal provides function values, derivatives, finite and improper integrals, Cauchy principal values and bracketed roots through one native C API. The arithmetic executes on RV32IM. Its CUSTOM-1 and course-compatible Chisel/AXI backend decomposes large integers into exact 53-bit pieces; scaling them by 2^-1074 aligns the complete product with the accumulator and removes shifted readback. All 17,160 rectangular/square/pattern product tests pass on the actual AXI RTL.
+Xcal provides enclosed expression evaluation, derivatives, finite and improper
+integrals, Cauchy principal values and bracketed roots through one C library.
+Its XACC unit shares a 53×53 multiplier between full-range exact binary64
+reductions and arbitrary-precision integer products. The implementation
+extends the course T4 pipeline, including operand forwarding, stalls,
+interrupts and context preservation. Software optimizations and the additional
+hardware benefit are measured separately on that same CPU.
 
-One application connects the whole stack: enclosed heat-source integrals become CSR loads, and a shared solver combines load uncertainty with an exact residual to bound the final temperature error. The installed API runs this pipeline through 4,095 unknowns on host, RV32 software and AXI RTL. The same sparse core completely solves four public power, thermal, structural and circuit systems, up to 150,102 unknowns, on both RV32 backends. Every target starts from zero, constructs its preconditioner and writes a complete solution that agrees bit for bit with the host result.
+The complete applications also solve four public power, thermal, structural
+and circuit systems, up to 150,102 unknowns, on official rv32emu with the actual
+Chisel/AXI unit. Preconditioning, iteration, refinement and certification all
+execute on RISC-V. Every solution component is retained and every matrix row
+is independently checked with exact rational arithmetic. A heat-source example
+connects enclosed integrals to sparse loads and a final discrete error bound.
 
-The English report derives the error bounds and operation counts, publishes every public benchmark result, and explains FLINT's repeated-call advantage. Both implementations use the same RV32 compiler and runner; FLINT receives per-case precision tuning, and cold, repeated, memory and complete-CPU results are reported separately. Source-bound evidence, reproducible commands, GCC/Clang CI and the development log accompany the implementation. AI assistance and upstream work are attributed in the report.
+The public evaluation includes fixed Genz/FLINT cases, compiled analytic FLINT
+competitors, all 57 Burkardt TEST_INT problems, QUADPACK examples and 154
+original TOMS748 root instances. Exact-software comparisons include public
+xsum with error-free products and four expansion choices. The English report
+derives the arithmetic and architectural mechanisms, credits prior work and
+publishes complete results, source-bound evidence and reproduction commands.
 
 - [Source and quick start](https://github.com/dots0101/xcal-riscv)
-- [English report and public comparison](https://github.com/dots0101/xcal-riscv/blob/main/docs/REPORT.md)
+- [English report](https://github.com/dots0101/xcal-riscv/blob/main/docs/REPORT.md)
+- [Public comparison](https://github.com/dots0101/xcal-riscv/blob/main/docs/PUBLIC_BENCHMARK.md)
 - [中文導讀](https://github.com/dots0101/xcal-riscv/blob/main/docs/CURRENT_GUIDE_ZH_TW.md)
 
-May I register Xcal as my final project for the 2026 computer-architecture course? I will prepare the personal presentation and defense around these implementations and experiments.
+May I register Xcal as my final project for the 2026 computer-architecture
+course? I will prepare the personal presentation and defense around these
+implementations and experiments.

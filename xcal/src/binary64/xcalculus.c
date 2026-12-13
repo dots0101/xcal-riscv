@@ -421,33 +421,3 @@ double xc_li_derivative(double x, void *unused) {
     (void)unused;
     return 1 / xc_log(x);
 }
-void xcal_poly_value_derivative(const int32_t *c, size_t n, int32_t x, unsigned fmt, int32_t *v,
-                                int32_t *d) {
-    int32_t p = 0, dp = 0;
-    if (n) {
-        p = c[0];
-        for (size_t i = 1; i < n; ++i) {
-            dp = xcal_mac(dp, x, p, fmt);
-            p = xcal_mac(p, x, c[i], fmt);
-        }
-    }
-    *v = p;
-    *d = dp;
-}
-enum xc_status xcal_integrate_samples(const int32_t *x, const int32_t *y, size_t n, unsigned fmt,
-                                      int64_t *out) {
-    if (!x || !y || !out || n < 2 || fmt > 3)
-        return XC_BAD_ARGUMENT;
-    int64_t sum = 0;
-    for (size_t i = 1; i < n; ++i) {
-        int64_t delta = (int64_t)x[i] - x[i - 1];
-        if (delta < INT32_MIN || delta > INT32_MAX)
-            return XC_DOMAIN;
-        int32_t area = xcal_trap(y[i - 1], y[i], (int32_t)delta, fmt);
-        if ((area > 0 && sum > INT64_MAX - area) || (area < 0 && sum < INT64_MIN - area))
-            return XC_CAPACITY;
-        sum += area;
-    }
-    *out = sum;
-    return XC_OK;
-}

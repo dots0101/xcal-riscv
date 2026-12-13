@@ -5,8 +5,15 @@
  */
 #include "xc_mp_acc.h"
 #include "xc_acc.h"
+#include "xc_limb_square.h"
 #ifdef XCAL_MP_ACC_MMIO
 #include "xc_acc_mmio.h"
+#endif
+#ifndef XCAL_MP_ACC_SQUARE_CHUNKS
+#define XCAL_MP_ACC_SQUARE_CHUNKS 13
+#endif
+#ifndef XCAL_MP_ACC_PRODUCT_CHUNKS
+#define XCAL_MP_ACC_PRODUCT_CHUNKS 16
 #endif
 
 static uint64_t chunk(const uint32_t *a, uint32_t n, unsigned first) {
@@ -62,8 +69,8 @@ static inline void product_left(product_backend *device, uint64_t bits) {
     PRODUCT_DEVICE.registers[3] = (uint32_t)(bits >> 32);
 #elif defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
     (void)device;
-    __asm__ volatile(".insn r 0x2b,1,0,x0,%0,%1" ::"r"((uint32_t)bits), "r"((uint32_t)(bits >> 32))
-                     : "memory");
+    __asm__ volatile(".insn r 0x2b,1,0,x0,%0,%1" ::"r"((uint32_t)bits),
+                     "r"((uint32_t)(bits >> 32)));
 #else
     device->left = bits;
 #endif
@@ -76,8 +83,8 @@ static inline void product_right(product_backend *device, uint64_t bits) {
     xc_mmio_command(PRODUCT_DEVICE, 1);
 #elif defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
     (void)device;
-    __asm__ volatile(".insn r 0x2b,2,0,x0,%0,%1" ::"r"((uint32_t)bits), "r"((uint32_t)(bits >> 32))
-                     : "memory");
+    __asm__ volatile(".insn r 0x2b,2,0,x0,%0,%1" ::"r"((uint32_t)bits),
+                     "r"((uint32_t)(bits >> 32)));
 #else
     xc_acc_product_bits(&device->sum, device->left, bits);
 #endif
@@ -101,8 +108,12 @@ static uint64_t twice(uint64_t positive) {
      * exponent by one. Their largest possible exponent is only 1005. */
     return positive >> 52 ? positive + (UINT64_C(1) << 52) : positive << 1;
 }
-void xc_mp_acc_product(uint32_t *result, const uint32_t *a, uint32_t an, const uint32_t *b,
-                       uint32_t bn) {
+/* Keep packing storage off the short-product path's stack. */
+#if defined(__GNUC__)
+__attribute__((noinline))
+#endif
+static void
+product_chunks(uint32_t *result, const uint32_t *a, uint32_t an, const uint32_t *b, uint32_t bn) {
     uint64_t x[40], separate_y[40];
     int square = a == b && an == bn;
     uint64_t *y = square ? x : separate_y;
@@ -131,4 +142,64 @@ void xc_mp_acc_product(uint32_t *result, const uint32_t *a, uint32_t an, const u
     }
     for (unsigned i = 0; i < an + bn; ++i)
         result[i] = product_word(&device, i);
+}
+
+#if defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
+/* The same triangular identity as xc_limb_square, with each off-diagonal
+ * row computed by the multiply/add/carry stream. The O(n) diagonal pass uses
+ * ordinary MUL/MULHU: restarting and reading the carry for isolated products
+ * would erase the streaming instruction's advantage. */
+static void product_square(uint32_t *r, const uint32_t *a, unsigned n) {
+    r[0] = 0;
+    r[1] = xc_acc_hw_imac_start(a[0], a[1], 0);
+    for (unsigned j = 2; j < n; ++j)
+        r[j] = xc_acc_hw_imac(a[0], a[j], 0);
+    r[n] = xc_acc_hw_get(XC_ACC_CARRY_INDEX);
+    r[2 * n - 1] = 0;
+    for (unsigned i = 1; i + 1 < n; ++i) {
+        unsigned j = i + 1;
+        r[i + j] = xc_acc_hw_imac_start(a[i], a[j], r[i + j]);
+        for (++j; j < n; ++j)
+            r[i + j] = xc_acc_hw_imac(a[i], a[j], r[i + j]);
+        r[i + n] = xc_acc_hw_get(XC_ACC_CARRY_INDEX);
+    }
+    xc_limb_square_finish(r, a, n);
+}
+#endif
+
+void xc_mp_acc_product(uint32_t *result, const uint32_t *a, uint32_t an, const uint32_t *b,
+                       uint32_t bn) {
+#if defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
+    unsigned chunk_threshold =
+        a == b && an == bn ? XCAL_MP_ACC_SQUARE_CHUNKS : XCAL_MP_ACC_PRODUCT_CHUNKS;
+    if (an < chunk_threshold || bn < chunk_threshold) {
+        if (a == b && an == bn && an >= 8) {
+            product_square(result, a, an);
+            return;
+        }
+        /* Put the shorter operand outside: the cross products are unchanged,
+         * but fewer rows need a carry read. The first row initializes the
+         * output; later rows only read words already written by an older row. */
+        if (an > bn) {
+            const uint32_t *swap = a;
+            a = b;
+            b = swap;
+            unsigned count = an;
+            an = bn;
+            bn = count;
+        }
+        result[0] = xc_acc_hw_imac_start(a[0], b[0], 0);
+        for (unsigned j = 1; j < bn; ++j)
+            result[j] = xc_acc_hw_imac(a[0], b[j], 0);
+        result[bn] = xc_acc_hw_get(XC_ACC_CARRY_INDEX);
+        for (unsigned i = 1; i < an; ++i) {
+            result[i] = xc_acc_hw_imac_start(a[i], b[0], result[i]);
+            for (unsigned j = 1; j < bn; ++j)
+                result[i + j] = xc_acc_hw_imac(a[i], b[j], result[i + j]);
+            result[i + bn] = xc_acc_hw_get(XC_ACC_CARRY_INDEX);
+        }
+        return;
+    }
+#endif
+    product_chunks(result, a, an, b, bn);
 }

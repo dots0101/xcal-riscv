@@ -15,7 +15,9 @@ enum {
     EX_ROOTN,
     EX_CBRT,
     EX_SINC,
-    EX_EXPREL
+    EX_EXPREL,
+    EX_ERF,       /* Private Gaussian primitive; evaluated at endpoints only. */
+    EX_XLOG_POWER /* Continuous endpoint value x*log(x)^n, n a positive integer. */
 };
 typedef struct {
     int operation, left, right, constant, degree;
@@ -33,14 +35,21 @@ struct xc_expression {
     limb_t ball_precision;
     void *analytic_values;
     int analytic_constants_valid;
+    struct xc_expression *primitive;
+    struct xc_expression *primitive_domain;
+    int primitive_attempted;
 };
 int xc_expression_point(xc_mp_context *context, xc_mp_interval *result, const xc_mp_interval *x,
                         limb_t bits, xc_expression *expression);
 void xc_expression_point_clear(xc_expression *expression);
 void xc_expression_analytic_clear(xc_expression *expression);
+/* A cached elementary primitive, or NULL when the rule set cannot prove one. */
+xc_expression *xc_expression_primitive(xc_expression *expression);
 xc_expression *xc_expression_symmetric_pair(const xc_expression *source);
 /* 0 even, 1 odd, -1 unproved. Parity does not establish domain/convergence. */
 int xc_expression_parity(const xc_expression *source);
+/* A log(x) or log(1-x) factor needing an improper endpoint after mapping. */
+int xc_expression_endpoint_log(const xc_expression *source);
 xc_expression *xc_expression_weighted_piece(const xc_expression *source, int numerator,
                                             unsigned denominator, int other_numerator,
                                             unsigned other_denominator, int right, int split,

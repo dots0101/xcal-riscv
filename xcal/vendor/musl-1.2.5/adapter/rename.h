@@ -46,6 +46,7 @@
 #define fmax xc_fmax
 #define fmin xc_fmin
 #define fdim xc_fdim
+#define fma xc_private_fma
 #define __sin xc_private_sin
 #define __cos xc_private_cos
 #define __tan xc_private_tan

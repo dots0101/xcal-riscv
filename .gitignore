@@ -4,5 +4,6 @@ __pycache__/
 .venv/
 /xcal/integrations/mycpu/target/
 /xcal/integrations/mycpu/project/target/
+/xcal/integrations/mycpu/project/project/
 /xcal/integrations/mycpu/build/
 /xcal/results/replay/

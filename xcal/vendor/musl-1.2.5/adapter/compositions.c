@@ -7,6 +7,16 @@
 #include <math.h>
 #include "xc_math.h"
 
+double xc_fma(double x, double y, double z)
+{
+    /* With a zero addend and nonzero operands, the product is the only
+     * rounding. Preserve its sign when a tiny negative product rounds to
+     * -0; adding +0 afterward would incorrectly change it to +0. Keep the
+     * upstream path for actual zero products, whose two zero signs matter. */
+    if (z == 0.0 && x != 0.0 && y != 0.0) return x*y;
+    return xc_private_fma(x, y, z);
+}
+
 double xc_rootn(double x, int32_t n)
 {
     if (n == 0) return NAN;

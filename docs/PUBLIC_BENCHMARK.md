@@ -1,204 +1,195 @@
-# Public evaluation protocol
+# Public benchmarks and comparison contracts
 
-The performance claim uses the fixed Genz/FLINT corpus below. Separate
-public correctness suites cover singular integration and engineering data.
-Their pass counts are kept separate from speed and size comparisons.
+The release combines three experiments: numerical correctness on public
+problems, software performance on a fixed RV32 corpus, and additional hardware
+benefit on the same MyCPU T4. Each experiment retains its complete case list,
+inputs, outputs, executable hashes and raw counters.
 
-The corpus is fixed in [`public_calculus.json`](../xcal/data/public_calculus.json)
-before running this comparison. Its 63 cases have two independent origins:
+## Numerical coverage
 
-* All six Genz families, restricted to one real variable on [0,1]. Each family
-  uses every combination of c = 1, 8, 64 and w = 1/64, 1/2, 63/64: 54 cases.
-  These cover oscillation, narrow peaks, a corner peak, a Gaussian, a derivative
-  discontinuity and a value discontinuity. Both implementations receive the
-  known breakpoint w for the last two families.
-* All finite, smooth, real, elementary-function cases in FLINT 3.6.0's
-  `examples/integrals.c`: IDs 0, 1, 4, 10, 12, 13, 15, 31 and 32. The manifest
-  also lists all 39 upstream cases and their mathematical categories. Case 32
-  follows the upstream callback, `sin((.001+(1-x)^2)^(-3/2))`; the upstream
-  description has misplaced parentheses.
-
-This is a one-dimensional high-precision adaptation of public problems.
-The nine FLINT cases form the finite, smooth, real elementary category of its
-39-case suite. Improper integrals, roots, derivatives and principal values
-have separate functional tests. The performance comparison concerns integration
-over the stated finite-domain corpus.
-
-Each case runs at 128 and 512 relative bits. Success requires a finite real
-enclosure whose **full width** is at most 2^-bits times the smaller endpoint
-magnitude. Zero-straddling nonzero-width enclosures fail this relative contract.
-Output is checked against an independently computed tighter enclosure. Every
-case, precision, failure and timeout remains in the results.
-
-Both libraries use RV32IM/ILP32, the same compiler, optimization options,
-newlib, heap instrumentation and rv32emu. Each invocation has a 1,800-second
-timeout; Xcal has at most 4,096 panels. FLINT uses its heap-based adaptive
-integrator and its public default limits. These algorithm-specific limits are
-reported separately; they are not asserted to represent equal amounts of work.
-Timed-out runs have no instruction ranking. Timing ranks use retired target
-instructions, not host wall time or RTL cycles.
-
-Cold cost includes one complete process, expression/context construction,
-integration, decimal output and cleanup. Repeated cost is the difference
-between otherwise identical three-call and one-call processes divided by two.
-FLINT is tuned independently for each case and precision over guard bits
-4 through 16, 32 and 64. The valid candidate with the lowest cold instruction
-count is selected; repeated calls use that same precision. Tuning cost is
-excluded and all candidates are retained.
-
-The results give coverage, cold instructions, repeated instructions, linked
-code/data and peak heap. Win counts and geometric means use the common
-successful set; failures remain listed separately. Family tables and a second
-overall table with duplicate corner-peak functions counted once show how case
-weighting affects the result. Sources, executable hashes, raw outputs and the
-corpus hash accompany the measurements.
-
-Sources: [Genz TESTPACK](https://people.math.sc.edu/Burkardt/c_src/testpack/testpack.html),
-[Genz definitions](https://www.sfu.ca/~ssurjano/integration.html),
-[FLINT 3.6.0 examples](https://github.com/flintlib/flint/blob/v3.6.0/examples/integrals.c).
-
-## Public coverage outside the performance corpus
-
-[`quadpack.json`](../xcal/data/quadpack.json) fixes all nine primary problems
-in the upstream QUADPACK test module at commit
-`ab42d50794280a8e7996f2ee4cda1f8753dfde5b`: QAG, QAGI, QAGP, QAGS, QAWC,
-QAWF, QAWO, QAWS and QNG. Every problem runs at 128 and 512 bits on host,
-standard RV32IM and the AXI backend. Thirty-four additional cases cover four
-sine/cosine products, equal carrier frequencies, a constant-power analytic
-disk, twelve rational-weight combinations, their ordinary-expression
-counterparts and four parity reductions: 86 checks per backend, 258 total.
-
-The target result must contain an independent tighter analytic enclosure
-and meet both absolute and relative full-width conditions. References use
-Beta/1F1/2F1, Bessel J0 and exponential-integral identities in host FLINT;
-they are never linked into the target. The rounded decimal values in the
-upstream tests are insufficient for this contract. For example, QAWF is
-`sqrt(29*pi)-sqrt(21*pi)`, and QAWS is `pi*sin(5)*J0(5)`.
-
-QAGP supplies its two interior singularities. The C example splits at those
-points and their midpoint, then supplies regular factors and rational
-exponents to `xc_expression_integrate_weighted_enclosed`. That shared API
-derives the power substitution, incorporates the Jacobian, integrates and
-sums the pieces on the target. The caller supplies interior singularities;
-the library performs the endpoint regularization. The additional weight
-cases vary both endpoints, reduced/unreduced exponents, polynomial factors
-and exponential or oscillatory regular factors. Their independent identity
-is `integral x^(a-1)(1-x)^(b-1) exp(z*x) dx = B(a,b) 1F1(a;a+b;z)`.
-
-The supporting RV32 comparison also times QAWS against FLINT using two
-regularizations: equal-weight power substitutions and the Chebyshev
-substitution `x=(1-cos(pi*u))/2`. Both libraries receive the transformed
-integrand; Xcal additionally exercises automatic extraction from the original
-QAWS expression. The Bessel identity supplies only the independent oracle.
-The two parameterizations represent one problem, separate from the 63-case
-finite corpus, and FLINT receives the same work-precision tuning as before.
-
-The QUADPACK results establish supported modes and certified answers; no
-QUADPACK speedup is claimed. Its ordinary adaptive error estimate has a
-different contract from a rigorous full-width enclosure. FLINT/Arb's
-[rigorous arbitrary-precision integrator](https://arxiv.org/abs/1802.07942)
-is the matched performance comparator. MPFI provides
-[interval arithmetic over MPFR](https://doc.sagemath.org/html/en/reference/spkg/mpfi.html);
-using it as an integration competitor would also require specifying and
-implementing an integration/remainder algorithm.
-
-| Public source | Measured coverage | Outside the present measurement |
+| Suite | Coverage | Independent check |
 |---|---|---|
-| Genz TESTPACK | All six families on the fixed 1D parameter grid | Multidimensional cubature and additional random parameter populations |
-| FLINT 3.6.0 integration examples | All nine finite, smooth, real elementary cases | The other 30 cases, classified in the manifest; many require complex paths or special functions |
-| QUADPACK pinned test module | All nine primary routine problems | Additional Bailey/Catalan examples later in that module |
-| SuiteSparse | 1138_bus, thermal1, bcsstk18 and G2_circuit; complete rows | The rest of the collection; nonsymmetric systems require a solver other than PCG |
-| [Burkardt TEST_INT](https://people.sc.fsu.edu/~jburkardt/c_src/test_int/test_int.html) | No result claimed for its separate 57-problem corpus | Whole corpus |
-| [Boost TOMS 748 tests](https://github.com/boostorg/math/blob/develop/test/test_toms748_solve.cpp) | Root regressions use analytic references in the current native suite | No performance comparison against the complete Boost root suite |
+| Functional API | 386 runs per backend, including 22 rejected inputs; 128/256/512 bits | FLINT enclosures, exact rationals and output-width checks |
+| Burkardt TEST_INT | All 57 mathematical problems at published default parameters | Analytic FLINT values or independent complex-ball quadrature |
+| Additional integrals | 11 QUADPACK Bailey/Catalan cases, 5 logarithmic endpoint regressions, 6 oscillatory moments, 8 rational Mellin and 10 finite-carrier regressions | Independent FLINT bounds |
+| Primary QUADPACK and oscillatory modes | 43 cases at 128 and 512 bits | Independent enclosed references |
+| TOMS748 | 15 original problem families, all 154 parameter/bracket instances | Independent high-precision bisection |
+| Heat-source pipeline | Six complete integration/load/solve/certificate runs per backend | Exact operator bound and independent source reference |
+| SuiteSparse | Four complete systems, including power, thermal, structural and circuit matrices | Every CSR row checked with Python Fraction |
+| FMA | 11,331 edge, random and cancellation triples on T4 | Exact binary64 product-plus-sum oracle |
 
-This inventory defines the sampling population for every conclusion. The
-63-case speed/size result cannot be extended to all public integration
-problems, and the root interface carries no fastest-root-solver claim.
-The [application table](REPORT.md#applications-and-public-data) lists all
-four complete matrix solves on both RV32 backends, their instruction counts,
-and the separate full-row residual checks.
+Host, standard T4, T4+XACC and official rv32emu+AXI run the same calculus
+interfaces. The 97-integral and 154-root suites run at 128/512 bits on host
+and AXI, and 128 bits on both clocked T4 configurations. Functional and primary
+QUADPACK tests retain their additional precisions on all four backends.
+The six integral negative controls include ordinary TEST_INT 52 across its
+pole, log(x)/x, its right-end analogue, cos(x)/x, sin(x)^2/x and
+cos(x)^2/sqrt(x) on the relevant improper intervals.
 
-## Comparator refinement before the final replay
+### Source interpretation
 
-The preliminary run found that FLINT case 32 could return convergence with
-full relative width about 1.57 times the required bound. The final wrapper
-therefore tries a relative goal margin of 2 bits first, then 4 and 8 if none
-of the 15 working-precision candidates meets the output contract. Every tried
-candidate remains recorded. Selected cold and repeated executions run directly
-with the chosen goal and precision; failed tuning is excluded from their cost.
-The corpus, acceptance condition and resource limits remain unchanged.
+[Burkardt TEST_INT](https://people.sc.fsu.edu/~jburkardt/c_src/test_int/test_int.c)
+contains mathematical definitions and finite-precision reference code. The
+following differences are recorded in each affected case, rather than hidden
+inside the target:
 
-Both ordinary `-O3` and matched link-time-optimized builds are evaluated.
-LTO applies to Xcal and to FLINT/GMP/MPFR. This tests whether linker reachability
-and compiler specialization can remove the apparent code-size advantage.
+- Problem 6 uses the mathematical absolute value; the C source's integer
+  `abs` is inappropriate for a real argument.
+- Problem 14's artificial 1e-10 cutoff is removed from the mathematical
+  Gaussian. It is not part of the integral's definition.
+- Problem 46 at the default alpha=0 has value 2*pi; its stored reference
+  corresponds to a different parameter.
+- Problem 51 uses the mathematical transformed value (J−1)/2, correcting the
+  upstream reference's inconsistent pi factor.
+- Problem 52 is a Cauchy principal value. Its ordinary improper integral is
+  separately required to fail.
 
-The cancellation case `sin(x)+exp(-200-x*x)` loses about 289 bits before
-relative accuracy starts. FLINT's integrator adapts its absolute tolerance from
-individual subinterval magnitudes, so increasing working precision alone does
-not tighten the final relative enclosure after cancellation. If all 45 initial
-combinations fail, the comparator tries extra local goal bits 128, 256, 512 and
-1,024, with 32 further working bits for arithmetic. Thus a recovery candidate
-uses goal=bits+extra and precision=bits+extra+32. The fastest valid candidate is
-selected and all tuning cost is excluded. The corpus and output contract remain
-unchanged.
+The [pinned QUADPACK source](https://github.com/jacobwilliams/quadpack/blob/ab42d50794280a8e7996f2ee4cda1f8753dfde5b/test/quadpack_test_module.F90)
+supplies the Bailey and Catalan examples. Supplied breakpoints and equivalent
+changes of variables appear in the case records. Piecewise integrals are
+evaluated and summed outward by the RISC-V client itself.
 
-The numerical cases and precision goals remain those committed before the
-comparison. The initial 300-second process budget was extended uniformly to
-1,800 seconds after the 512-bit oscillatory example exhausted it. This permits
-complete cold/repeated measurements of the slow cases instead of dropping them
-from speed ratios. Both libraries and every invocation use the same final cap;
-host seconds are a run limit, while ranking still uses target instructions.
+The [Boost 1.93 TOMS748 source](https://github.com/boostorg/math/blob/boost-1.93.0/test/test_toms748_solve.cpp)
+supplies the original families and parameter loops. Three difficult finite
+precision definitions have explicit sign-preserving normalizations: family
+13 removes a positive flat factor, 14 continues its piecewise expression while
+preserving signs and roots, and 15 replaces a clamped exponential equation
+with c*x−log(1.859). These runs test root enclosures of the equivalent
+equations; they do not compare evaluation counts of the original functions.
+Boost's later inverse-gamma/beta additions require additional special-function
+interfaces and are outside this original-Algorithm-748 suite.
 
-Genz callbacks retain their position, phase and denominator constants across
-quadrature nodes and repeated integrations in both implementations. FLINT
-rebuilds its cached constants only when a callback requests higher precision.
-The nine upstream FLINT callbacks remain unchanged. Final guard selection and
-instruction measurements use this cached-constant comparator throughout.
+## Fixed software performance corpus
 
-The algorithm revision reexecutes every Xcal case. Its unchanged FLINT results
-are retained only after a rebuild has identical loaded ELF segments and entry
-point, with matching compiler, library, source, generated-header, corpus and
-runner hashes. The archive preserves the original executable, tuning attempts,
-raw outputs and prior results hash. This equivalence check avoids spending the
-same target instructions on an unchanged comparator; the auditor independently
-checks the retained provenance and recomputes all ratios.
+`xcal/data/public_calculus.json` fixes all six one-dimensional Genz families
+on a 3×3 parameter grid, plus nine applicable public FLINT examples: 63 cases.
+The manifest predates the measured optimization choices. Results retain every
+case at both 128 and 512 relative bits on RV32IM. Both sides must enclose the
+independent reference and satisfy the same full-width requirement.
 
-## QAWS: endpoint regularization and matched cost
+The third Genz family is independent of w, so its three w settings repeat the
+same mathematical problem. The main table retains the full six-family grid;
+the [generated summary](PUBLIC_SUMMARY.json) also reports all software and T4
+metrics for the 57 distinct target problems, with their retained indices.
 
-The public QAWS problem is `integral_0^1 sin(10*x)/sqrt(x*(1-x)) dx`.
-Its independent reference is `pi*sin(5)*J0(5)`. The ordinary Xcal entry
-extracts the algebraic weights and combines the two mapped halves under
-one shared weight. FLINT receives the same regularized integrand. A second
-comparison gives both libraries the Chebyshev substitution
-`x=(1-cos(pi*u))/2`; neither timed solver uses the Bessel identity.
-Both results must enclose the reference and satisfy the same absolute and
-relative full-width target. Each FLINT substitution gets fifteen precision
-candidates, with the least costly valid first call selected.
+The general FLINT 3.6.0 baseline receives a working-precision guard search.
+An additional compiled analytic FLINT baseline covers all six Genz families
+and the affine sin/exp, reciprocal-quadratic and even-sech examples: 58 of the
+63 cases. For each problem, the strongest valid public result is used in the
+main comparison. The remaining five keep the general quadrature baseline.
+All configurations use the same compiler optimization, soft-float ISA and
+target runtime. Unused FLINT LLL support is omitted with a fail-fast stub;
+the exercised numerical routines are unchanged.
 
-| Bits | Library | Substitution | First call instructions | Repeated call instructions |
-|---:|---|---|---:|---:|
-| 128 | XCAL | power | 14,696,074 | 13,423,421.5 |
-| 128 | FLINT | power | 16,959,727 | 3,977,206.0 |
-| 128 | XCAL | Chebyshev | 29,985,093 | 28,277,629.0 |
-| 128 | FLINT | Chebyshev | 25,592,537 | 2,335,218.0 |
-| 512 | XCAL | power | 208,044,031 | 204,385,511.5 |
-| 512 | FLINT | power | 732,327,796 | 130,045,109.5 |
-| 512 | XCAL | Chebyshev | 176,731,141 | 174,049,624.0 |
-| 512 | FLINT | Chebyshev | 663,848,992 | 61,552,076.5 |
+Cold cost includes a complete process execution. Repeated-call cost is
+`(three calls − one call)/2`, with the same initialized process, so setup and
+cache reuse remain visible. Instruction counts come from official rv32emu;
+CPU cycles come from the clocked T4. Linked text/data, BSS and peak heap are
+reported separately. Host simulation wall time is not a target speed metric.
 
-Against the faster FLINT substitution, ordinary Xcal's first-call advantage
-is 1.154 times at 128 bits and 3.191 times at 512 bits.
-Repeated calls remove much of FLINT's dynamically generated quadrature-rule
-cost and favor its compiled callbacks. Xcal's precomputed certified rules
-reduce setup cost; its runtime expression evaluation remains in every call.
-These are measurements for one public singular problem with two
-parameterizations, kept separate from the 63-case finite corpus.
+All 63 cases also run on both T4 configurations at 128 bits. XACC wins 40
+cases; the geometric mean standard-T4/XACC cycle ratio is 1.0035, ranging
+from 0.9956 to 1.0793. This measures the extension after applying the same
+software improvements. Short products, parsing, division and transcendental
+evaluation dominate this precision; the large sparse-solve speedup is not
+used as a substitute for these calculus measurements.
 
-The power substitution keeps a polynomial variable map for arbitrary
-rational weights. Chebyshev removes both square-root weights, but introduces
-a cosine inside the regular factor. On a complex disk of radius r, cosine
-can grow like exp(pi*r); composing it with sine or exponential can therefore
-produce double-exponential growth in the analytic remainder bound. Removing
-the endpoint branch and controlling the regular factor are distinct costs.
-The ordinary entry uses the general power map; the table exposes the cost
-of both valid parameterizations, including the faster explicit form.
+The [complete results table](PUBLIC_RESULTS.csv) includes the general and
+analytic competitors, Xcal software and the additional XACC contribution.
+The instruction-count summary uses all 63 cases at each precision. A ratio
+above one favors Xcal; below one favors FLINT.
+
+| Precision | FLINT comparator | Cold geometric mean, FLINT/Xcal | Cold Xcal wins | Repeated-call mean, FLINT/Xcal |
+|---|---|---:|---:|---:|
+| 128 bits | Strongest general or analytic | 0.1045 | 2/63 | 0.1072 |
+| 512 bits | Strongest general or analytic | 0.1243 | 1/63 | 0.1432 |
+| 128 bits | General quadrature alone | 12.8436 | 60/63 | 5.9344 |
+| 512 bits | General quadrature alone | 72.5411 | 59/63 | 22.0539 |
+
+Thus the analytic competitor reverses the apparent quadrature speed advantage.
+The linked RV32 client uses 437,784 bytes of text and initialized data for Xcal,
+versus 6,900,892 for general FLINT and 6,904,476 for analytic FLINT. Those are
+whole-client sizes for these interfaces, including reachable runtime code;
+they are not sizes of a single arithmetic kernel or the complete archives.
+A compiled analytic formula can avoid expression-tree traversal, intermediate
+interval objects and quadrature control. That structural advantage explains
+why the stronger baseline wins many cases even though Xcal recognizes the
+same mathematical primitive. Xcal evaluates user-supplied expressions through
+one runtime interface; the analytic FLINT clients compile each formula ahead
+of time.
+
+## Exact software reductions
+
+Public xsum is pinned under `xcal/benchmarks/xsum`. Because upstream xsum sums
+already rounded numbers, the benchmark adds an error-free TwoProduct front end.
+It also tests floating expansions of length 2, 4 and 8 before lazy xsum spill.
+Each variant must pass 602 vectors at five strides, including cancellation,
+subnormals, signed zeros, non-finite inputs and the full binary64 exponent range.
+
+TwoProduct needs a finite product and a representable error term. Exponent
+checks select the exact software fallback outside that range; requested flags
+also use the exact path. The adapter uses the pinned software FMA rather than
+assuming the cross-toolchain's `fma` is fused. This matters: the evaluated
+RV32 newlib implementation emitted separate multiplication and addition.
+
+The full 1138_bus experiment changes global dot products only. CSR products,
+preconditioning, iterations, refinement and certification remain identical.
+This is a deliberately strong hybrid comparator, with the best of four
+measured expansion choices replayed on T4. Its exact output is checked against
+every matrix row and the complete target solution vector.
+
+## Hardware comparison and prior work
+
+The hardware experiment freezes T4, its memory interface, runtime and full
+application. Only the accumulator module is replaced. Public sources and
+licenses are pinned under `xcal/benchmarks/polkadot`; the FP64 configuration
+uses EXP=11, MAN=52, GUARD=32 and FN=0. The public body is unchanged.
+
+| Candidate | Contract and comparison treatment |
+|---|---|
+| [Polkadot](https://github.com/fommil/polkadot) | Parameterized complete-register exact product accumulation. Instantiated in the same T4; full solve, value/flag characterization and matched ECP5 mapping performed. |
+| [Koenig et al., ARITH 2017](https://davidbiancolin.github.io/papers/arith17.pdf) | 4288-bit RISC-V exact accumulator, segmented updates and repeated-bit metadata. Published readout truncates; cache-connected throughput and ASIC figures have a different contract and boundary. Mechanisms are credited as prior art. |
+| [Exact fused dot-product-add, ARITH 2023](https://arith2023.arithsymposium.org/papers/Exact%20Fused%20Dot%20Product%20Add%20Operators.pdf) | Parallel bounded-arity dot products with bit compression. Different operator interface and ASIC process; area/delay figures are not converted into FPGA LUT rankings. |
+| [TransDot, FCCM 2026](https://arxiv.org/abs/2605.07245) | Shares SIMD-FMA and 2/4/8-term FP16/FP8/FP4 dot-product hardware with FP32 accumulation. It addresses mixed-precision throughput; repeated FP32 accumulation does not implement a full-range exact FP64 reduction. |
+| [O-POPE](https://github.com/pulp-platform/opope) | Open RISC-V-connected GEMM engine. Its [expanding dot unit](https://github.com/pulp-platform/opope/blob/main/rtl/opope_sdotp.sv) normalizes and rounds each three-term operation. Pipeline-register reuse is relevant prior art for buffering, but the result contract differs from retaining every product until the final global readout. |
+| [SQMAC, December 2026](https://doi.org/10.1016/j.mejo.2026.107501) | Segmented quire accumulation and sequential redundancy elimination for Posit arithmetic. It reinforces the prior-art status of segmented exact accumulation; Posit decoding, dynamic range and result encoding differ from the IEEE binary64 API. |
+| [Deep-learning FPGA EDP](https://github.com/simonace/deep-learning-fpga/tree/master/src/hdl/edp) | Public multiplier explicitly slices FP32 sign/exponent/fraction, and accumulator ports are fixed at 32 bits. Readout lacks the full FP64 five-rounding/flag contract. A parameter name alone does not make it a comparable FP64 design. |
+| FP8/FP16 mixed-precision and rounded-product accumulators | Different exponent span or product-rounding semantics. They serve useful workloads but cannot replace an exact full-range FP64 dot API without changing its result contract. |
+
+Polkadot matches all 3,010 tested rounded values. Its exception flags differ
+on 95 readouts involving invalid special-value operations. The complete sparse
+application uses finite inputs; this does not affect its measured solution.
+The public flag differences remain in the archive, and the comparison does
+not attribute Xcal's stricter flag semantics to the public implementation.
+
+Both complete CPUs use ECP5 LFE5U-85F, CABGA756, speed grade 6, a 25 MHz
+constraint and seeds 1/2/3. External RAM is excluded equally. T4+XACC maps
+to 12,494 logic cells and passes routing in all seeds. The parallel public
+configuration maps to 85,453 logic cells against 83,640 available, so placement
+fails in all seeds. This is a capacity result; no routed clock or power is
+assigned to a design that does not fit.
+
+The architectural result is a measured resource/latency frontier on a shared
+CPU and application: a narrow reused datapath retains the full exact state
+while avoiding a wide parallel alignment/add/read network. Exact accumulation,
+segmentation and multiprecision reuse are established techniques, including
+the [Kulisch position paper](https://grouper.ieee.org/groups/1788/PositionPapers/DotProd-11.pdf).
+The contribution combines them with five rounding modes, precise T4 execution,
+shared integer multiplication and complete certified numerical applications.
+
+## Relationship to other 2026 projects
+
+The [course page](https://hackmd.io/@sysprog/arch2026-projects) requires a
+demonstrable state-of-the-art result and public reproducible materials.
+The [compact FIR topic](https://hackmd.io/@sysprog/BkjGdD4xme) defines an area
+ranking only among bit-exact designs meeting a fixed throughput and timing
+contract. [CFU integration](https://hackmd.io/@sysprog/BkY4GU4xQl),
+[branch prediction](https://hackmd.io/@sysprog/rkmR3SVxXl) and
+[Zve32x](https://hackmd.io/@sysprog/HyVZWJwg7l) similarly put the MyCPU system
+and measurable application behavior at the center.
+
+Xcal follows that engineering level through CPU integration, public contracts,
+strong software and hardware competitors, complete applications and source-bound
+evidence. Those pages specify different workloads; they are not numerical
+leaderboards on which Xcal can claim to outrun classmates. Their topic targets
+also must not be confused with completed student results.

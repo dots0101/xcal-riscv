@@ -32,6 +32,12 @@ FINITE = [
     ("1", "0", "1"),
     ("x^4", "-1", "2"),
     ("exp(-x*x)", "0", "1"),
+    ("exp(-2*x*x+3*x-4)", "-2", "3"),
+    ("exp(-3*(x+1)^2+2)", "-4", "2"),
+    ("exp(-x*x)", "-30", "30"),
+    ("exp(-x*x)", "10", "11"),
+    ("exp(x*x)", "0", "1"),
+    ("exp((x-x)*x)", "-1", "1"),
     ("sin(x*x)", "0", "3"),
     ("sin(x)", "0", "1"),
     ("cos(x)", "-1", "2"),
@@ -53,10 +59,32 @@ FINITE = [
     ("exprel(x)", "-1", "1"),
     ("-exp(x)", "0", "1"),
     ("abs(x)", "-1", "1"),
+    ("3*exp(2*x-1)-sin(3*x+0.25)/7", "-0.2", "0.9"),
+    ("cos(-3*x+1)+log(2*x+3)", "-0.5", "0.75"),
+    ("sqrt(3*x+2)+atan(2*x-1)", "0", "1"),
+    ("asin(0.25*x)+acos(0.5*x)", "-1", "1"),
+    ("asinh(2*x-1)+acosh(3*x+2)", "0", "1"),
+    ("atanh(x/3)+tanh(2*x+1)", "-1", "1"),
+    ("sinh(2*x-1)+cosh(3*x+1)", "-1", "0.75"),
+    ("1/(3*x-4)", "-2", "-1"),
+    ("2/(3*x+2)^5", "0", "1"),
+    ("(2*x+3)^(-3)", "0", "1"),
+    ("1/cosh(7*x-2)^2", "0", "1"),
+    ("3/cosh(5*x+1)^4", "-0.5", "0.75"),
+    ("sech(3*x+1)^6", "-0.25", "1"),
+    ("sech(-2*x+1)^8", "-1", "0.25"),
+    ("sech(x)^4+1/cosh(3*x-1)^6", "1", "-1"),
+    ("exp(0*x+1)", "0", "1"),
+    ("3/(2*x*x+3*x+7)", "-2", "1"),
+    ("3/(2*(x+0.75)^2+5.875)", "-2", "1"),
+    ("1/((x^0+1)^3+x*x)", "-1", "2"),
+    ("1/(x*x-1)", "2", "3"),
+    ("1/(x*x+2*x+1)", "1", "2"),
 ]
 POINTS = [
     ("gamma", "0"),
     ("li(x)", "0.25"),
+    ("li(x)", "0.5"),
     ("li(x)", "1.4"),
     ("li(x)", "2"),
     ("sinc(x)", "0"),
@@ -95,6 +123,9 @@ NEGATIVE = [
     ["root", "x*x+1", "-1", "1"],
     ["integrate", "1/x", "0", "1"],
     ["integrate", "1/(x*x)", "0", "1"],
+    ["integrate", "1/x", "-1", "1"],
+    ["integrate", "1/(2*x-1)", "0", "1"],
+    ["integrate", "1/(2*x-1)^2", "0", "1"],
     ["integrate", "x/(1+x*x)", "-inf", "inf"],
     ["pv-infinity", "1/x"],
     ["pv-infinity", "1/(x*x)"],
@@ -111,6 +142,7 @@ def arguments():
         default=ROOT / "build/library-host" / ("xcal.exe" if os.name == "nt" else "xcal"),
     )
     parser.add_argument("--runner", type=Path, help="Run the executable through this RV32 emulator")
+    parser.add_argument("--runner-arg", action="append", default=[], help="Argument passed after the target ELF")
     parser.add_argument("--bits", default="128,256,512")
     parser.add_argument("--output", type=Path, default=ROOT / "build/calculus-tests.json")
     parser.add_argument("--skip-tails", action="store_true")
@@ -122,6 +154,7 @@ def main():
     args = arguments()
     records = []
     command = ([str(args.runner.resolve())] if args.runner else []) + [str(args.exe.resolve())]
+    command += args.runner_arg
     precision_list = [int(n) for n in args.bits.split(",")]
     source_names = ["CMakeLists.txt", "examples/calculus_command.c", "tools/test_calculus.py"]
     source_names += [

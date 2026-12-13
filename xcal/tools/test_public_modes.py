@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run every primary QUADPACK problem against independent analytic enclosures."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from fractions import Fraction
 import hashlib
 import json
@@ -38,7 +39,7 @@ def reference(name):
 
     pi = arb.pi()
     if name.startswith("automatic_"):
-        name = name[len("automatic_"):]
+        name = name[len("automatic_") :]
     if name.startswith("weight_"):
         p, q, r, s, degree, frequency = WEIGHTS[int(name[7:])]
         a, b = 1 + degree + arb(p) / q, 1 + arb(r) / s
@@ -173,10 +174,19 @@ def main():
     parser.add_argument("--exe", type=Path, required=True)
     parser.add_argument("--split-exe", type=Path, required=True)
     parser.add_argument("--runner", type=Path)
+    parser.add_argument("--runner-arg", action="append", default=[])
     parser.add_argument("--bits", default="128,512")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--timeout", type=float, default=1800)
+    parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Recheck and retain results from identical target bytes and inputs",
+    )
     args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be positive")
     cases = public_cases(json.loads(CORPUS.read_text()))
     digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
     sources = [
@@ -206,6 +216,46 @@ def main():
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     prefix = [str(args.runner.resolve())] if args.runner else []
+    previous = json.loads(args.output.read_text()) if args.resume and args.output.exists() else {}
+    if previous:
+        for key in (
+            "corpus_sha256",
+            "executable_sha256",
+            "split_executable_sha256",
+            "runner_sha256",
+        ):
+            if previous[key] != report[key]:
+                raise ValueError("Cannot resume changed target or corpus: " + key)
+        for name, expected in previous["sources"].items():
+            # This validator rechecks every retained output with its current
+            # oracle. Numerical sources and the input corpus must be identical.
+            if name != "tools/test_public_modes.py" and report["sources"].get(name) != expected:
+                raise ValueError("Cannot resume changed numerical source: " + name)
+    retained = {(r["bits"], r["case"]): r for r in previous.get("results", [])}
+    positions = {case["id"]: i for i, case in enumerate(cases)}
+
+    def execute(job):
+        case, bits, command = job
+        prior = retained.get((bits, case["id"]))
+        if prior:
+            if prior["command"] != command:
+                raise ValueError("Cannot resume changed command")
+            return prior
+        started = time.monotonic()
+        process = subprocess.run(command, capture_output=True, text=True, timeout=args.timeout)
+        if process.returncode:
+            raise RuntimeError((case["id"], bits, process.stdout, process.stderr))
+        return dict(
+            case=case["id"],
+            suite=case["suite"],
+            bits=bits,
+            command=command,
+            stdout=process.stdout,
+            stderr=process.stderr,
+            seconds=time.monotonic() - started,
+        )
+
+    jobs = []
     for bits in map(int, args.bits.split(",")):
         for case in cases:
             if case.get("program"):
@@ -217,31 +267,39 @@ def main():
                     str(bits),
                     "--both",
                 ]
-            started = time.monotonic()
-            process = subprocess.run(command, capture_output=True, text=True, timeout=args.timeout)
-            assert process.returncode == 0, (case["id"], bits, process.stdout, process.stderr)
-            result = json.loads(process.stdout)
-            with ctx.workprec(bits + 512):
-                lower, upper = check(result, reference(case["id"]), bits)
-            row = dict(
-                case=case["id"],
-                suite=case["suite"],
-                bits=bits,
-                command=command,
-                result=result,
-                reference_lower=lower,
-                reference_upper=upper,
-                stdout=process.stdout,
-                stderr=process.stderr,
-                seconds=time.monotonic() - started,
-            )
             if args.runner:
-                counters = re.search(r"XCAL_RV32 exit=0 instructions=(\d+)", process.stderr)
-                assert counters, process.stderr
-                row["instructions"] = int(counters[1])
-            report["results"].append(row)
-            args.output.write_text(json.dumps(report, indent=2) + "\n")
-            print("PUBLIC_MODE_PASS", case["id"], bits, round(row["seconds"], 3), flush=True)
+                command[2:2] = args.runner_arg
+            jobs.append((case, bits, command))
+    # Only subprocess execution is parallel. FLINT's precision context and all
+    # independent reference checks stay in the parent thread.
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        pending = [pool.submit(execute, job) for job in jobs]
+        try:
+            for future in as_completed(pending):
+                row = future.result()
+                bits = row["bits"]
+                result = json.loads(row["stdout"])
+                with ctx.workprec(bits + 512):
+                    lower, upper = check(result, reference(row["case"]), bits)
+                row.update(result=result, reference_lower=lower, reference_upper=upper)
+                if args.runner:
+                    counters = re.search(r"XCAL_RV32 exit=0 instructions=(\d+)", row["stderr"])
+                    if counters:
+                        row["instructions"] = int(counters[1])
+                    else:
+                        counters = re.search(
+                            r"CORE_RESULT exit=0 cycles=(\d+) instret=(\d+)", row["stderr"]
+                        )
+                        assert counters, row["stderr"]
+                        row.update(cycles=int(counters[1]), instructions=int(counters[2]))
+                report["results"].append(row)
+                report["results"].sort(key=lambda r: (r["bits"], positions[r["case"]]))
+                args.output.write_text(json.dumps(report, indent=2) + "\n")
+                print("PUBLIC_MODE_PASS", row["case"], bits, round(row["seconds"], 3), flush=True)
+        except Exception:
+            for future in pending:
+                future.cancel()
+            raise
     report["passed"] = True
     args.output.write_text(json.dumps(report, indent=2) + "\n")
 

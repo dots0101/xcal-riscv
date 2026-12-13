@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
 """Build a separate consumer using only the installed public Xcal package."""
-import hashlib, json, os, subprocess
+import argparse
+import hashlib
+import json
+import os
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    build = ROOT / "build/ecosystem/package"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build", type=Path, default=ROOT / "build/ecosystem/package")
+    parser.add_argument("--library-build", type=Path, default=ROOT / "build/library-host")
+    args = parser.parse_args()
+    build = args.build.resolve()
     build.mkdir(parents=True, exist_ok=True)
     prefix = build / "install"
     client = build / "consumer"
@@ -29,7 +37,7 @@ def main():
         "target_link_libraries(heat_pipeline PRIVATE Xcal::xcal)\n"
     )
     commands = [
-        ["cmake", "--install", str(ROOT / "build/library-host"), "--prefix", str(prefix)],
+        ["cmake", "--install", str(args.library_build.resolve()), "--prefix", str(prefix)],
         [
             "cmake",
             "-S",
@@ -60,7 +68,6 @@ def main():
     coupled = subprocess.run([str(heat)], capture_output=True, text=True)
     assert coupled.returncode == 0, coupled.stdout + coupled.stderr
     expected = {
-        "xcal.h",
         "xc_acc.h",
         "xc_math.h",
         "xcalculus.h",

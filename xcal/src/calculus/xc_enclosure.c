@@ -77,6 +77,69 @@ static void coefficients_free(xi *v, unsigned n) {
         xc_mp_interval_clear(v + i);
     free(v);
 }
+/* Disjoint endpoint images give a lower bound on the image's diameter.
+ * If that diameter already exceeds the requested width, more arithmetic
+ * precision cannot repair this input interval. A decimal-owning caller can
+ * reparse its input; a caller-owned uncertain interval must remain uncertain. */
+static int input_width_exceeds_goal(xc_mp_context *context, xc_taylor_function f, void *arg,
+                                    const xi *x, unsigned order, limb_t bits, xi *coefficients,
+                                    xi_precision p, xc_enclosure_work *work) {
+    if (!bf_cmp(&x->lower, &x->upper))
+        return 0;
+    xi point, endpoints[2];
+    xc_mp_interval_init(context, &point);
+    xc_mp_interval_init(context, endpoints);
+    xc_mp_interval_init(context, endpoints + 1);
+    int s = 0;
+    for (unsigned i = 0; i < 2 && !s; ++i) {
+        s = xi_point(&point, i ? &x->upper : &x->lower);
+        if (!s) {
+            s = f(context, coefficients, &point, order, p.bits, arg);
+            ++work->evaluations;
+        }
+        if (!s)
+            s = xi_set(endpoints + i, coefficients + order);
+        for (unsigned k = 2; k <= order && !s; ++k)
+            s = xi_scale(endpoints + i, endpoints + i, k, 1, p);
+    }
+    bf_t gap, bound, other;
+    bf_init(&context->bf, &gap);
+    bf_init(&context->bf, &bound);
+    bf_init(&context->bf, &other);
+    int impossible = 0;
+    if (!s) {
+        s = bf_sub(&gap, &endpoints[1].lower, &endpoints[0].upper, p.bits, BF_RNDD);
+        if (!s || s == BF_ST_INEXACT) {
+            if (gap.sign || bf_is_zero(&gap))
+                s = bf_sub(&gap, &endpoints[0].lower, &endpoints[1].upper, p.bits, BF_RNDD);
+            s &= ~BF_ST_INEXACT;
+        }
+    }
+    if (!s && !gap.sign && !bf_is_zero(&gap)) {
+        s = bf_set_ui(&bound, 1);
+        if (!s && (context->accuracy == XC_MP_RELATIVE || context->accuracy == XC_MP_BOTH)) {
+            s = xi_magnitude(&bound, endpoints) | xi_magnitude(&other, endpoints + 1);
+            if (!s && bf_cmp(&other, &bound) < 0)
+                s = bf_set(&bound, &other);
+            if (!s && context->accuracy == XC_MP_BOTH) {
+                s = bf_set_ui(&other, 1);
+                if (!s && bf_cmp(&bound, &other) > 0)
+                    s = bf_set(&bound, &other);
+            }
+        }
+        if (!s)
+            s = bf_mul_2exp(&bound, -(slimb_t)bits, p.bits, BF_RNDU) & ~BF_ST_INEXACT;
+        impossible = !s && bf_cmp(&gap, &bound) > 0;
+    }
+    bf_delete(&gap);
+    bf_delete(&bound);
+    bf_delete(&other);
+    xc_mp_interval_clear(&point);
+    xc_mp_interval_clear(endpoints);
+    xc_mp_interval_clear(endpoints + 1);
+    return impossible;
+}
+
 int xc_evaluate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function f, void *arg,
                          const xi *x, unsigned order, limb_t bits, xc_enclosure_work *work) {
     if (!context || !result || !f || !x || !work || !xi_valid(x) || order > 256 || bits < 2 ||
@@ -127,6 +190,8 @@ int xc_evaluate_enclosed(xc_mp_context *context, xi *result, xc_taylor_function 
         if (s || xi_narrow_enough(result, bits, p))
             break;
         s = XC_MP_NO_CONVERGENCE;
+        if (input_width_exceeds_goal(context, f, arg, x, order, bits, coefficients, p, work))
+            break;
         if (p.bits > BF_PREC_MAX / 2)
             break;
         p.bits *= 2;

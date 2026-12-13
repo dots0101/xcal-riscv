@@ -1,0 +1,329 @@
+{
+  "upstreams": {
+    "mycpu-upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+    "mycpu-bootcamp": "1fdc4d1b0071a67e7951dac286b1531c902bd652"
+  },
+  "files": [
+    {
+      "repository": "mycpu-upstream",
+      "source": "4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala",
+      "target": "mycpu/pipeline/CPU.scala",
+      "declarations": null,
+      "packaged_sha256": "8ea10b5c9f05f3d07b4c27bb44aa347bb8eaba22ea175edb8e2b4a1a978e492f",
+      "upstream_sha256": "51803ec6c65ee58d8ecaf8bc87ec2194f672287015efb5ec59351bdf72299c56"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "4-pipeline/src/main/scala/mycpu/pipeline/Stage.scala",
+      "target": "mycpu/pipeline/Stage.scala",
+      "declarations": null,
+      "packaged_sha256": "81945e0e451a97543d4fee9ccd468fcc018c2e8b94814a0649744e4eebeaacb8",
+      "upstream_sha256": "44eb87aa29c2edc2d62785bc52a3c6ff3cb2e42d722a713a59c305f21941d57c"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "4-pipeline/src/main/scala/mycpu/pipeline/Hazard.scala",
+      "target": "mycpu/pipeline/Hazard.scala",
+      "declarations": null,
+      "packaged_sha256": "7eccd177f47ef55bc4a6a4cbd289b9e984ad6ca21560ffef78f8368b65786587",
+      "upstream_sha256": "58f1bfae41cf7c22dc098187f507596ffcd7f0ca27e3cf54e74f217b677c3be5"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala",
+      "target": "mycpu/pipeline/Fetch.scala",
+      "declarations": null,
+      "packaged_sha256": "4889e95ea6e652581c1003ad10c4fb7e011091ab2249ba617882c38d6ff2fba6",
+      "upstream_sha256": "3b00d47126afc5d750d752ba3f975d2828a84423f2595f1b6afacc722dae8fbe"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "4-pipeline/src/main/scala/mycpu/pipeline/PipelineConfig.scala",
+      "target": "mycpu/pipeline/PipelineConfig.scala",
+      "declarations": null,
+      "packaged_sha256": "8cc887a878129d4384711765d0ebe50eb5ce38498c27d9ef44a21894ba74d867",
+      "upstream_sha256": "57c36fbf60707f38afcc0eea418893ff846728976df3daff11f0530e5c750ec1"
+    },
+    {
+      "repository": "xcal",
+      "source": null,
+      "target": "mycpu/pipeline/XaccUnit.scala",
+      "declarations": null,
+      "packaged_sha256": "41dfe9dea1ff141bf7cc2032b393562d872dfeafa143efe95d38fa23956edb0c",
+      "upstream_sha256": null
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala",
+      "target": "mycpu/singlecycle/Execute.scala",
+      "declarations": null,
+      "packaged_sha256": "ad6f44473ebd31beee41e1c2443e2a79bf959a59b80c8236d89de79a47694935",
+      "upstream_sha256": "eb7f8a4c69866930070f21b4475600137ca4b006b8779cd1631a996bf99c2832"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala",
+      "target": "mycpu/singlecycle/MemoryAccess.scala",
+      "declarations": null,
+      "packaged_sha256": "301baa10f3498b71c926b3657111f8d6ade722feda984753a20d117e923c25df",
+      "upstream_sha256": "3941a08821d0a061a67a8c9139015e5731e864f78e3f6ebf9cddbf7bfce38983"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "1-single-cycle/src/main/scala/mycpu/singlecycle/WriteBack.scala",
+      "target": "mycpu/singlecycle/WriteBack.scala",
+      "declarations": null,
+      "packaged_sha256": "6e66664b3194f4f59bb99ee98bfeffd836685687e6e2a7a5d6615747ff9afe4f",
+      "upstream_sha256": "39d021f5cf118705f6aa45e9ea13142577023fab7b62867e9b2a2a6edb2a7c39"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala",
+      "target": "mycpu/rv32im/Decode.scala",
+      "declarations": null,
+      "packaged_sha256": "b854c0174a763a2a19fb9cf8432c502646dd4ce1137dffa500cb654671e65f3e",
+      "upstream_sha256": "372fd22143081fe19832c6286d8855970ccea4d382b31f914e0a720bea11f3ce"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala",
+      "target": "mycpu/rv32im/Multiplier.scala",
+      "declarations": null,
+      "packaged_sha256": "86df99271ffcef8065fe0b554f8d08128fdec62235b477946bb4e725c09842a3",
+      "upstream_sha256": "9e15a7b25745001b4ca16ee0ba8c505b8fdd2e02dbb3303c8658187533e772b0"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+      "target": "mycpu/rv32im/Divider.scala",
+      "declarations": null,
+      "packaged_sha256": "3651298c901e61528f2f703f5f1e7a56d5100bc7fd3ea07e37a70bbffb342be7",
+      "upstream_sha256": "9b9f598f3dce09e6e7da76bf56551c18a90dd138427209d86a66ae368d0e5575"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "2-rv32im/src/main/scala/mycpu/rv32im/Execute.scala",
+      "target": "mycpu/rv32im/Execute.scala",
+      "declarations": null,
+      "packaged_sha256": "1b64610c6b698640e94a5e1249e5386ff4db644337fda2288e1e678b6b21ec2f",
+      "upstream_sha256": "6cdb3e02edb3881264c738426b41c44f71a5b19c05aef8958a04962e84263f88"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala",
+      "target": "mycpu/csrtrap/CsrFile.scala",
+      "declarations": null,
+      "packaged_sha256": "1fa6b9f45bc80cd7c321bcf55319fd4ca24396eae8d231d758f18cadc3af33ac",
+      "upstream_sha256": "a6d81a2375679b990560cb7d0ebeae1d4243524c4b0838ca6ad56fab227f1348"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "3-csr-trap/src/main/scala/mycpu/csrtrap/InstructionDecode.scala",
+      "target": "mycpu/csrtrap/InstructionDecode.scala",
+      "declarations": null,
+      "packaged_sha256": "af36d9805f94b7fb64cb79c94b20385f1dc259605bd94470e744bffe38eb75ef",
+      "upstream_sha256": "b471fcd81775f2845778f8398086af8bfc066781b2de886179c46ee43224e64f"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "3-csr-trap/src/main/scala/mycpu/csrtrap/HpmEvents.scala",
+      "target": "mycpu/csrtrap/HpmEvents.scala",
+      "declarations": null,
+      "packaged_sha256": "0b19bdf4902a30b37ffb6666130dd8438b35fa09f21fcba4b4aea0648f6d2059",
+      "upstream_sha256": "43c43a252119df565d38e0f7b8330d7be95561fdffc2f7c7bfe14e175ed7e82a"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/Alu.scala",
+      "target": "riscv/Alu.scala",
+      "declarations": null,
+      "packaged_sha256": "00e912abcfe94505034d0fb58e4e79168756b94147c55da6db19c63366a50d68",
+      "upstream_sha256": "7ed612ec2741527bcd99e5a8e3664eb550c06a2cb92e37a6002726a76fe1f147"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/AluOp.scala",
+      "target": "riscv/AluOp.scala",
+      "declarations": null,
+      "packaged_sha256": "6c5cb38f17cf70fcfbe527091e9dc0e4c5984f61cf0a218694bbc02decec7162",
+      "upstream_sha256": "6c5cb38f17cf70fcfbe527091e9dc0e4c5984f61cf0a218694bbc02decec7162"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/BranchUnit.scala",
+      "target": "riscv/BranchUnit.scala",
+      "declarations": null,
+      "packaged_sha256": "42e1a4889f015f229d01421c1a64f487d640f7ee73f761223878a3d8ca6e9fae",
+      "upstream_sha256": "1242ea8085ff8807fea1a49d9ada0227a95bc810ed09d0dcae75cfa0aa5e91cc"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/DecodeRows.scala",
+      "target": "riscv/DecodeRows.scala",
+      "declarations": null,
+      "packaged_sha256": "1be4b138518eaa99a0e744cdd493cbf70a0859a164e70dc626ef865f68c1c4fb",
+      "upstream_sha256": "aa29ea6d3d47fc690134ffc044db475b8a81d41f7996b1cb6a0094fd9e8fe37d"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/Decoder.scala",
+      "target": "riscv/Decoder.scala",
+      "declarations": null,
+      "packaged_sha256": "8622a411590fdbc21fc56471cbaa718d89d28c596d6687b8256a5a2b49d2cdcc",
+      "upstream_sha256": "61961abb7eed7846f1175faa1625809f0e5e8d17e28f6409b01985ba0dcf0760"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/Forward.scala",
+      "target": "riscv/Forward.scala",
+      "declarations": null,
+      "packaged_sha256": "7224019242ca3f610a929657d023be500ad357a5278e848f806d51de325b0709",
+      "upstream_sha256": "5282433db79ab73988ce808f57de0ff1afff5e6fd65b642ea427fb6aa980f7af"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/ImmGen.scala",
+      "target": "riscv/ImmGen.scala",
+      "declarations": null,
+      "packaged_sha256": "26e23e0363d03a49bdcf2eaa2a7bb1d0ae5ec92f6bcc1cf92aab3430a889b8f9",
+      "upstream_sha256": "0c5348bade75b5fc98aaa158430f210c25c05035c05390fb0da725162f9098d4"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/Isa.scala",
+      "target": "riscv/Isa.scala",
+      "declarations": null,
+      "packaged_sha256": "ed764c79464608b037cd4124f159359d1042e8968ebd9980e035078f1e27b678",
+      "upstream_sha256": "e294f5ce3b0fd211f45a21bf088940d59ef5a357473844dd8bbcbd5a1523a8ab"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/LoadExtend.scala",
+      "target": "riscv/LoadExtend.scala",
+      "declarations": null,
+      "packaged_sha256": "2839216b2e6ab2bd09083a013dbaa060f7d41ccf7261039b20b7662be3d13b2d",
+      "upstream_sha256": "9b303f5d25e2eb52fc211c60f252fa184a1bbfb16243f1de3d00eff0e0994e5c"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/PipelineFlush.scala",
+      "target": "riscv/PipelineFlush.scala",
+      "declarations": null,
+      "packaged_sha256": "ea1adcfe04aa44c9b936c878f8bfebd717a510c85646171854d5a5d25ae2ab05",
+      "upstream_sha256": "92d38f1483ca43e1e77ea30d77acce46c310cca7dabcd9768a3b408a36169203"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/RegFile.scala",
+      "target": "riscv/RegFile.scala",
+      "declarations": null,
+      "packaged_sha256": "b4ba8c7d4d93fec6589c4481f76c6347ae0077a54aa730fa21e70eb522fff483",
+      "upstream_sha256": "4402c30c3dd28d24469eaba7ebc1395c36e4387db6c1d8573dd2a2b532afcbf7"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala",
+      "target": "mycpu/singlecycle/DecodedInst.scala",
+      "declarations": [
+        "object RdSource",
+        "class DecodedInst"
+      ],
+      "packaged_sha256": "f32e28dac73eaf1e51eb3514f2a280084595e90ea9f70187ff5bf88f74ec2df7",
+      "upstream_sha256": "93421c33512a106be7908c5839dc0ac5ffb5d86915279ed6111a25abe806cb12"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "2-rv32im/src/main/scala/mycpu/rv32im/InstructionDecode.scala",
+      "target": "mycpu/rv32im/MulDivControl.scala",
+      "declarations": [
+        "class MulDivControl"
+      ],
+      "packaged_sha256": "79d58fbe333c4eae0fd6fee5751897bc70e29bd7f195f206146e08006a21703a",
+      "upstream_sha256": "31c0461eb80b8a4f8d84b9bf8bd0872f74d7a59db0c5ee13d83ad1cdca82ec95"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala",
+      "target": "mycpu/csrtrap/TrapLogic.scala",
+      "declarations": [
+        "class InterruptLines",
+        "class RaisedException",
+        "object RaisedException",
+        "class ExceptionCauses",
+        "object CPU"
+      ],
+      "packaged_sha256": "c11d8ae081cc0dba5df617b57ecb7e97cf4ae043b2e3477cd571a07ca60d2b7d",
+      "upstream_sha256": "15b1b7c94e637c77ad8134f3cc6927456ef3c16ed0329ee9ff887f73496ac1f4"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "common/src/main/scala/mycpu/common/AsmX.scala",
+      "target": "mycpu/common/Csr.scala",
+      "declarations": [
+        "object Csr"
+      ],
+      "packaged_sha256": "52ad28ded2d2cb62b03dbd73e1c216cc31e6700a7e683fd34123ecc49e91c705",
+      "upstream_sha256": "5302bb05dec494eaed85f125a597772d52a061dd1e240147382e0ce47a0fa0cb"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "common/src/main/scala/mycpu/common/Iss.scala",
+      "target": "mycpu/common/Trap.scala",
+      "declarations": [
+        "object Trap",
+        "object Counters"
+      ],
+      "packaged_sha256": "b59d5a251cc0ecbcb0e42cd1042ef135157ed77904b45799321405ce0a10f458",
+      "upstream_sha256": "554922021d5281f7e6c3fa6ced0482db6981b7a3a5f68649ab811287b72b9f50"
+    },
+    {
+      "repository": "mycpu-upstream",
+      "source": "common/src/main/scala/mycpu/common/Sim.scala",
+      "target": "mycpu/common/Retire.scala",
+      "declarations": [
+        "class TrapRetire"
+      ],
+      "packaged_sha256": "7e3e39e1ad1a83b0fa19018fa186172f6ef777994c6626bb40f6ca7b7df24270",
+      "upstream_sha256": "cc75bb84e2f26bfeb2279b5649585df65ad943e02f447707d141d76982424924"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/Memory.scala",
+      "target": "riscv/MemoryPort.scala",
+      "declarations": [
+        "class MemReq",
+        "class MemResp",
+        "class MemPort"
+      ],
+      "packaged_sha256": "d0a4ceca75369c837c0beb0db1d99c2e95b1450aef6db925e72dbc0747859ce1",
+      "upstream_sha256": "fa444344fe3d9e9f73b349a0619c98281df6410ee4fcecbad9455708b3d4b7ba"
+    },
+    {
+      "repository": "mycpu-bootcamp",
+      "source": "riscv/src/main/scala/riscv/SingleCycleCore.scala",
+      "target": "riscv/HaltCause.scala",
+      "declarations": [
+        "object HaltCause"
+      ],
+      "packaged_sha256": "9a53cce0abdacc3786e9d9e2d069049bb818a1f55137df09d22924be82e0ac24",
+      "upstream_sha256": "1f836e052647ce8c61bf23f3f23c7900c076e3c2fa85aba2e0ed11a9e8cee496"
+    },
+    {
+      "repository": "xcal",
+      "source": null,
+      "target": "mycpu/pipeline/XcalCore.scala",
+      "declarations": null,
+      "upstream_sha256": null,
+      "packaged_sha256": "4363409a48a33cbcf4b12373ba0b922bbf1c3df0d106c60ce3a2d703c3540146"
+    }
+  ],
+  "upstream_urls": {
+    "mycpu-upstream": "https://github.com/sysprog21/ca2026-mycpu",
+    "mycpu-bootcamp": "https://github.com/sysprog21/chisel-bootcamp"
+  },
+  "reconstruction": {
+    "mycpu-bootcamp.patch": "5a40c406de4449e4cf2877535ae47aae5652c9a8bb2d209c184a6650f8fb9d4f",
+    "mycpu-upstream.patch": "c4f51e01fc97e97e1a2f4a6f9a6e0e05444aeca9c8950624147477f8c1a29eda",
+    "XaccSpec.scala": "84cc8f10ee083f844677ddf4254fc73d807f0bab7940aa00d12686a7dcdb7419"
+  }
+}

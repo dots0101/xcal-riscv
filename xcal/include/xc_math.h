@@ -14,6 +14,8 @@ double xc_log2(double x);
 double xc_log10(double x);
 double xc_log1p(double x);
 double xc_pow(double x, double y);
+/* Correctly rounded x*y+z, with one final rounding, including subnormals. */
+double xc_fma(double x, double y, double z);
 double xc_sqrt(double x);
 double xc_cbrt(double x);
 double xc_sin(double x);

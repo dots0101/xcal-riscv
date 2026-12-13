@@ -18,7 +18,7 @@ compares complete RV32 implementations.
 | `tools/` | Build, benchmark and evidence commands; independent references in `oracles/` |
 | `rtl/`, `integrations/` | Selected hardware and course adapters |
 | `data/` | Fixed cases, certificates and measured implementation pins |
-| `results/calculus/` | Current evidence archive and manifest |
+| `results/release/` | Current unified evidence and index |
 | `vendor/` | Pinned dependencies and licenses |
 
 From this directory, `make build` builds the host library and CLI, `make test`

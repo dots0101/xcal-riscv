@@ -24,6 +24,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe", type=Path, required=True)
     parser.add_argument("--runner", type=Path)
+    parser.add_argument("--runner-arg", action="append", default=[])
+    parser.add_argument("--timeout", type=float, default=7200)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     ctx.prec = 256
@@ -53,10 +55,11 @@ def main():
             reference += min(j, grid - j) * (primitive(right) - primitive(left)) / (2 * grid)
         command = ([str(args.runner.resolve())] if args.runner else []) + [
             str(args.exe.resolve()),
+            *args.runner_arg,
             str(k),
             source,
         ]
-        process = subprocess.run(command, capture_output=True, text=True, timeout=300)
+        process = subprocess.run(command, capture_output=True, text=True, timeout=args.timeout)
         assert process.returncode == 0, (command, process.stderr)
         value = json.loads(process.stdout)
         center = Fraction(value["center_temperature"])

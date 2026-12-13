@@ -61,7 +61,6 @@ def main():
         default="rv32im",
         help="rv32im matches the course CPU without floating-point instructions",
     )
-    p.add_argument("--accumulator", choices=("v13",), default="v13")
     p.add_argument(
         "--full-solves",
         action="store_true",
@@ -145,6 +144,7 @@ def main():
                 "-DCMAKE_BUILD_TYPE=Release",
                 "-DCMAKE_TOOLCHAIN_FILE=" + str(ROOT / "cmake/rv32.cmake"),
                 "-DXCAL_BACKEND=" + mode,
+                "-DXCAL_PLATFORM=rv32emu",
                 "-DXCAL_RISCV_ARCH=" + a.isa,
             ]
         )
@@ -167,8 +167,6 @@ def main():
                 upstream,
                 "--isa",
                 a.isa,
-                "--accumulator",
-                a.accumulator,
             ]
         )
     finally:

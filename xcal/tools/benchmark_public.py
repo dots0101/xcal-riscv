@@ -254,8 +254,11 @@ def execute(args, corpus, built, index, bits, method, repeats, guard, ref, goal=
         stderr=name + ".log",
     )
     try:
+        command = [str(args.runner), str(program), *arguments]
+        if built.get("platform") == "mycpu":
+            command.insert(2, "+max_cycles=10000000000000")
         process = subprocess.run(
-            [str(args.runner), str(program), *arguments],
+            command,
             capture_output=True,
             timeout=corpus["timeout_seconds"],
         )
@@ -264,6 +267,14 @@ def execute(args, corpus, built, index, bits, method, repeats, guard, ref, goal=
         counter = re.search(rb"XCAL_RV32 exit=(-?\d+) instructions=(\d+)", stderr)
         if counter:
             row.update(target_exit=int(counter[1]), instructions=int(counter[2]))
+        else:
+            counter = re.search(rb"CORE_RESULT exit=(-?\d+) cycles=(\d+) instret=(\d+)", stderr)
+            if counter:
+                row.update(target_exit=int(counter[1]), cycles=int(counter[2]),
+                           instructions=int(counter[3]))
+                counters = re.search(rb"CORE_RESULT [^\r\n]+", stderr)
+                row["counters"] = {key.decode(): int(value)
+                    for key, value in re.findall(rb"(\w+)=(\d+)", counters[0])}
         if not process.returncode and counter and int(counter[1]) == 0:
             value = json.loads(stdout)
             lo, hi = Fraction(value["lower"]), Fraction(value["upper"])
@@ -297,6 +308,9 @@ def run(args, corpus):
         if digest(out / name) != expected:
             raise ValueError("generated callback changed after build")
     path = out / "results.json"
+    calibration = json.loads(args.tuning.read_text()) if getattr(args, "tuning", None) else None
+    if calibration and calibration["corpus_sha256"] != digest(MANIFEST):
+        raise ValueError("Calibration corpus differs")
     if path.exists():
         report = json.loads(path.read_text())
         if report["runner_sha256"] != digest(args.runner):
@@ -334,8 +348,16 @@ def run(args, corpus):
                 report["references"][key] = reference(case, bits)
                 save(path, report)
             ref = report["references"][key]
-            for goal in (2, 4, 8):
-                for guard in corpus["flint_guards"]:
+            calibrated = None
+            if calibration:
+                eligible = [row for row in calibration["tuning"]
+                            if row["index"] == index and row["bits"] == bits and row["valid"]]
+                if not eligible:
+                    raise ValueError("Calibration has no valid choice for this case")
+                calibrated = min(eligible, key=lambda row: row["instructions"])
+                report["calibration_sha256"] = digest(args.tuning)
+            for goal in (calibrated["goal"],) if calibrated else (2, 4, 8):
+                for guard in (calibrated["guard"],) if calibrated else corpus["flint_guards"]:
                     if any(
                         r["index"] == index
                         and r["bits"] == bits
@@ -466,9 +488,12 @@ def main():
     parser.add_argument("--cc", default=os.environ.get("RISCV_CC"))
     parser.add_argument("--size")
     parser.add_argument("--lto", action="store_true")
+    parser.add_argument("--platform", choices=("rv32emu", "mycpu"), default="rv32emu")
     parser.add_argument(
         "--references", type=Path, help="Reuse independent references for the identical corpus"
     )
+    parser.add_argument("--tuning", type=Path,
+                        help="Reuse prior guard choices while rerunning every measured executable")
     parser.add_argument(
         "--reuse-flint",
         type=Path,

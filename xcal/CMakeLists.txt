@@ -3,6 +3,11 @@ project(Xcal VERSION 0.2.0 LANGUAGES C)
 
 set(XCAL_BACKEND "software" CACHE STRING "Reduction backend: software, custom1 or mmio")
 set_property(CACHE XCAL_BACKEND PROPERTY STRINGS software custom1 mmio)
+set(XCAL_PLATFORM "mycpu" CACHE STRING "Bare-metal runtime: mycpu or rv32emu")
+set_property(CACHE XCAL_PLATFORM PROPERTY STRINGS mycpu rv32emu)
+if(NOT XCAL_PLATFORM MATCHES "^(mycpu|rv32emu)$")
+  message(FATAL_ERROR "XCAL_PLATFORM must be mycpu or rv32emu")
+endif()
 option(XCAL_BUILD_TOOLS "Build the file-based solve/verify command" ON)
 option(XCAL_BUILD_TESTS "Build native API contract tests" OFF)
 option(XCAL_BUILD_MP_EXAMPLES "Build the multiprecision C API examples" OFF)
@@ -54,12 +59,12 @@ if(NOT XCAL_BACKEND STREQUAL "software")
 endif()
 
 add_library(xcal STATIC src/reduction/xc_acc.c src/linalg/xc_sparse.c src/linalg/xc_verify.c src/linalg/xc_verify_adaptive.c src/binary64/xc_vector.c
-                       src/binary64/xcalculus.c src/binary64/xcal_ref.c $<TARGET_OBJECTS:xcal_math>
+                       src/binary64/xcalculus.c $<TARGET_OBJECTS:xcal_math>
                        $<TARGET_OBJECTS:xcal_mp>)
 add_library(Xcal::xcal ALIAS xcal)
 target_include_directories(xcal PRIVATE src/internal)
-# The adaptive verifier uses FMA. RV32IMFD emits fmadd.d; RV32IM links the
-# target's software libm. Both execute on RISC-V, with no host arithmetic call.
+# RV32IM uses pinned xc_fma; an RV32 target with D can use hardware FMA.
+# libm supplies the C runtime's remaining scalar math dependencies.
 target_link_libraries(xcal PUBLIC m)
 target_include_directories(xcal PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
                                       $<BUILD_INTERFACE:${LIBBF}>
@@ -94,10 +99,10 @@ function(xcal_add_program target)
   target_link_libraries(${target} PRIVATE Xcal::xcal)
   target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -ffp-contract=off -fno-fast-math)
   if(CMAKE_SYSTEM_NAME STREQUAL "Generic")
-    target_sources(${target} PRIVATE integrations/rv32emu/start.S integrations/rv32emu/syscalls.c)
+    target_sources(${target} PRIVATE integrations/${XCAL_PLATFORM}/start.S integrations/rv32emu/syscalls.c)
     target_link_options(${target} PRIVATE -nostartfiles -Wl,--gc-sections
-      -T${CMAKE_CURRENT_SOURCE_DIR}/integrations/rv32emu/linker.ld)
-    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/integrations/rv32emu/linker.ld)
+      -T${CMAKE_CURRENT_SOURCE_DIR}/integrations/${XCAL_PLATFORM}/linker.ld)
+    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/integrations/${XCAL_PLATFORM}/linker.ld)
     set_target_properties(${target} PROPERTIES SUFFIX ".elf")
   endif()
 endfunction()
@@ -105,6 +110,7 @@ if(XCAL_BUILD_TOOLS)
   xcal_add_program(xcal-tool examples/xcal_tool.c examples/calculus_command.c)
   xcal_add_program(heat-pipeline examples/heat_pipeline.c)
   xcal_add_program(split-integral examples/split_integral.c)
+  xcal_add_program(piecewise-integral examples/piecewise_integral.c)
   set_target_properties(xcal-tool PROPERTIES OUTPUT_NAME xcal)
 endif()
 if(XCAL_BUILD_MP_EXAMPLES)
@@ -143,7 +149,7 @@ endif()
 
 include(GNUInstallDirs)
 install(TARGETS xcal EXPORT XcalTargets ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(FILES include/xcal.h include/xc_acc.h include/xc_math.h include/xcalculus.h
+install(FILES include/xc_acc.h include/xc_math.h include/xcalculus.h
               include/xc_vector.h include/xc_sparse.h include/xc_verify.h include/xc_verify_adaptive.h
               include/xc_mp.h include/xc_expression.h include/xc_enclosure.h ${LIBBF}/libbf.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/xcal)

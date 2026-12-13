@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "xc_math.h"
-#include "xcal.h"
 enum xc_status {
     XC_OK = 0,
     XC_DOMAIN = 1,
@@ -66,16 +65,6 @@ enum xc_status xc_root(xc_function f, xc_function derivative, void *context, dou
                        xc_root_result *result);
 double xc_li_integral(double x, void *unused);
 double xc_li_derivative(double x, void *unused);
-
-/* Dense coefficients are supplied in descending power order. One MAC per
- * coefficient. The derivative recurrence uses the old polynomial value. */
-void xcal_poly_value_derivative(const int32_t *coefficients, size_t count, int32_t x,
-                                unsigned format, int32_t *value, int32_t *derivative);
-/* Nonuniform sampled-data integration: each area has one correctly rounded
- * Xcal result and areas accumulate in int64_t without per-step saturation.
- * out is a raw QF value. Maximum count is constrained by int64_t accumulation. */
-enum xc_status xcal_integrate_samples(const int32_t *x, const int32_t *y, size_t count,
-                                      unsigned format, int64_t *out);
 
 /* Forward automatic differentiation. Expressions are ordinary C compositions
  * of these operations, with no finite-difference step or repeated f(x). */

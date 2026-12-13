@@ -24,7 +24,8 @@ int xc_expression_integrate_enclosed(xc_mp_context *context, xc_mp_interval *res
 /* Integral on [0,1] of x^(left_numerator/left_denominator) *
  * (1-x)^(right_numerator/right_denominator) * regular(x). Exponents must
  * exceed -1. Power substitutions remove rational endpoint weights before
- * the shared finite integrator runs; regular must be bounded at both ends.
+ * the shared finite integrator runs. Remaining endpoint singularities, such
+ * as logarithms, use the same proved tail bounds as improper integration.
  * Numerators and reduced substitution degrees must fit in a signed int. */
 int xc_expression_integrate_weighted_enclosed(xc_mp_context *context, xc_mp_interval *result,
                                               xc_expression *regular, int left_numerator,

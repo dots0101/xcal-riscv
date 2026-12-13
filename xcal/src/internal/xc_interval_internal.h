@@ -18,6 +18,8 @@ int xi_add(xi *r, const xi *a, const xi *b, xi_precision p);
 int xi_sub(xi *r, const xi *a, const xi *b, xi_precision p);
 int xi_mul(xi *r, const xi *a, const xi *b, xi_precision p);
 int xi_pow_ui(xi *r, const xi *a, unsigned exponent, xi_precision p);
+/* Private primitive endpoint operation; exact zero uses its right-hand limit. */
+int xi_xlog_power(xi *r, const xi *a, const xi *power, xi_precision p);
 int xi_div(xi *r, const xi *a, const xi *b, xi_precision p);
 int xi_scale(xi *r, const xi *a, int64_t numerator, uint64_t denominator, xi_precision p);
 int xi_sqrt(xi *r, const xi *a, xi_precision p);
@@ -44,6 +46,7 @@ int xi_gamma(xi *r, xi_precision p);
 int xi_entire_coefficients(xc_mp_context *context, xi *r, const xi *x, unsigned order, limb_t bits,
                            void *sinc_mode);
 int xi_li(xi *r, const xi *x, xi_precision p);
+int xi_erf(xi *r, const xi *x, xi_precision p);
 struct xc_expression;
 #define XI_ANALYTIC_UNSUPPORTED (1 << 26)
 int xc_expression_gauss_remainder(xi *bound, unsigned *points, const xi *domain,

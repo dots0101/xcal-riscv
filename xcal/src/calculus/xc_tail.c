@@ -891,6 +891,39 @@ static int envelope_extract(envelope *r, int index, const xi *radius, tail_conte
     case EX_CBRT:
     case XCMP_POW:
     case XCMP_LOG: {
+        /* If |f(t)| <= A*t^p*exp(-r*t^d), then for integer n>=0,
+         * |f(t)^n| <= A^n*t^(n*p)*exp(-n*r*t^d). This composes bounds
+         * for logarithms and other nonpolynomial factors, without requiring
+         * f itself to be a Laurent polynomial or to have a fixed sign. */
+        if (node->operation == XCMP_POW) {
+            poly = poly_new(p.context);
+            if (!poly) {
+                s = BF_ST_MEM_ERROR;
+                break;
+            }
+            int n = -1;
+            int candidate = poly_extract(poly, node->right, c);
+            if (!candidate) {
+                if (poly_constant(poly))
+                    candidate = constant_integer(poly->coefficient + POLY_DEGREE, &n, p);
+                else
+                    candidate = XC_MP_NO_TAIL_BOUND;
+            }
+            poly_free(poly);
+            if (candidate & BF_ST_MEM_ERROR) {
+                s = candidate;
+                break;
+            }
+            if (!candidate && n >= 0) {
+                s = envelope_extract(&a, node->left, radius, c);
+                if (!s)
+                    s = xi_pow_ui(&r->amplitude, &a.amplitude, (unsigned)n, p) |
+                        bf_mul_ui(&r->power, &a.power, (unsigned)n, BF_PREC_INF, BF_RNDN) |
+                        xi_scale(&r->rate, &a.rate, n, 1, p);
+                r->degree = n ? a.degree : 0;
+                break;
+            }
+        }
         poly = poly_new(p.context);
         if (!poly) {
             s = BF_ST_MEM_ERROR;
@@ -1109,6 +1142,160 @@ static int monomial(xi *coefficient, xi *power, int index, tail_context c) {
     xc_mp_interval_clear(&exponent);
     return s;
 }
+typedef struct {
+    xi amplitude, power, pole[POLY_DEGREE];
+    unsigned count, logarithm;
+} rational_mellin;
+
+/* Retain factored affine denominators instead of expanding and root-finding.
+ * Every accepted pole is negative, so the integrand is defined for x>0. */
+static int mellin_extract(rational_mellin *r, int index, int inverse, tail_context c) {
+    const expression_node *node = c.expression->nodes + index;
+    xi_precision p = c.precision;
+    if (node->operation == XCMP_MUL || node->operation == XCMP_DIV) {
+        int s = mellin_extract(r, node->left, inverse, c);
+        return s ? s : mellin_extract(r, node->right, inverse ^ (node->operation == XCMP_DIV), c);
+    }
+    if (node->operation == EX_NEGATE) {
+        int s = xi_neg(&r->amplitude, &r->amplitude);
+        return s ? s : mellin_extract(r, node->left, inverse, c);
+    }
+    if (node->operation == XCMP_LOG && !inverse && !r->logarithm &&
+        c.expression->nodes[node->left].operation == EX_X) {
+        r->logarithm = 1;
+        return 0;
+    }
+    xi coefficient, power;
+    xc_mp_interval_init(p.context, &coefficient);
+    xc_mp_interval_init(p.context, &power);
+    int s = monomial(&coefficient, &power, index, c);
+    if (!s) {
+        s = inverse ? xi_div(&r->amplitude, &r->amplitude, &coefficient, p)
+                    : xi_mul(&r->amplitude, &r->amplitude, &coefficient, p);
+        if (!s)
+            s = inverse ? xi_sub(&r->power, &r->power, &power, p)
+                        : xi_add(&r->power, &r->power, &power, p);
+    } else if (!(s & BF_ST_MEM_ERROR) && inverse && r->count < POLY_DEGREE) {
+        polynomial *poly = poly_new(p.context);
+        s = poly ? poly_extract(poly, index, c) : BF_ST_MEM_ERROR;
+        for (unsigned i = 0; i < POLY_SIZE && !s; ++i)
+            if (i != POLY_DEGREE && i != POLY_DEGREE + 1 && !zero(poly->coefficient + i))
+                s = XC_MP_NO_TAIL_BOUND;
+        if (!s) {
+            xi *slope = poly->coefficient + POLY_DEGREE + 1;
+            if (xi_zero_in(slope))
+                s = XC_MP_NO_TAIL_BOUND;
+            else
+                s = xi_div(r->pole + r->count, poly->coefficient + POLY_DEGREE, slope, p);
+            if (!s && !positive(r->pole + r->count))
+                s = XC_MP_NO_TAIL_BOUND;
+            if (!s)
+                s = xi_div(&r->amplitude, &r->amplitude, slope, p);
+            if (!s)
+                ++r->count;
+        }
+        poly_free(poly);
+    }
+    xc_mp_interval_clear(&coefficient);
+    xc_mp_interval_clear(&power);
+    return s;
+}
+
+/* For distinct b_j>0 and 0<a<n, partial fractions and analytic continuation
+ * give integral x^(a-1)/prod(x+b_j) = pi*csc(pi*a)*sum c_j*b_j^(a-1),
+ * c_j=1/prod(k!=j)(b_k-b_j). Differentiation in a inserts log(x).
+ * At integer a=m, the residue sum vanishes algebraically: the removable
+ * values are (-1)^m*S'(m), or (-1)^m*S''(m)/2 for one log factor.
+ * Endpoint convergence is proved before applying either formula. */
+static int rational_moment(xi *result, tail_context c) {
+    xi_precision p = c.precision;
+    rational_mellin r;
+    xi alpha, one, degree, pi, angle, sine, cosine, cotangent, difference, residue, term, total,
+        logarithm;
+    xi *v[] = {&r.amplitude, &r.power,   &alpha,      &one,     &degree, &pi,    &angle,    &sine,
+               &cosine,      &cotangent, &difference, &residue, &term,   &total, &logarithm};
+    for (unsigned i = 0; i < sizeof(v) / sizeof(*v); ++i)
+        xc_mp_interval_init(p.context, v[i]);
+    for (unsigned i = 0; i < POLY_DEGREE; ++i)
+        xc_mp_interval_init(p.context, r.pole + i);
+    r.count = r.logarithm = 0;
+    int s = xi_integer(&r.amplitude, 1) | xi_integer(&r.power, 0) | xi_integer(&one, 1) |
+            xi_integer(&total, 0);
+    if (!s)
+        s = mellin_extract(&r, (int)c.expression->count - 1, 0, c);
+    if (!s)
+        s = xi_add(&alpha, &r.power, &one, p) | xi_integer(&degree, r.count);
+    if (!s && (!r.count || !positive(&alpha) || bf_cmp(&alpha.upper, &degree.lower) >= 0))
+        s = XC_MP_NO_TAIL_BOUND;
+    int integer = 0, m = 0;
+    if (!s)
+        integer = !constant_integer(&alpha, &m, p);
+    if (!s && !integer) {
+        s = (bf_const_pi(&pi.lower, p.bits, BF_RNDD) | bf_const_pi(&pi.upper, p.bits, BF_RNDU)) &
+            ~BF_ST_INEXACT;
+        int twice_alpha = 0;
+        if (!s)
+            s = xi_scale(&angle, &alpha, 2, 1, p);
+        if (!s && !constant_integer(&angle, &twice_alpha, p)) {
+            /* Half-integers have exact sine +/-1 and cotangent zero.
+             * Preserve exact zero moments without approximating pi/2. */
+            s = xi_integer(&sine, (twice_alpha & 2) ? -1 : 1) | xi_integer(&cotangent, 0);
+        } else if (!s) {
+            s = xi_mul(&angle, &alpha, &pi, p);
+            if (!s)
+                s = xi_sin_cos(&sine, &angle, 0, p);
+            if (!s && xi_zero_in(&sine))
+                s = XC_MP_NO_TAIL_BOUND;
+            if (!s && r.logarithm) {
+                s = xi_sin_cos(&cosine, &angle, 1, p);
+                if (!s)
+                    s = xi_div(&cotangent, &cosine, &sine, p);
+                if (!s)
+                    s = xi_mul(&cotangent, &cotangent, &pi, p);
+            }
+        }
+    }
+    for (unsigned j = 0; j < r.count && !s; ++j) {
+        s = xi_set(&residue, &r.amplitude);
+        for (unsigned k = 0; k < r.count && !s; ++k)
+            if (k != j) {
+                s = xi_sub(&difference, r.pole + k, r.pole + j, p);
+                if (!s && xi_zero_in(&difference))
+                    s = XC_MP_NO_TAIL_BOUND;
+                if (!s)
+                    s = xi_div(&residue, &residue, &difference, p);
+            }
+        if (!s)
+            s = integer ? xi_pow_ui(&term, r.pole + j, (unsigned)m - 1, p)
+                        : xc_interval_operation(&term, r.pole + j, &r.power, XCMP_POW, p);
+        if (!s && (integer || r.logarithm)) {
+            s = xi_log(&logarithm, r.pole + j, p);
+            if (!s && integer && r.logarithm)
+                s = xi_mul(&logarithm, &logarithm, &logarithm, p);
+            if (!s && !integer)
+                s = xi_sub(&logarithm, &logarithm, &cotangent, p);
+            if (!s)
+                s = xi_mul(&term, &term, &logarithm, p);
+        }
+        if (!s)
+            s = xi_mul(&term, &term, &residue, p);
+        if (!s)
+            s = xi_add(&total, &total, &term, p);
+    }
+    if (!s && integer)
+        s = xi_scale(result, &total, (m & 1) ? -1 : 1, r.logarithm ? 2 : 1, p);
+    else if (!s) {
+        s = xi_mul(&total, &total, &pi, p);
+        if (!s)
+            s = xi_div(result, &total, &sine, p);
+    }
+    for (unsigned i = 0; i < POLY_DEGREE; ++i)
+        xc_mp_interval_clear(r.pole + i);
+    for (unsigned i = 0; i < sizeof(v) / sizeof(*v); ++i)
+        xc_mp_interval_clear(v[i]);
+    return s;
+}
+
 /* Exactly recognize A*y^m times sin/cos(w*y^d+phi). The substitution
  * u=y^d turns its tail into a decreasing power times a linear oscillation. */
 static int oscillation_extract(oscillation *r, int index, tail_context c, unsigned branch,
@@ -1153,12 +1340,26 @@ static int oscillation_extract(oscillation *r, int index, tail_context c, unsign
         s = oscillation_extract(r, node->left, c, branch, terms);
         return s ? s : xi_neg(&r->amplitude, &r->amplitude);
     }
-    if (node->operation != XCMP_MUL && node->operation != XCMP_DIV)
+    int square = 0;
+    if (node->operation == XCMP_POW) {
+        polynomial *exponent = poly_new(p.context);
+        if (!exponent)
+            return BF_ST_MEM_ERROR;
+        int n = 0;
+        int status = poly_extract(exponent, node->right, c);
+        if (!status && poly_constant(exponent))
+            status = constant_integer(exponent->coefficient + POLY_DEGREE, &n, p);
+        square = !status && n == 2;
+        poly_free(exponent);
+        if (status & BF_ST_MEM_ERROR)
+            return status;
+    }
+    if (node->operation != XCMP_MUL && node->operation != XCMP_DIV && !square)
         return XC_MP_NO_TAIL_BOUND;
     xi coefficient, power;
     xc_mp_interval_init(p.context, &coefficient);
     xc_mp_interval_init(p.context, &power);
-    s = oscillation_extract(r, node->left, c, branch, terms);
+    s = square ? (int)XC_MP_NO_TAIL_BOUND : oscillation_extract(r, node->left, c, branch, terms);
     if (!s) {
         s = monomial(&coefficient, &power, node->right, c);
         if (!s && node->operation == XCMP_MUL) {
@@ -1181,7 +1382,7 @@ static int oscillation_extract(oscillation *r, int index, tail_context c, unsign
                 s = xi_add(&r->power, &r->power, &power, p);
         }
     }
-    if (s && !(s & BF_ST_MEM_ERROR) && node->operation == XCMP_MUL) {
+    if (s && !(s & BF_ST_MEM_ERROR) && (node->operation == XCMP_MUL || square)) {
         /* Product-to-sum exposes cancellation in a product of two carriers.
          * Each resulting tail has its own integration-by-parts remainder. */
         oscillation other;
@@ -1191,7 +1392,7 @@ static int oscillation_extract(oscillation *r, int index, tail_context c, unsign
         unsigned left_terms = 1, right_terms = 1;
         s = oscillation_extract(r, node->left, c, 0, &left_terms);
         if (!s)
-            s = oscillation_extract(&other, node->right, c, 0, &right_terms);
+            s = oscillation_extract(&other, square ? node->left : node->right, c, 0, &right_terms);
         if (!s && (left_terms != 1 || right_terms != 1 || r->degree != other.degree))
             s = XC_MP_NO_TAIL_BOUND;
         if (!s) {
@@ -1222,6 +1423,91 @@ static int oscillation_extract(oscillation *r, int index, tail_context c, unsign
     xc_mp_interval_clear(&power);
     return s;
 }
+/* Mellin moments after u=x^d, for alpha=(m+1)/d in {-1/2,0,1/2}.
+ * Laplace damping gives Gamma(alpha)*(epsilon-i*w)^(-alpha); its limit
+ * yields these elementary half-integer values. For alpha<=0, cosine terms
+ * require exact cancellation of their constant terms at zero. A zero
+ * carrier is admissible at infinity only when alpha<0 (or its sine is zero).
+ * These checks prove ordinary convergence before the endpoint formula is used. */
+static int oscillatory_moment(xi *result, tail_context c) {
+    xi_precision p = c.precision;
+    oscillation o = {0};
+    xi alpha, one, pi, frequency, term, total, cosine_constant, factor;
+    xi *values[] = {&o.amplitude, &o.frequency, &o.phase, &o.power, &alpha,           &one,
+                    &pi,          &frequency,   &term,    &total,   &cosine_constant, &factor};
+    for (unsigned i = 0; i < 12; ++i)
+        xc_mp_interval_init(p.context, values[i]);
+    int s = xi_integer(&one, 1) | xi_integer(&total, 0) | xi_integer(&cosine_constant, 0);
+    unsigned terms = 1;
+    int first_alpha = 2, pi_ready = 0;
+    for (unsigned branch = 0; branch < terms && !s; ++branch) {
+        s = oscillation_extract(&o, (int)c.expression->count - 1, c, branch, &terms);
+        if (!s && !zero(&o.phase))
+            s = XC_MP_NO_TAIL_BOUND;
+        if (!s)
+            s = xi_add(&alpha, &o.power, &one, p);
+        if (!s)
+            s = xi_scale(&alpha, &alpha, 2, (unsigned)o.degree, p);
+        int twice_alpha = 2;
+        if (!s)
+            s = constant_integer(&alpha, &twice_alpha, p);
+        if (!s && (twice_alpha < -1 || twice_alpha > 1 || (branch && twice_alpha != first_alpha)))
+            s = XC_MP_NO_TAIL_BOUND;
+        first_alpha = twice_alpha;
+        if (!s && o.cosine && twice_alpha <= 0)
+            s = xi_add(&cosine_constant, &cosine_constant, &o.amplitude, p);
+        if (!s && zero(&o.frequency)) {
+            if (o.cosine && twice_alpha >= 0 && !zero(&o.amplitude))
+                s = XC_MP_NO_TAIL_BOUND;
+            continue;
+        }
+        if (!s)
+            s = negative(&o.frequency) ? xi_neg(&frequency, &o.frequency)
+                                       : xi_set(&frequency, &o.frequency);
+        if (!s && !pi_ready && (twice_alpha || !o.cosine)) {
+            s = (bf_const_pi(&pi.lower, p.bits, BF_RNDD) |
+                 bf_const_pi(&pi.upper, p.bits, BF_RNDU)) &
+                ~BF_ST_INEXACT;
+            pi_ready = !s;
+        }
+        if (!s && twice_alpha == 1) {
+            s = xi_scale(&factor, &frequency, 2, 1, p);
+            if (!s)
+                s = xi_div(&factor, &pi, &factor, p);
+            if (!s)
+                s = xi_sqrt(&factor, &factor, p);
+        } else if (!s && twice_alpha == -1) {
+            s = xi_mul(&factor, &pi, &frequency, p);
+            if (!s)
+                s = xi_scale(&factor, &factor, 2, 1, p);
+            if (!s)
+                s = xi_sqrt(&factor, &factor, p);
+            if (!s && o.cosine)
+                s = xi_neg(&factor, &factor);
+        } else if (!s && o.cosine) {
+            s = xi_log(&factor, &frequency, p);
+            if (!s)
+                s = xi_neg(&factor, &factor);
+        } else if (!s)
+            s = xi_scale(&factor, &pi, 1, 2, p);
+        if (!s && !o.cosine && negative(&o.frequency))
+            s = xi_neg(&factor, &factor);
+        if (!s)
+            s = xi_mul(&term, &factor, &o.amplitude, p);
+        if (!s)
+            s = xi_scale(&term, &term, 1, (unsigned)o.degree, p);
+        if (!s)
+            s = xi_add(&total, &total, &term, p);
+    }
+    if (!s && !zero(&cosine_constant))
+        s = XC_MP_NO_TAIL_BOUND;
+    if (!s)
+        s = xi_set(result, &total);
+    for (unsigned i = 0; i < 12; ++i)
+        xc_mp_interval_clear(values[i]);
+    return s;
+}
+
 static int oscillatory_term(xi *result, const xi *radius, limb_t bits, tail_context c,
                             unsigned branch, unsigned *terms) {
     xi_precision p = c.precision;
@@ -1495,6 +1781,7 @@ int xc_expression_integrate_weighted_enclosed(xc_mp_context *context, xi *result
                  left_denominator == right_denominator &&
                  regular->count <= (XC_EXPRESSION_MAX_NODES - 32) / 2;
     unsigned pieces = split && !paired ? 2 : 1;
+    int logarithmic_endpoint = xc_expression_endpoint_log(regular);
     xi_precision p = {context, bits + 96};
     for (unsigned i = 0; i < pieces && !s; ++i) {
         int right = split ? (int)i : !left_numerator && right_numerator;
@@ -1503,9 +1790,23 @@ int xc_expression_integrate_weighted_enclosed(xc_mp_context *context, xi *result
             right ? right_denominator : left_denominator, right ? left_numerator : right_numerator,
             right ? left_denominator : right_denominator, right, split, paired);
         xc_enclosure_work piece = {0};
-        s = mapped ? xc_integrate_enclosed(context, &part, xc_expression_taylor, mapped, &a.lower,
-                                           &b.upper, bits + 4, capacity, &piece)
+        s = mapped ? (logarithmic_endpoint
+                          ? xc_expression_integrate_enclosed(context, &part, mapped, &a, &b,
+                                                             bits + 4, capacity, &piece)
+                          : xc_integrate_enclosed(context, &part, xc_expression_taylor, mapped,
+                                                  &a.lower, &b.upper, bits + 4, capacity, &piece))
                    : BF_ST_MEM_ERROR;
+        /* A logarithmic endpoint can remain after the rational power has
+         * been removed. The same tail prover then works on its milder
+         * exponent; for example x^(-9/10)*log(x), x=u^10, becomes 100*log(u).
+         * Keep the bounded fast path above, and prove any remaining improper
+         * endpoint instead of treating it as a regular Taylor panel. */
+        if (s && !(s & BF_ST_MEM_ERROR) && mapped && !logarithmic_endpoint) {
+            add_work(work, &piece);
+            piece = (xc_enclosure_work){0};
+            s = xc_expression_integrate_enclosed(context, &part, mapped, &a, &b, bits + 4, capacity,
+                                                 &piece);
+        }
         add_work(work, &piece);
         if (p.bits < piece.working_bits)
             p.bits = piece.working_bits;
@@ -1523,6 +1824,255 @@ finished:
     return s;
 }
 
+typedef struct {
+    xi amplitude, power, rate, frequency, phase;
+    unsigned logs;
+    int trigonometric, cosine;
+} finite_carrier;
+
+/* Factor C*x^p*log(x)^k*exp(a*x+c)*sin/cos(b*x+d). Affine arguments and
+ * monomials are proved structurally; no sampling or reference values enter
+ * the dispatch. Products of exponential factors combine into one carrier. */
+static int carrier_extract(finite_carrier *r, int index, int inverse, tail_context c) {
+    const expression_node *node = c.expression->nodes + index;
+    xi_precision p = c.precision;
+    if (node->operation == XCMP_MUL || node->operation == XCMP_DIV) {
+        int s = carrier_extract(r, node->left, inverse, c);
+        return s ? s : carrier_extract(r, node->right, inverse ^ (node->operation == XCMP_DIV), c);
+    }
+    if (node->operation == EX_NEGATE) {
+        int s = xi_neg(&r->amplitude, &r->amplitude);
+        return s ? s : carrier_extract(r, node->left, inverse, c);
+    }
+    xi coefficient, power;
+    xc_mp_interval_init(p.context, &coefficient);
+    xc_mp_interval_init(p.context, &power);
+    int s = 0, log_index = index, degree = 1;
+    if (node->operation == XCMP_POW) {
+        log_index = node->left;
+        if (c.expression->nodes[log_index].operation == XCMP_LOG) {
+            s = monomial(&coefficient, &power, node->right, c);
+            if (!s && !zero(&power))
+                s = XC_MP_NO_TAIL_BOUND;
+            if (!s)
+                s = constant_integer(&coefficient, &degree, p);
+        }
+    }
+    const expression_node *log_node = c.expression->nodes + log_index;
+    if (!s && !inverse && log_node->operation == XCMP_LOG &&
+        c.expression->nodes[log_node->left].operation == EX_X) {
+        if (degree < 1 || degree > POLY_DEGREE || r->logs + (unsigned)degree > POLY_DEGREE)
+            s = XC_MP_NO_TAIL_BOUND;
+        else
+            r->logs += (unsigned)degree;
+    } else if (!s && (node->operation == XCMP_EXP ||
+                      (!inverse && !r->trigonometric &&
+                       (node->operation == XCMP_SIN || node->operation == XCMP_COS)))) {
+        polynomial *affine = poly_new(p.context);
+        s = affine ? poly_extract(affine, node->left, c) : BF_ST_MEM_ERROR;
+        for (unsigned i = 0; i < POLY_SIZE && !s; ++i)
+            if (i != POLY_DEGREE && i != POLY_DEGREE + 1 && !zero(affine->coefficient + i))
+                s = XC_MP_NO_TAIL_BOUND;
+        if (!s && node->operation == XCMP_EXP) {
+            s = xi_set(&coefficient, affine->coefficient + POLY_DEGREE);
+            if (!s && inverse)
+                s = xi_neg(&coefficient, &coefficient);
+            if (!s)
+                s = xi_exp(&coefficient, &coefficient, p);
+            if (!s)
+                s = xi_mul(&r->amplitude, &r->amplitude, &coefficient, p);
+            if (!s)
+                s = inverse ? xi_sub(&r->rate, &r->rate, affine->coefficient + POLY_DEGREE + 1, p)
+                            : xi_add(&r->rate, &r->rate, affine->coefficient + POLY_DEGREE + 1, p);
+        } else if (!s) {
+            s = xi_set(&r->frequency, affine->coefficient + POLY_DEGREE + 1) |
+                xi_set(&r->phase, affine->coefficient + POLY_DEGREE);
+            r->trigonometric = 1;
+            r->cosine = node->operation == XCMP_COS;
+        }
+        poly_free(affine);
+    } else if (!s) {
+        s = monomial(&coefficient, &power, index, c);
+        if (!s)
+            s = inverse ? xi_div(&r->amplitude, &r->amplitude, &coefficient, p)
+                        : xi_mul(&r->amplitude, &r->amplitude, &coefficient, p);
+        if (!s)
+            s = inverse ? xi_sub(&r->power, &r->power, &power, p)
+                        : xi_add(&r->power, &r->power, &power, p);
+    }
+    xc_mp_interval_clear(&coefficient);
+    xc_mp_interval_clear(&power);
+    return s;
+}
+
+/* Reject unsupported factor shapes before allocating wide coefficient arrays.
+ * This matcher selects a factored carrier; carrier_extract still proves every
+ * exponent and affine argument. Other representations use the general rules. */
+static int carrier_form(const xc_expression *expression, int index) {
+    const expression_node *node = expression->nodes + index;
+    if (node->constant || node->operation == EX_X)
+        return 1;
+    switch (node->operation) {
+    case XCMP_MUL:
+    case XCMP_DIV:
+        return carrier_form(expression, node->left) && carrier_form(expression, node->right);
+    case XCMP_POW:
+        return expression->nodes[node->right].constant && carrier_form(expression, node->left);
+    case EX_NEGATE:
+    case XCMP_SQRT:
+        return carrier_form(expression, node->left);
+    case XCMP_LOG:
+        return expression->nodes[node->left].operation == EX_X;
+    case XCMP_EXP:
+    case XCMP_SIN:
+    case XCMP_COS:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* Integral_0^1 t^(q-1)*(log(L)+log(t))^k dt. Replacing log(L) by
+ * |log(L)| and subtraction by addition bounds its absolute integrand. */
+static int logarithmic_weight(xi *moment, const xi *q, const xi *log_l, unsigned k, int absolute,
+                              xi_precision p) {
+    xi power, term;
+    xc_mp_interval_init(p.context, &power);
+    xc_mp_interval_init(p.context, &term);
+    int s = xi_integer(&power, 1);
+    if (!s)
+        s = xi_div(moment, &power, q, p);
+    for (unsigned j = 1; j <= k && !s; ++j) {
+        s = xi_mul(&power, &power, log_l, p) | xi_scale(&term, moment, j, 1, p);
+        if (!s)
+            s = absolute ? xi_add(&term, &power, &term, p) : xi_sub(&term, &power, &term, p);
+        if (!s)
+            s = xi_div(moment, &term, q, p);
+    }
+    xc_mp_interval_clear(&power);
+    xc_mp_interval_clear(&term);
+    return s;
+}
+
+/* With z=(a+i*b)*L, the complex exponential coefficients satisfy
+ * c_(n+1)=z*c_n/(n+1). For integer R>=|aL|+|bL|, |c_n|<=R^n/n!.
+ * After term N, the absolute log moment decreases with n, so the tail
+ * is bounded by its first omitted majorant divided by 1-R/(N+2).
+ * p>-1 proves integrability at zero and permits termwise integration. */
+static int carrier_moment(xi *result, tail_context c, const xi *length, limb_t bits,
+                          xc_enclosure_work *work) {
+    if (!carrier_form(c.expression, (int)c.expression->count - 1))
+        return XC_MP_NO_TAIL_BOUND;
+    xi_precision p = c.precision;
+    finite_carrier r;
+    xi one, q, log_l, abs_log, factor, real, imag, next_real, next_imag, term, sum, moment, bound,
+        majorant, radius, denominator;
+    xi *v[] = {&r.amplitude, &r.power, &r.rate, &r.frequency, &r.phase,  &one,       &q,
+               &log_l,       &abs_log, &factor, &real,        &imag,     &next_real, &next_imag,
+               &term,        &sum,     &moment, &bound,       &majorant, &radius,    &denominator};
+    for (unsigned i = 0; i < sizeof(v) / sizeof(*v); ++i)
+        xc_mp_interval_init(p.context, v[i]);
+    int s = 0, limit = 0;
+    /* Re-extract at the wider precision: widening arithmetic alone cannot
+     * recover digits lost while parsing the carrier parameters. e^R<2^(2R)
+     * bounds cancellation in this direct Taylor representation. */
+    for (unsigned attempt = 0; attempt < 2 && !s; ++attempt) {
+        r.logs = 0;
+        r.trigonometric = 0;
+        r.cosine = 1;
+        s = xi_integer(&r.amplitude, 1) | xi_integer(&r.power, 0) | xi_integer(&r.rate, 0) |
+            xi_integer(&r.frequency, 0) | xi_integer(&r.phase, 0) | xi_integer(&one, 1);
+        c.precision = p;
+        if (!s)
+            s = carrier_extract(&r, (int)c.expression->count - 1, 0, c);
+        if (!s)
+            s = xi_add(&q, &r.power, &one, p) | xi_mul(&r.rate, &r.rate, length, p) |
+                xi_mul(&r.frequency, &r.frequency, length, p);
+        if (!s && !positive(&q))
+            s = XC_MP_NO_TAIL_BOUND;
+        if (!s)
+            s = xi_magnitude(&real.upper, &r.rate) | xi_magnitude(&imag.upper, &r.frequency);
+        if (!s)
+            s = bf_add(&radius.upper, &real.upper, &imag.upper, p.bits, BF_RNDU) & ~BF_ST_INEXACT;
+        if (!s && bf_get_int32(&limit, &radius.upper, 0))
+            s = XC_MP_NO_TAIL_BOUND;
+        if (!s) {
+            s = xi_integer(&denominator, limit);
+            if (!s && bf_cmp(&denominator.upper, &radius.upper) < 0) {
+                if (limit == INT32_MAX)
+                    s = XC_MP_NO_TAIL_BOUND;
+                else
+                    ++limit;
+            }
+        }
+        /* Beyond this range, Taylor cancellation needs more bits than the
+         * requested answer; use the existing interval subdivision instead. */
+        if (!s && (limb_t)limit > bits + 64)
+            s = XC_MP_NO_TAIL_BOUND;
+        if (!s && !limit)
+            break;
+        if (!s && !attempt)
+            p.bits += 2 * (limb_t)limit;
+    }
+    if (!s)
+        s = xi_integer(&majorant, 1) | xi_integer(&sum, 0) |
+            xc_interval_operation(&factor, length, &q, XCMP_POW, p);
+    if (!s && r.logs) {
+        s = xi_log(&log_l, length, p);
+        if (!s)
+            s = xi_magnitude(&abs_log.upper, &log_l);
+        if (!s)
+            s = bf_set(&abs_log.lower, &abs_log.upper);
+    }
+    if (!s)
+        s = xi_mul(&factor, &factor, &r.amplitude, p);
+    if (!s)
+        s = r.trigonometric ? xi_sin_cos(&real, &r.phase, 1, p) | xi_sin_cos(&imag, &r.phase, 0, p)
+                            : xi_integer(&real, 1) | xi_integer(&imag, 0);
+    int accepted = 0;
+    for (limb_t n = 0; !s && n < 2 * p.bits + 256; ++n) {
+        s = logarithmic_weight(&moment, &q, &log_l, r.logs, 0, p);
+        if (!s)
+            s = xi_mul(&term, r.cosine ? &real : &imag, &moment, p);
+        if (!s)
+            s = xi_add(&sum, &sum, &term, p) | xi_add(&q, &q, &one, p) |
+                xi_scale(&majorant, &majorant, limit, n + 1, p);
+        if (!s && n + 2 > (limb_t)limit) {
+            s = logarithmic_weight(&bound, &q, &abs_log, r.logs, 1, p);
+            if (!s)
+                s = xi_mul(&bound, &bound, &majorant, p) |
+                    xi_scale(&denominator, &one, n + 2 - limit, n + 2, p);
+            if (!s)
+                s = xi_div(&bound, &bound, &denominator, p);
+            if (!s)
+                s = symmetric_tail(&bound, p);
+            if (!s)
+                s = xi_add(&term, &sum, &bound, p);
+            if (!s)
+                s = xi_mul(result, &term, &factor, p);
+            if (!s && xc_enclosure_meets_accuracy(p.context, result, bits)) {
+                accepted = 1;
+                work->evaluations += n + 1;
+                if (work->working_bits < p.bits)
+                    work->working_bits = p.bits;
+                break;
+            }
+        }
+        if (!s)
+            s = xi_mul(&next_real, &r.rate, &real, p) | xi_mul(&term, &r.frequency, &imag, p);
+        if (!s)
+            s = xi_sub(&next_real, &next_real, &term, p) |
+                xi_mul(&next_imag, &r.frequency, &real, p) | xi_mul(&term, &r.rate, &imag, p);
+        if (!s)
+            s = xi_add(&next_imag, &next_imag, &term, p);
+        if (!s)
+            s = xi_scale(&real, &next_real, 1, n + 1, p) | xi_scale(&imag, &next_imag, 1, n + 1, p);
+    }
+    for (unsigned i = 0; i < sizeof(v) / sizeof(*v); ++i)
+        xc_mp_interval_clear(v[i]);
+    return s ? s : accepted ? 0 : (int)XC_MP_NO_TAIL_BOUND;
+}
+
 static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expression, const xi *a,
                         const xi *b, limb_t bits, size_t capacity, xc_enclosure_work *work) {
     xi_precision p = {context, bits + 96};
@@ -1532,33 +2082,63 @@ static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expre
     for (unsigned i = 0; i < 11; ++i)
         xc_mp_interval_init(context, v[i]);
     int s = xi_set(&left, a) | xi_set(&right, b) | xi_integer(&one, 1) | xi_integer(&tails, 0);
+    xc_expression *primitive = xc_expression_primitive(expression);
+    for (unsigned attempt = 0; !s && primitive && attempt < 2; ++attempt) {
+        /* Endpoint evaluation has no quadrature sum: start with one guard
+         * limb. Cancellation can request the wider integration precision.
+         * The same final enclosure-width test accepts either result. */
+        xi_precision endpoint_precision = {context, attempt ? p.bits : bits + 32};
+        /* Endpoint subtraction is valid only after proving the original
+         * function is defined throughout the interval. In particular,
+         * log(abs(b))-log(abs(a)) must not hide a pole of 1/x. */
+        s = bf_set(&width.lower, &a->lower) | bf_set(&width.upper, &b->upper);
+        if (!s) {
+            xc_expression *domain =
+                expression->primitive_domain ? expression->primitive_domain : expression;
+            s = xc_expression_taylor(context, coefficients, &width, 0, endpoint_precision.bits,
+                                     domain);
+            ++work->evaluations;
+        }
+        for (unsigned i = 0; i < 2 && !s; ++i) {
+            s = xc_expression_taylor(context, coefficients + i, i ? b : a, 0,
+                                     endpoint_precision.bits, primitive);
+            ++work->evaluations;
+        }
+        if (!s)
+            s = xi_sub(result, coefficients + 1, coefficients, endpoint_precision);
+        if ((s & BF_ST_MEM_ERROR) || (!s && xc_enclosure_meets_accuracy(context, result, bits)))
+            goto finished;
+        if (s) {
+            s = 0;
+            break;
+        }
+    }
+    if (!s && zero(a) && positive(b)) {
+        tail_context c = {expression, p, NULL, 1, 0};
+        int candidate = carrier_moment(result, c, b, bits, work);
+        if (!candidate || (candidate & BF_ST_MEM_ERROR)) {
+            s = candidate;
+            goto finished;
+        }
+    }
     /* Exact unit endpoints admit x^alpha (1-x)^beta extraction. The
      * exponent identities hold on (0,1), where both bases are positive.
-     * Uncertain endpoints and nonregular remaining factors keep the general
-     * endpoint-bound path, including logarithmic singularities. */
+     * Remaining logarithms are transformed with the power; the mapped
+     * integral proves their endpoint tails. Uncertain endpoints keep the
+     * general endpoint-bound path. */
     if (!s && zero(a) && !bf_cmp(&b->lower, &one.lower) && !bf_cmp(&b->upper, &one.upper)) {
         xc_expression *regular = NULL;
         int numerator[2];
         unsigned denominator[2];
         s = xc_expression_endpoint_weights(expression, &regular, numerator, denominator);
         if (!s && regular) {
-            int domain = xc_expression_taylor(context, coefficients, a, 0, p.bits, regular);
-            ++work->evaluations;
-            if (!domain) {
-                domain = xc_expression_taylor(context, coefficients, b, 0, p.bits, regular);
-                ++work->evaluations;
-            }
-            if (domain & BF_ST_MEM_ERROR)
-                s = domain;
-            else if (!domain) {
-                xc_enclosure_work mapped = {0};
-                s = xc_expression_integrate_weighted_enclosed(
-                    context, result, regular, numerator[0], denominator[0], numerator[1],
-                    denominator[1], bits, capacity, &mapped);
-                add_work(work, &mapped);
-                xc_expression_destroy(regular);
-                goto finished;
-            }
+            xc_enclosure_work mapped = {0};
+            s = xc_expression_integrate_weighted_enclosed(context, result, regular, numerator[0],
+                                                          denominator[0], numerator[1],
+                                                          denominator[1], bits, capacity, &mapped);
+            add_work(work, &mapped);
+            xc_expression_destroy(regular);
+            goto finished;
         }
         xc_expression_destroy(regular);
     }
@@ -1610,6 +2190,29 @@ static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expre
             if (!s)
                 s = xi_add(&tails, &tails, &tail, p);
         }
+    /* The tail certificates prove both domain and convergence near trimmed
+     * endpoints. Together with the remaining closed interior, this permits
+     * an elementary primitive evaluated at its continuous endpoint limits.
+     * Its difference already covers the entire interval: do not add tails. */
+    if (!s && primitive && (trim[0] || trim[1])) {
+        int candidate = bf_set(&width.lower, &left.lower) | bf_set(&width.upper, &right.upper);
+        if (!candidate)
+            candidate = xc_expression_taylor(context, coefficients, &width, 0, p.bits, expression);
+        ++work->evaluations;
+        for (unsigned i = 0; i < 2 && !candidate; ++i) {
+            candidate =
+                xc_expression_taylor(context, coefficients + i, i ? b : a, 0, p.bits, primitive);
+            ++work->evaluations;
+        }
+        if (!candidate)
+            candidate = xi_sub(result, coefficients + 1, coefficients, p);
+        if (candidate & BF_ST_MEM_ERROR) {
+            s = candidate;
+            goto finished;
+        }
+        if (!candidate && xc_enclosure_meets_accuracy(context, result, bits))
+            goto finished;
+    }
     xc_enclosure_work part = {0};
     if (!s)
         s = xi_integrate_bounds(context, result, xc_expression_taylor, expression, &left, &right,
@@ -1687,6 +2290,18 @@ int xc_expression_integrate_enclosed(xc_mp_context *context, xi *result, xc_expr
         }
     }
     limb_t accuracy = bits;
+    if (!infinite_left && infinite_right && zero(start)) {
+        tail_context c = {expression, {context, bits + 96}, NULL, 1, 0};
+        int candidate = rational_moment(result, c);
+        if (candidate && !(candidate & BF_ST_MEM_ERROR))
+            candidate = oscillatory_moment(result, c);
+        if (candidate & BF_ST_MEM_ERROR)
+            return candidate;
+        if (!candidate && xc_enclosure_meets_accuracy(context, result, bits)) {
+            work->working_bits = c.precision.bits;
+            return reverse ? xi_neg(result, result) : 0;
+        }
+    }
     int s = 0;
     xi left, right, radius, tail, tails, part, zero, minimum, inverse;
     xi *v[] = {&left, &right, &radius, &tail, &tails, &part, &zero, &minimum, &inverse};

@@ -22,30 +22,34 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--isa", choices=ISAS, default="rv32im")
     parser.add_argument("--runner", type=Path, required=True)
+    parser.add_argument("--software-library", type=Path)
+    parser.add_argument("--mmio-library", type=Path)
     args = parser.parse_args()
     runner = args.runner.resolve()
     build = ROOT / ("build/review/adaptive_" + args.isa)
     build.mkdir(parents=True, exist_ok=True)
     runs, files, calculus_clients = [], [], []
     for backend in ("software", "mmio"):
-        library = library_directory(ROOT, args.isa, backend)
-        subprocess.run(
-            [
-                "cmake",
-                "-S",
-                str(ROOT),
-                "-B",
-                str(library),
-                "-G",
-                "Ninja",
-                "-DCMAKE_BUILD_TYPE=Release",
-                "-DCMAKE_TOOLCHAIN_FILE=" + str(ROOT / "cmake/rv32.cmake"),
-                "-DXCAL_BACKEND=" + backend,
-                "-DXCAL_RISCV_ARCH=" + args.isa,
-            ],
-            check=True,
-        )
-        subprocess.run(["cmake", "--build", str(library), "--parallel", "4"], check=True)
+        supplied = args.software_library if backend == "software" else args.mmio_library
+        library = supplied.resolve() if supplied else library_directory(ROOT, args.isa, backend)
+        if not supplied:
+            subprocess.run(
+                [
+                    "cmake",
+                    "-S",
+                    str(ROOT),
+                    "-B",
+                    str(library),
+                    "-G",
+                    "Ninja",
+                    "-DCMAKE_BUILD_TYPE=Release",
+                    "-DCMAKE_TOOLCHAIN_FILE=" + str(ROOT / "cmake/rv32.cmake"),
+                    "-DXCAL_BACKEND=" + backend,
+                    "-DXCAL_RISCV_ARCH=" + args.isa,
+                ],
+                check=True,
+            )
+            subprocess.run(["cmake", "--build", str(library), "--parallel", "4"], check=True)
         elf = build / (backend + ".elf")
         command = [
             os.environ.get("RISCV_CC", "riscv-none-elf-gcc"),

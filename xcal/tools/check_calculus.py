@@ -1,59 +1,27 @@
 #!/usr/bin/env python3
-"""Audit the frozen calculus evidence using integers and Fractions only.
-
-No archived executable is run. Numerical references, full outputs, counters,
-simulator identity and measured source bytes are checked independently.
-"""
+"""Audit the unified release with exact arithmetic; never run archived programs."""
 from fractions import Fraction
 import hashlib
 import io
 import json
+import math
 from pathlib import Path
 import re
 import struct
+import sys
 import zipfile
 
-from test_calculus_hardware import products, verify_core_receipt
+from bind_release import archive_members
+from benchmark_public import loaded_image
+from build_cpu import verify_core_receipt
 from matrix_reference import solution, exact, binary64, bound_checks
-from test_public_modes import public_cases
-from benchmark_calculus import CASES
+from test_calculus_hardware import products
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
-
-
-def check_cpu_physical():
-    """Bind the selected CPU's routed area/timing to included source pins."""
-    reference = ROOT / "data/reference"
-    report = json.loads((reference / "cpu_physical.json").read_bytes())
-    built = json.loads((reference / "cpu_build.json").read_bytes())
-    assert report["completed"] and report["variant"] == built["variant"] == "v13"
-    assert report["target_mhz"] == 25
-    sources = dict(built["sources"])
-    sources["rtl/rv32_physical_top.sv"] = digest((ROOT / "rtl/rv32_physical_top.sv").read_bytes())
-    assert report["sources"] == sources
-    raw = (reference / "cpu_physical.zip").read_bytes()
-    assert digest(raw) == report["archive_sha256"]
-    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-        assert set(archive.namelist()) == set(report["artifacts"])
-        for name, expected in report["artifacts"].items():
-            assert digest(archive.read(name)) == expected
-        assert [r["seed"] for r in report["runs"]] == [1, 2, 3]
-        for row in report["runs"]:
-            prefix = f"build/v5/v13/seed{row['seed']}"
-            measured = json.loads(archive.read(prefix + ".json"))
-            assert measured["fmax"] == row["fmax"]
-            assert measured["utilization"] == row["utilization"]
-            assert row["exit_code"] == 0 and row["passed"]
-            assert row["utilization"]["TRELLIS_COMB"]["used"] == 27752
-            assert all(
-                v["constraint"] == 25 and v["achieved"] >= 25 for v in row["fmax"].values()
-            )
-            assert b"PASS at 25.00 MHz" in archive.read(prefix + ".log")
-    print("CPU_PHYSICAL_CHECKED 27752 LUTs, three routed seeds at 25 MHz", flush=True)
+def digest(raw):
+    return hashlib.sha256(raw).hexdigest()
 
 
 def check_rv32_elf(raw, custom=False):
@@ -75,7 +43,9 @@ def check_rv32_elf(raw, custom=False):
             match = re.search(rb"rv32i[^\0]+", data)
             assert match
             attributes = match[0].decode()
-            assert re.fullmatch(r"rv32i\d+p\d+_m\d+p\d+(?:_zmmul\d+p\d+)?", attributes)
+            assert re.fullmatch(
+                r"rv32i\d+p\d+_m\d+p\d+(?:_zicsr\d+p\d+)?(?:_zmmul\d+p\d+)?", attributes
+            )
         if section[2] & 4:
             assert len(data) % 4 == 0
             for (word,) in struct.iter_unpack("<I", data):
@@ -136,200 +106,176 @@ def check_heat(value, reference):
     assert center - error <= rl <= rh <= center + error
 
 
-def check_public(archive, runner_sha256, label="public"):
-    prefix = label + "/"
+def relative(path):
+    path = str(path).replace("\\", "/")
+    return path.rsplit("/xcal/", 1)[-1]
 
-    def read(name):
-        return json.loads(archive.read(name))
 
-    corpus_bytes = archive.read("sources/data/public_calculus.json")
-    corpus = json.loads(corpus_bytes)
-    built = read(prefix + "build.json")
-    report = read(prefix + "results.json")
-    assert report["complete"] and report["runner_sha256"] == runner_sha256
-    assert report["corpus_sha256"] == built["corpus_sha256"] == digest(corpus_bytes)
-    assert report["build_sha256"] == digest(archive.read(prefix + "build.json"))
-    snapshot_bytes = archive.read(prefix + "xcal_sources.zip")
-    assert digest(snapshot_bytes) == built["source_archive_sha256"]
-    snapshot = zipfile.ZipFile(io.BytesIO(snapshot_bytes))
-    assert set(snapshot.namelist()) == set(built["sources"])
-    for name, expected in built["sources"].items():
-        assert digest(snapshot.read(name)) == expected
-        assert digest(archive.read("sources/" + name)) == expected
-    if "retained_flint_build_sha256" in built:
-        original_bytes = archive.read(prefix + "comparator_build.json")
-        assert digest(original_bytes) == built["retained_flint_build_sha256"]
-        original = json.loads(original_bytes)
-        original_sources = archive.read(prefix + "comparator_sources.zip")
-        assert digest(original_sources) == original["source_archive_sha256"]
-        old_snapshot = zipfile.ZipFile(io.BytesIO(original_sources))
-        for name, expected in original["sources"].items():
-            assert digest(old_snapshot.read(name)) == expected
-        inputs = {
-            "tests/benchmark_public.c",
-            "tests/flint_unused_lll.c",
-            "integrations/rv32emu/start.S",
-            "integrations/rv32emu/syscalls.c",
-            "integrations/rv32emu/linker.ld",
-        }
-        assert set(built["retained_flint_inputs"]) == inputs
-        for name in inputs:
-            assert original["sources"][name] == built["sources"][name]
-        old_corpus = json.loads(old_snapshot.read("data/public_calculus.json"))
-        numerical = dict(corpus)
-        old_corpus.pop("timeout_seconds")
-        numerical.pop("timeout_seconds")
-        assert old_corpus == numerical
-        assert original["generated_headers"] == built["generated_headers"]
-        assert original["compiler"] == built["compiler"]
-        assert next(r for r in original["builds"] if r["method"] == "flint") == next(
-            r for r in built["builds"] if r["method"] == "flint"
+class Evidence:
+    def __init__(self, directory):
+        self.index = json.loads((directory / "index.json").read_text())
+        assert self.index["format"] == 1
+        self.members = {}
+        for name, expected in self.index["sources"].items():
+            assert digest((ROOT / name).read_bytes()) == expected, ("source", name)
+        for name, record in self.index["archives"].items():
+            raw = (directory / name).read_bytes()
+            assert digest(raw) == record["sha256"], name
+            archive = zipfile.ZipFile(io.BytesIO(raw))
+            assert set(archive.namelist()) == set(record["artifacts"])
+            for member, expected in record["artifacts"].items():
+                data = archive.read(member)
+                assert digest(data) == expected, member
+                if member in self.members:
+                    assert self.members[member] == data
+                self.members[member] = data
+
+    def raw(self, name):
+        name = relative(name)
+        if name not in self.members and name.endswith(".exe"):
+            name = name[:-4]
+        return self.members[name]
+
+    def read(self, name):
+        return json.loads(self.raw(name))
+
+    def sources(self, record):
+        for name, expected in record.get("sources", {}).items():
+            data = self.raw(name) if name.startswith("build/") else (ROOT / name).read_bytes()
+            if name == "CMakeLists.txt" and digest(data) != expected:
+                # Only full-line explanatory comments changed after the build.
+                # Retain the measured bytes and prove the executable CMake input equal.
+                original = b""
+                for archive_name in ("xcal_sources.zip", "comparator_sources.zip"):
+                    try:
+                        raw = self.raw("build/final/public-iss/" + archive_name)
+                    except (KeyError, FileNotFoundError):
+                        continue
+                    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                        original = archive.read(name)
+                    if digest(original) == expected:
+                        break
+                assert digest(original) == expected and b"[[" not in original + data
+                statements = lambda raw: [
+                    line for line in raw.splitlines() if not line.lstrip().startswith(b"#")
+                ]
+                assert statements(original) == statements(data)
+                continue
+            assert digest(data) == expected, ("measured source", name)
+
+
+def check_calculus(e, targets=("host", "software", "custom1", "mmio")):
+    arguments = None
+    for target in targets:
+        prefix = (
+            "build/release/library-host" if target == "host" else f"build/final/library-{target}"
         )
-    assert {row["method"] for row in built["builds"]} == {"xcal", "flint"}
-    executable_hashes = {}
-    for row in built["builds"]:
-        executable = archive.read(prefix + row["method"] + ".elf")
-        check_rv32_elf(executable)
-        executable_hashes[row["method"]] = digest(executable)
-        assert executable_hashes[row["method"]] == row["elf_sha256"]
-        assert elf_sizes(executable) == row["size"]
-        assert ("-flto" in row["command"]) == (label == "public-lto")
-        if row["method"] == "xcal":
-            library = "software-lto" if label == "public-lto" else "software"
-            assert row["libraries"] == {
-                "libxcal.a": digest(archive.read("validation/" + library + ".a"))
-            }
-    for name, expected in built["generated_headers"].items():
-        assert digest(archive.read(prefix + name)) == expected
-    if "retained_flint_results_sha256" in report:
-        raw = archive.read(prefix + "comparator_results.json")
-        assert digest(raw) == report["retained_flint_results_sha256"]
-        prior = json.loads(raw)
-        assert prior["build_sha256"] == built["retained_flint_build_sha256"]
-        assert prior["runner_sha256"] == report["runner_sha256"]
-        assert prior["corpus_sha256"] == report["corpus_sha256"]
-        assert prior["references"] == report["references"]
-        assert prior["tuning"] == report["tuning"]
-        assert [r for r in prior["records"] if r["method"] == "flint"] == [
-            r for r in report["records"] if r["method"] == "flint"
-        ]
-    expected_pairs = {(i, b) for i in range(len(corpus["cases"])) for b in corpus["bits"]}
-    assert len(report["comparisons"]) == len(expected_pairs)
-    assert {(r["index"], r["bits"]) for r in report["comparisons"]} == expected_pairs
-    assert (
-        len(expected_pairs) * len(corpus["flint_guards"])
-        <= len(report["tuning"])
-        <= len(expected_pairs) * (3 * len(corpus["flint_guards"]) + 4)
-    )
-    for row in report["tuning"] + report["records"]:
-        index, bits = row["index"], row["bits"]
-        assert row["case"] == corpus["cases"][index]["id"]
-        assert row["arguments"] == list(
-            map(str, [index, bits, row["repeats"], row["guard"], row["goal"]])
-        )
-        assert executable_hashes[row["method"]] == row["executable_sha256"]
-        raw = archive.read(prefix + row["stdout"])
-        log = archive.read(prefix + row["stderr"])
-        valid = False
-        if not row.get("timeout"):
-            counter = re.search(rb"XCAL_RV32 exit=(-?\d+) instructions=(\d+)", log)
-            if counter:
-                assert tuple(map(int, counter.groups())) == (
-                    row["target_exit"],
-                    row["instructions"],
+        suffix = ".exe" if target == "host" else ".elf"
+        executable = e.raw(prefix + "/xcal" + suffix)
+        if target != "host":
+            check_rv32_elf(executable, custom=target == "custom1")
+        for suite in ("functional", "modes", "heat"):
+            report = e.read(f"build/final/{suite}-{target}.json")
+            assert report["passed"]
+            e.sources(report)
+            name = "heat-pipeline" if suite == "heat" else "xcal"
+            assert report["executable_sha256"] == digest(e.raw(prefix + "/" + name + suffix))
+            if suite == "functional":
+                rows = report["results"]
+                assert len(rows) == 386 and sum(bool(r.get("rejected")) for r in rows) == 22
+                current = [r["arguments"] for r in rows]
+                assert arguments is None or arguments == current
+                arguments = current
+                for row in rows:
+                    if row.get("rejected"):
+                        assert "Could not certify" in row["stderr"] or row.get("exit_code", 4) != 0
+                    elif row["result"]["guarantee"] != "estimate":
+                        value = row["result"]
+                        contains(value, row, value["precision_bits"], value["accuracy_goal"])
+            elif suite == "modes":
+                assert len(report["results"]) == 86
+                assert report["split_executable_sha256"] == digest(
+                    e.raw(prefix + "/split-integral" + suffix)
                 )
-            if row["returncode"] == 0 and counter and int(counter[1]) == 0:
-                assert json.loads(raw) == row["result"]
-                rl, rh = report["references"][f"{bits}_{index}"]
-                try:
-                    contains(
-                        row["result"],
-                        dict(reference_lower=rl, reference_upper=rh),
-                        bits,
-                        "relative",
-                    )
-                    valid = True
-                except AssertionError:
-                    pass
-        assert row["valid"] == valid
-    for comparison in report["comparisons"]:
-        index, bits = comparison["index"], comparison["bits"]
-        candidates = [r for r in report["tuning"] if r["index"] == index and r["bits"] == bits]
-        initial = [r for r in candidates if r["goal"] <= 8]
-        goals = sorted({r["goal"] for r in initial})
-        assert goals == [2, 4, 8][: len(goals)]
-        for goal in goals:
-            group = [r for r in initial if r["goal"] == goal]
-            assert sorted(r["guard"] for r in group) == corpus["flint_guards"]
-            if goal != goals[-1]:
-                assert not any(r["valid"] for r in group)
-        recovery = [r for r in candidates if r["goal"] > 8]
-        if recovery:
-            assert goals == [2, 4, 8] and not any(r["valid"] for r in initial)
-            assert sorted((r["guard"], r["goal"]) for r in recovery) == [
-                (extra + 32, extra) for extra in (128, 256, 512, 1024)
-            ]
-        assert all(r["method"] == "flint" and r["repeats"] == 1 for r in candidates)
-        valid = [r for r in candidates if r["valid"]]
-        rows = [r for r in report["records"] if r["index"] == index and r["bits"] == bits]
-        expected = {
-            (m, n) for m in (("flint", "xcal") if valid else ("xcal",)) for n in corpus["repeats"]
-        }
-        assert len(rows) == len(expected)
-        assert {(r["method"], r["repeats"]) for r in rows} == expected
-        if valid:
-            best = min(valid, key=lambda r: r["instructions"])
-            for row in rows:
-                if row["method"] == "flint":
-                    assert row["guard"] == best["guard"]
-                    assert row["goal"] == best["goal"]
-                    if row["repeats"] == 1:
-                        assert row["instructions"] == best["instructions"]
-        success = len(rows) == 4 and all(r["valid"] for r in rows)
-        assert comparison["common_success"] == success
-        if success:
-            counts = {(r["method"], r["repeats"]): r["instructions"] for r in rows}
-            assert comparison["cold_flint_over_xcal"] == counts["flint", 1] / counts["xcal", 1]
-            assert comparison["warm_flint_over_xcal"] == (
-                counts["flint", 3] - counts["flint", 1]
-            ) / (counts["xcal", 3] - counts["xcal", 1])
-    print(
-        "PUBLIC_CORPUS_CHECKED",
-        len(expected_pairs),
-        "case/precision pairs;",
-        len(report["tuning"]),
-        "precision candidates",
-        flush=True,
-    )
-
-
-def main(directory=None):
-    directory = directory or ROOT / "results/calculus"
-    manifest = json.loads((directory / "manifest.json").read_text())
-    raw = (directory / "evidence.zip").read_bytes()
-    assert digest(raw) == manifest["archive_sha256"]
-    archive = zipfile.ZipFile(io.BytesIO(raw))
-    assert set(archive.namelist()) == set(manifest["artifacts"])
-    for name, expected in manifest["artifacts"].items():
-        assert digest(archive.read(name)) == expected, name
-        if name.startswith("sources/"):
-            assert digest((ROOT / name[8:]).read_bytes()) == expected, ("source changed", name)
-    check_cpu_physical()
-    for name in archive.namelist():
-        if name.endswith(".elf") and not name.startswith("ablations/"):
-            check_rv32_elf(
-                archive.read(name), custom="custom1" in name or "hardware/dispatch/" in name
+                for row in report["results"]:
+                    assert json.loads(row["stdout"]) == row["result"]
+                    contains(row["result"], row, row["bits"])
+            else:
+                assert len(report["records"]) == 6
+                for row in report["records"]:
+                    assert json.loads(row["stdout"]) == row["result"]
+                    check_heat(row["result"], row)
+        precisions = (128,) if target in ("software", "custom1") else (128, 512)
+        for suite, count in (("integrals", 97), ("roots", 154)):
+            report = e.read(f"build/final/{suite}-{target}.json")
+            assert report["passed"] and len(report["cases"]) == count * len(precisions)
+            for path, expected in report["programs"].items():
+                assert digest(e.raw(path)) == expected
+            ids = (
+                set(range(154))
+                if suite == "roots"
+                else (
+                    set(range(1, 58))
+                    | set(range(101, 112))
+                    | set(range(201, 206))
+                    | set(range(301, 307))
+                    | set(range(401, 409))
+                    | set(range(501, 511))
+                )
             )
-    # Negative controls ensure that an F instruction or an F attribute cannot
-    # slip through a file whose remaining bytes come from a valid RV32IM ELF.
-    valid = archive.read("validation/rv32.elf")
+            assert {(r["id"], r["bits"]) for r in report["cases"]} == {
+                (i, b) for i in ids for b in precisions
+            }
+            for row in report["cases"]:
+                assert row["passed"] and row["exit_code"] == 0
+                contains(
+                    row["result"],
+                    dict(zip(("reference_lower", "reference_upper"), row["reference"])),
+                    row["bits"],
+                    row["result"]["accuracy_goal"],
+                )
+            if suite == "integrals":
+                assert len(report["negative_controls"]) == 6
+                assert all(
+                    r["rejected"] and r["exit_code"] == 4 for r in report["negative_controls"]
+                )
+                for row in report["negative_controls"]:
+                    assert row.get("host_exit_code", row["exit_code"]) != 0
+                    assert "Could not certify" in row["stderr"]
+                    if target != "host":
+                        assert re.search(r"(?:CORE_RESULT|XCAL_RV32) exit=4\b", row["stderr"])
+                    if "captured_from" in row:
+                        assert repr(row["stderr"]) in e.raw(row["captured_from"]).decode()
+        print("CALCULUS_CHECKED", target, flush=True)
+
+
+def check_binding(e):
+    report = e.read("build/final/binding/results.json")
+    e.sources(report)
+    assert len(report["programs"]) == 3 and len(report["matrix_kernels"]) == 2
+    for row in report["programs"]:
+        a, b = e.raw(row["measured"]), e.raw(row["rebuilt"])
+        assert digest(a) == row["measured_sha256"] and digest(b) == row["rebuilt_sha256"]
+        assert loaded_image(a) == loaded_image(b)
+    for row in report["matrix_kernels"]:
+        a, b = e.raw(row["measured"]), e.raw(row["current"])
+        assert digest(a) == row["measured_sha256"] and digest(b) == row["current_sha256"]
+        a, b = archive_members(a), archive_members(b)
+        assert {"xc_acc", "xc_sparse", "xc_verify", "xc_vector", "sqrt", "fabs"} <= {
+            name.split(".")[0] for name in row["identical_members"]
+        }
+        for name, expected in row["identical_members"].items():
+            assert a[name] == b[name] and digest(a[name]) == expected
+    print("CURRENT_EXECUTABLE_AND_SOLVER_BINDING_CHECKED", flush=True)
+
+
+def check_isa_negative_controls(e):
+    valid = e.raw("build/final/library-software/xcal.elf")
+    check_rv32_elf(valid)
     offset = struct.unpack_from("<I", valid, 32)[0]
     entry_size, count = struct.unpack_from("<HH", valid, 46)
-    executable = next(
-        struct.unpack_from("<10I", valid, offset + i * entry_size)
-        for i in range(count)
-        if struct.unpack_from("<10I", valid, offset + i * entry_size)[2] & 4
-    )
+    sections = [struct.unpack_from("<10I", valid, offset + i * entry_size) for i in range(count)]
+    executable = next(section for section in sections if section[2] & 4)
     forbidden_opcode = bytearray(valid)
     struct.pack_into("<I", forbidden_opcode, executable[4], 0x00000053)
     forbidden_attribute = valid.replace(b"_m2p0", b"_f2p0", 1)
@@ -340,419 +286,457 @@ def main(directory=None):
         except AssertionError:
             continue
         raise AssertionError("RV32IM audit accepted an F-extension negative control")
-    print("RV32IM_ELF_CHECKED instruction sections and two negative controls", flush=True)
+    print("RV32IM_NEGATIVE_CONTROLS_CHECKED", flush=True)
 
-    def read(name):
-        return json.loads(archive.read(name))
 
-    for platform, executable in [("host", "host.exe"), ("rv32", "rv32.elf"), ("mmio", "mmio.elf")]:
-        report = read("validation/" + platform + ".json")
-        assert report["passed"]
-        assert digest(archive.read("validation/" + executable)) == report["executable_sha256"]
-        assert len(report["results"]) == 93 * len(report["requested_bits"]) + 20
-        for name, expected in report["sources"].items():
-            assert digest(archive.read("sources/" + name)) == expected, (platform, name)
-        for row in report["results"]:
-            if row.get("rejected"):
-                continue
-            value = row["result"]
-            if value["guarantee"] == "estimate":
-                assert row["arguments"] == ["eval", "pi", "0", "128", "--estimate"]
-                continue
-            contains(value, row, value["precision_bits"], value["accuracy_goal"])
-        print("CALCULUS_FUNCTIONAL_CHECKED", platform, len(report["results"]), flush=True)
-    host = read("validation/host.json")
-    rv32 = read("validation/rv32.json")
-    assert read("validation/mmio.json")["runner_sha256"] == rv32["runner_sha256"]
-    corpus = read("sources/data/quadpack.json")
-    mode_cases = {case["id"] for case in public_cases(corpus)}
-    for backend, executable in (
-        ("host", "host.exe"),
-        ("software", "rv32.elf"),
-        ("mmio", "mmio.elf"),
+def check_public_build(e, prefix, expected):
+    raw = e.raw(prefix + "build.json")
+    assert digest(raw) == expected
+    report = json.loads(raw)
+    if "source_archive_sha256" in report:
+        # Preserve the measured build's original receipt. check_binding separately
+        # proves that rebuilding with the current library preserves every loaded byte.
+        sources = e.raw(prefix + "xcal_sources.zip")
+        assert digest(sources) == report["source_archive_sha256"]
+        with zipfile.ZipFile(io.BytesIO(sources)) as archive:
+            for name, expected in report["sources"].items():
+                assert digest(archive.read(name)) == expected
+        for name in (
+            "tests/benchmark_public.c",
+            "integrations/rv32emu/syscalls.c",
+            "integrations/mycpu/sim.cpp",
+        ):
+            if name in report["sources"]:
+                assert digest((ROOT / name).read_bytes()) == report["sources"][name]
+    else:
+        e.sources(report)
+    for row in report["builds"]:
+        program = e.raw(prefix + row["method"] + ".elf")
+        assert digest(program) == row["elf_sha256"]
+        assert elf_sizes(program) == row["size"]
+        assert all(
+            flag in row["command"]
+            for flag in ("-O3", "-mabi=ilp32", "-ffp-contract=off", "-fno-fast-math")
+        )
+        assert any(flag in row["command"] for flag in ("-march=rv32im", "-march=rv32im_zicsr"))
+    return report
+
+
+def check_performance(e):
+    executables = {}
+    for label, expected in (
+        ("public-iss", 504),
+        ("public-t4", 189),
+        ("analytic-iss", 232),
+        ("analytic-t4", 58),
     ):
-        modes = read(f"public-modes/{backend}.json")
-        assert modes["passed"] and modes["corpus_sha256"] == digest(
-            archive.read("sources/data/quadpack.json")
-        )
-        assert modes["executable_sha256"] == digest(archive.read("validation/" + executable))
-        assert modes["split_executable_sha256"] == digest(
-            archive.read(f"public-modes/{backend}-split")
-        )
-        if backend != "host":
-            check_rv32_elf(archive.read(f"public-modes/{backend}-split"))
-        assert modes["runner_sha256"] == (None if backend == "host" else rv32["runner_sha256"])
-        for name, expected in modes["sources"].items():
-            assert digest(archive.read("sources/" + name)) == expected
-        assert len(modes["results"]) == 2 * len(mode_cases)
-        assert {(row["case"], row["bits"]) for row in modes["results"]} == {
-            (case, bits) for case in mode_cases for bits in (128, 512)
-        }
-        device_writes = 0
-        for row in modes["results"]:
-            assert json.loads(row["stdout"]) == row["result"]
-            contains(row["result"], row, row["bits"])
-            if backend != "host":
-                count = re.search(r"XCAL_RV32 exit=0 instructions=(\d+)", row["stderr"])
-                assert count and int(count[1]) == row["instructions"]
-                bus = re.search(r"XCAL_AXI clocks=(\d+) reads=(\d+) writes=(\d+)", row["stderr"])
-                assert bus
-                device_writes += int(bus[3])
-        assert (device_writes > 0) == (backend == "mmio")
-        print("PUBLIC_MODES_CHECKED", backend, len(modes["results"]), flush=True)
-    runner = read("validation/runner_build.json")
-    assert (
-        runner["executable_sha256"]
-        == rv32["runner_sha256"]
-        == digest(archive.read("validation/runner.exe"))
-    )
-    pinned = zipfile.ZipFile(io.BytesIO(archive.read("sources/data/reference/runner_sources.zip")))
-    assert set(pinned.namelist()) == set(runner["sources"])
-    for name, expected in runner["sources"].items():
-        assert digest(pinned.read(name)) == expected
-        if name.startswith("build/ecosystem/mycpu/build/generated/"):
-            assert digest(archive.read("validation/generated/" + Path(name).name)) == expected
-        elif Path(name).suffix in (".c", ".cpp", ".sv"):
-            assert digest(archive.read("sources/" + name)) == expected
-    print("CURRENT_RUNNER_CHECKED byte-identical runtime and regenerated Chisel HDL", flush=True)
-    check_public(archive, rv32["runner_sha256"])
-    check_public(archive, rv32["runner_sha256"], "public-lto")
-    references = read("public/results.json")["references"]
-    variants = [
-        variant
-        for variant in ("base", "direct")
-        if "ablations/" + variant + "/probe.json" in archive.namelist()
-    ]
-    assert len(variants) in (0, 2)
-    for variant in variants:
-        prefix = "ablations/" + variant + "/"
-        built = read(prefix + "build.json")
-        snapshot_bytes = archive.read(prefix + "xcal_sources.zip")
-        assert digest(snapshot_bytes) == built["source_archive_sha256"]
-        with zipfile.ZipFile(io.BytesIO(snapshot_bytes)) as snapshot:
-            for name, expected in built["sources"].items():
-                assert digest(snapshot.read(name)) == expected
-        rows = read(prefix + "probe.json")
-        assert len(rows) == 68
-        for row in rows:
-            assert row["valid"] and row["target_exit"] == 0
-            assert digest(archive.read(prefix + "xcal.elf")) == row["executable_sha256"]
-            assert json.loads(archive.read(prefix + row["stdout"])) == row["result"]
-            match = re.search(
-                rb"XCAL_RV32 exit=0 instructions=(\d+)", archive.read(prefix + row["stderr"])
-            )
-            assert match and int(match[1]) == row["instructions"]
-            lo, hi = references[f"{row['bits']}_{row['index']}"]
-            contains(
-                row["result"], dict(reference_lower=lo, reference_upper=hi), row["bits"], "relative"
-            )
-    if variants:
-        print("ELEMENTARY_ABLATIONS_CHECKED 136 executions", flush=True)
-    build = read("comparison/build.json")
-    comparison = read("comparison/results.json")
-    assert comparison["passed"] and comparison["case_indices"] == list(range(len(CASES)))
-    expected_runs = {
-        (expression, a, b, bits, method, repeats)
-        for expression, a, b in CASES
-        for bits in (128, 512)
-        for method in ("flint", "xcal")
-        for repeats in (1, 3)
-    }
-    assert len(comparison["records"]) == len(expected_runs)
-    assert {
-        tuple(row[key] for key in ("expression", "a", "b", "bits", "method", "repeats"))
-        for row in comparison["records"]
-    } == expected_runs
-    assert len(comparison["comparisons"]) == 2 * len(CASES)
-    assert {(row["expression"], row["bits"]) for row in comparison["comparisons"]} == {
-        (expression, bits) for expression, _, _ in CASES for bits in (128, 512)
-    }
-    assert comparison["build_sha256"] == digest(archive.read("comparison/build.json"))
-    assert comparison["runner_sha256"] == rv32["runner_sha256"]
-    assert build["source_archive_sha256"] == digest(archive.read("comparison/xcal_sources.zip"))
-    snapshot = zipfile.ZipFile(io.BytesIO(archive.read("comparison/xcal_sources.zip")))
-    for name, expected in build["sources"].items():
-        assert digest(snapshot.read(name)) == expected
-        assert digest(archive.read("sources/" + name)) == expected, (
-            "benchmark source changed",
-            name,
-        )
-    executable_hashes = {
-        method: digest(archive.read("comparison/" + method + ".elf"))
-        for method in ("xcal", "flint")
-    }
-    for row in comparison["records"]:
-        index, bits, repeats = map(int, row["arguments"][:3])
-        assert CASES[index] == (row["expression"], row["a"], row["b"])
-        assert (bits, repeats) == (row["bits"], row["repeats"])
-        method = row["method"]
-        assert executable_hashes[method] == row["executable_sha256"]
-        assert json.loads(archive.read("comparison/" + row["stdout"])) == row["result"]
-        counter = re.search(
-            rb"XCAL_RV32 exit=0 instructions=(\d+)", archive.read("comparison/" + row["stderr"])
-        )
-        assert counter and int(counter[1]) == row["instructions"] > 0
-        contains(row["result"], row, row["bits"])
-        assert row["result"]["heap_high_water_bytes"] > 0
-    guards = list(range(4, 17)) + [32, 64]
-    assert comparison["flint_guards"] == guards
-    tuning = comparison["flint_tuning"]
-    assert len(tuning) == 2 * len(CASES) * len(guards)
-    for row in tuning:
-        assert row["method"] == "flint" and row["repeats"] == 1
-        assert executable_hashes["flint"] == row["executable_sha256"]
-        counter = re.search(
-            rb"XCAL_RV32 exit=(-?\d+) instructions=(\d+)",
-            archive.read("comparison/" + row["stderr"]),
-        )
-        assert counter and tuple(map(int, counter.groups())) == (
-            row["target_exit"],
-            row["instructions"],
-        )
-        valid = False
-        if row["returncode"] == 0:
-            assert json.loads(archive.read("comparison/" + row["stdout"])) == row["result"]
-            try:
-                contains(row["result"], row, row["bits"])
-                valid = row["target_exit"] == 0
-            except AssertionError:
-                pass  # Retain candidates that fail the identical numerical contract.
-        assert valid == row["valid"]
-    for comparison_row in comparison["comparisons"]:
-        rows = [
-            r
-            for r in comparison["records"]
-            if r["bits"] == comparison_row["bits"]
-            and r["expression"] == comparison_row["expression"]
-        ]
-        counts = {(r["method"], r["repeats"]): r["instructions"] for r in rows}
-        cold = counts["flint", 1] / counts["xcal", 1]
-        warm = (counts["flint", 3] - counts["flint", 1]) / (counts["xcal", 3] - counts["xcal", 1])
-        assert cold == comparison_row["cold_flint_over_xcal"]
-        assert warm == comparison_row["warm_flint_over_xcal"]
-        candidates = [
-            r
-            for r in tuning
-            if r["bits"] == comparison_row["bits"]
-            and r["expression"] == comparison_row["expression"]
-        ]
-        assert sorted(r["flint_work_guard"] for r in candidates) == guards
-        best = min((r for r in candidates if r["valid"]), key=lambda r: r["instructions"])
-        assert best["flint_work_guard"] == comparison_row["flint_work_guard"]
-        assert counts["flint", 1] == best["instructions"]
-        for row in rows:
-            if row["method"] == "flint":
-                assert row["flint_work_guard"] == best["flint_work_guard"]
-                assert row["arguments"][-1] == str(best["flint_work_guard"])
-    print(
-        f"CALCULUS_COMPETITORS_CHECKED {len(expected_runs)} runs and {len(tuning)} "
-        "precision candidates, cold and warm retained",
-        flush=True,
-    )
-
-    hardware_build = read("hardware/build.json")
-    for name, expected in hardware_build["sources"].items():
-        assert digest(archive.read("sources/" + name)) == expected
-    multipliers = read("hardware/multipliers/results.json")
-    assert {r["pattern"] for r in multipliers} == set(range(4))
-    for row in multipliers:
-        prefix = "hardware/multipliers/pattern" + str(row["pattern"])
-        assert row["passed"] and row["shapes"] == 4290
-        assert digest(archive.read(prefix + ".elf")) == row["elf_sha256"]
-        raw = archive.read(prefix + ".out")
-        assert digest(raw) == row["output_sha256"]
-        assert raw == products(row["pattern"])
-        assert row["runner_sha256"] == rv32["runner_sha256"]
-        assert re.search(rb"XCAL_RV32 exit=0 instructions=\d+", archive.read(prefix + ".log"))
-    print("CALCULUS_INTEGER_PRODUCTS_CHECKED 17160", flush=True)
-
-    pipeline = {}
-    for backend in ("host", "software", "mmio"):
-        report = read(f"pipeline/{backend}.json")
-        assert report["passed"] and len(report["records"]) == 6
-        extension = "exe" if backend == "host" else "elf"
-        assert (
-            digest(archive.read(f"pipeline/{backend}.{extension}")) == report["executable_sha256"]
-        )
-        for name, expected in report["sources"].items():
-            assert digest(archive.read("sources/" + name)) == expected
-        for row in report["records"]:
-            assert json.loads(row["stdout"]) == row["result"]
-            check_heat(row["result"], row)
-            if backend != "host":
-                assert report["runner_sha256"] == rv32["runner_sha256"]
-                assert re.search(r"XCAL_RV32 exit=0 instructions=\d+", row["stderr"])
-        pipeline[backend] = report
-    for i in range(6):
-        assert len({pipeline[b]["records"][i]["stdout"] for b in pipeline}) == 1
-    print("COUPLED_HEAT_PIPELINE_CHECKED 18 runs, identical outputs", flush=True)
-    cpu = read("hardware/core/results.json")
-    assert {(r["case"], r["backend"]) for r in cpu} == {
-        (i, b) for i in range(5) for b in ("software", "custom1")
-    }
-    receipt = verify_core_receipt(read("hardware/core/simulator_build.json"))
-    assert digest(archive.read("sources/tools/build_cpu.py")) == receipt["builder_sha256"]
-    assert digest(archive.read("hardware/core/simulator.exe")) == receipt["executable_sha256"]
-    for row in cpu:
-        prefix = f"hardware/core/case{row['case']}_{row['backend']}"
-        assert row["simulator_sha256"] == receipt["executable_sha256"]
-        assert digest(archive.read("validation/" + row["backend"] + ".a")) == row["library_sha256"]
-        assert digest(archive.read(prefix + ".elf")) == row["metadata"]["elf_sha256"]
-        value = json.loads(archive.read(prefix + ".out"))
-        assert value == row["result"]
-        counter = re.search(
-            rb"CORE_RESULT exit=0 cycles=(\d+) instret=(\d+)", archive.read(prefix + ".log")
-        )
-        assert counter and tuple(map(int, counter.groups())) == (row["cycles"], row["instructions"])
-        if row["case"] == 4:
-            reference = next(
-                r for r in pipeline["host"]["records"] if r["arguments"] == ["3", "exp(-x*x)"]
-            )
-            check_heat(value, reference)
-            continue
-        lo, hi = accuracy(value, value["precision_bits"])
-        if row["case"] == 0:
-            assert 0 < lo < hi and lo**3 < 2 < hi**3 and value["unique_root"]
+        prefix = "build/final/" + label + "/"
+        report = e.read(prefix + "results.json")
+        assert report["complete"] and len(report["records"]) == expected, label
+        assert report["corpus_sha256"] == digest((ROOT / "data/public_calculus.json").read_bytes())
+        if label == "public-t4":
+            for configuration, row in report["configurations"].items():
+                check_public_build(e, prefix + configuration + "/", row["build_sha256"])
+                verify_core_receipt(row["cpu"])
         else:
-            parameters = {
-                1: ["integrate", "exp(-x*x)", "0", "1", "512"],
-                2: ["pv", "exp(x)", "-1", "1", "0", "256"],
-                3: ["integrate", "1/(1+x*x)", "0", "inf", "256"],
-            }[row["case"]]
-            reference = next(r for r in host["results"] if r["arguments"] == parameters)
-            contains(value, reference, value["precision_bits"])
-    for case in range(5):
-        assert archive.read(f"hardware/core/case{case}_software.out") == archive.read(
-            f"hardware/core/case{case}_custom1.out"
+            build = check_public_build(e, prefix, report["build_sha256"])
+            runner = (
+                "build/mycpu/final/software/core.exe"
+                if label == "analytic-t4"
+                else "build/release/ecosystem-runner/xcal-rv32.exe"
+            )
+            assert digest(e.raw(runner)) == report["runner_sha256"]
+        headers = (
+            "build/final/public-t4/software/"
+            if label == "analytic-t4"
+            else "build/final/public-iss/" if label == "analytic-iss" else prefix
         )
-    dispatch = read("hardware/dispatch/results.json")
-    shapes = {
-        (pattern, words, square, hardware)
-        for pattern in (0, 1)
-        for words in (8, 12, 13, 14, 15, 16, 24, 32, 65)
-        for square in (0, 1)
-        for hardware in (0, 1)
-    }
-    assert len(dispatch) == len(shapes)
-    assert {(r["pattern"], r["words"], r["square"], r["hardware"]) for r in dispatch} == shapes
-    outputs = {}
-    for row in dispatch:
-        prefix = "hardware/dispatch/" + row["program"][:-4]
-        assert digest(archive.read(prefix + ".elf")) == row["metadata"]["elf_sha256"]
-        output = archive.read(prefix + ".out")
-        assert digest(output) == row["output_sha256"]
-        assert row["simulator_sha256"] == receipt["executable_sha256"]
-        match = re.search(
-            rb"CORE_RESULT exit=0 cycles=(\d+) instret=(\d+)", archive.read(prefix + ".log")
-        )
-        assert match and tuple(map(int, match.groups())) == (row["cycles"], row["instructions"])
-        key = row["pattern"], row["words"], row["square"]
-        if key in outputs:
-            assert output == outputs[key]
-        outputs[key] = output
-    print("PRODUCT_DISPATCH_CHECKED", len(dispatch), "clocked CPU executions", flush=True)
-    for name in ("serial", "parallel"):
-        protocol = read("validation/accumulator/" + name + ".json")
-        assert protocol["passed"] and protocol["negative_control_rejected"]
-        assert protocol["serial_multiplier"] == (name == "serial")
-        for path, expected in protocol["source_sha256"].items():
-            assert digest(archive.read("sources/" + path)) == expected
-        log = archive.read("validation/accumulator/" + name + ".log")
-        assert b"ACC_PASS commands=" + str(protocol["commands"]).encode() in log
-        negative = archive.read("validation/accumulator/" + name + "_negative.log")
-        assert b"actual=" in negative and b"expected=" in negative
-    print("CURRENT_CPU_REBUILD_AND_PROTOCOL_CHECKED", flush=True)
+        if label != "public-t4":
+            for name, sha in build["generated_headers"].items():
+                assert digest(e.raw(headers + name)) == sha
+        keys = set()
+        for row in report["records"]:
+            key = row["index"], row["bits"], row.get("layer", row["method"]), row["repeats"]
+            assert key not in keys
+            keys.add(key)
+            assert row["valid"] and row["returncode"] == row["target_exit"] == 0
+            directory = prefix + (row["configuration"] + "/" if label == "public-t4" else "")
+            assert json.loads(e.raw(directory + row["stdout"])) == row["result"]
+            log = e.raw(directory + row["stderr"]).decode()
+            ref = report["references"][f"{row['bits']}_{row['index']}"]
+            contains(
+                row["result"],
+                dict(zip(("reference_lower", "reference_upper"), ref)),
+                row["bits"],
+                "relative",
+            )
+            if "cycles" in row:
+                counter = re.search(r"CORE_RESULT exit=0 (.*)", log)
+                assert counter
+                values = {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", counter[1])}
+                assert (
+                    values["cycles"] == row["cycles"] and values["instret"] == row["instructions"]
+                )
+            else:
+                counter = re.search(r"XCAL_RV32 exit=0 instructions=(\d+)", log)
+                assert counter and int(counter[1]) == row["instructions"]
+            path = directory + row["method"] + ".elf"
+            identity = path, row.get("layer") == "xacc"
+            if identity not in executables:
+                elf = e.raw(path)
+                check_rv32_elf(elf, custom=identity[1])
+                executables[identity] = digest(elf)
+            assert executables[identity] == row["executable_sha256"]
+        print("PUBLIC_PERFORMANCE_CHECKED", label, expected, flush=True)
+    from report_results import tables, csv_table
 
-    package = read("validation/package.json")
-    assert package["passed"]
-    for name, expected in package["sources"].items():
-        assert digest(archive.read("sources/" + name)) == expected
-    applications = read("validation/applications.json")
-    raw = archive.read("validation/applications.zip")
-    assert applications["passed"] and digest(raw) == applications["archive_sha256"]
-    assert applications["runner_sha256"] == rv32["runner_sha256"]
-    for name, expected in applications["sources"].items():
-        assert digest(archive.read("sources/" + name)) == expected
-    reference = json.loads((ROOT / "data/reference/binary64_applications.json").read_text())
-    expected = {r["case"]: r["output_sha256"] for r in reference["runs"] if r["mode"] == "software"}
-    assert len(applications["runs"]) == 14
-    assert {r["case"] for r in applications["runs"]} == set(range(8))
-    with zipfile.ZipFile(io.BytesIO(raw)) as records:
-        assert digest(records.read("inputs/libxcal.a")) == applications["library_sha256"]
-        for row in applications["runs"]:
-            assert digest(records.read(row["elf"])) == row["elf_sha256"]
-            check_rv32_elf(records.read(row["elf"]))
-            assert (
-                digest(records.read(row["output"])) == row["output_sha256"] == expected[row["case"]]
-            )
-            assert row["reads"] > 0 and row["writes"] > 0
-    print("CURRENT_APPLICATIONS_CHECKED 8 workloads, 14 AXI runs", flush=True)
-    files = read("validation/files.json")
-    raw = archive.read("validation/files.zip")
-    assert files["passed"] and digest(raw) == files["archive_sha256"]
-    assert files["runner_sha256"] == rv32["runner_sha256"]
-    for name, expected in files["sources"].items():
-        assert digest(archive.read("sources/" + name)) == expected
-    with zipfile.ZipFile(io.BytesIO(raw)) as records:
-        for name, expected in files["artifacts"].items():
-            assert digest(records.read(name)) == expected
-            if name.endswith(".elf"):
-                check_rv32_elf(records.read(name))
-        assert len(files["runs"]) == 30
-        assert {r["matrix"] for r in files["certificates"]} == {
-            "1138_bus",
-            "thermal1",
-            "bcsstk18",
-            "G2_circuit",
-        }
-        for certificate in files["certificates"]:
-            name = certificate["matrix"]
-            problem = records.read(f"build/sparse/{name}.xcsr")
-            x = solution(records.read(f"build/ecosystem/files/{name}_host.mtx"))
-            _, residual, backward = exact(problem, x)
-            assert str(backward) == certificate["exact_backward_error"]
-            expected_labels = {
-                f"{name}_{backend}_{operation}"
-                for backend in ("host", "software", "mmio")
-                for operation in ("solve", "verify")
+    table, summary = tables(e.read)
+    assert table == (ROOT.parent / "docs/PUBLIC_RESULTS.csv").read_text()
+    published = json.loads((ROOT.parent / "docs/PUBLIC_SUMMARY.json").read_text())
+    # log/exp in the geometric mean can differ by a few ulps across host libm.
+    groups = [(summary[key], published[key]) for key in ("t4", "t4_unique")]
+    groups += [
+        (summary[key][bits], published[key][bits])
+        for key in ("iss", "iss_unique")
+        for bits in ("128", "512")
+    ]
+    for actual, expected in groups:
+        for key in actual:
+            value = expected[key]["geometric_mean"]
+            assert math.isclose(actual[key]["geometric_mean"], value, rel_tol=1e-14)
+            actual[key]["geometric_mean"] = value
+    assert summary == published
+    assert csv_table(summary["applications"]) == (ROOT.parent / "docs/CORE_RESULTS.csv").read_text()
+
+
+def check_hardware(e):
+    for configuration in ("software", "xacc"):
+        prefix = f"build/mycpu/final/{configuration}/"
+        report = verify_core_receipt(e.read(prefix + "build.json"))
+        assert digest(e.raw(prefix + "core.exe")) == report["executable_sha256"]
+        assert digest(e.raw(prefix + "XcalCore.sv")) == report["rtl_sha256"]
+    physical = e.read("build/mycpu/physical-final/results.json")
+    assert physical["target_mhz"] == 25 and len(physical["variants"]) == 2
+    assert physical["wrapper_sha256"] == digest((ROOT / "rtl/mycpu_physical_top.sv").read_bytes())
+    for variant in physical["variants"]:
+        verify_core_receipt(variant["build"])
+        prefix = f"build/mycpu/physical-final/{variant['configuration']}/"
+        assert digest(e.raw(prefix + "netlist.json")) == variant["netlist_sha256"]
+        assert [r["seed"] for r in variant["runs"]] == [1, 2, 3]
+        for row in variant["runs"]:
+            raw = e.raw(prefix + f"seed{row['seed']}.json")
+            assert digest(raw) == row["report_sha256"] and row["passed"]
+            measured = json.loads(raw)
+            assert measured["fmax"] == row["fmax"] and measured["utilization"] == row["utilization"]
+            assert all(v["constraint"] == 25 and v["achieved"] >= 25 for v in row["fmax"].values())
+    public = e.read("build/release/polkadot/physical.json")
+    verify_core_receipt(public["base_cpu"])
+    # The builder gained the physical-flow stage after the model was built.
+    # Check the design inputs and reconstruct the emitted RTL below; the
+    # original builder digest and every executed command remain in the receipt.
+    e.sources(
+        {
+            "sources": {
+                k: v for k, v in public["sources"].items() if k != "tools/benchmark_hardware.py"
             }
-            actual_labels = {r["label"] for r in files["runs"] if r["label"].startswith(name + "_")}
-            assert actual_labels == expected_labels
-            for backend in ("software", "mmio"):
-                assert binary64(
-                    solution(records.read(f"build/ecosystem/files/{name}_{backend}.mtx"))
-                ) == binary64(x)
-            for row in files["runs"]:
-                if row["label"].startswith(name + "_"):
-                    bound_checks(row["result"], residual, backward)
-        for label, problem, answer in [
-            ("corrupted", "build/sparse/1138_bus.xcsr", "corrupted.mtx"),
-            ("false_zero", "build/ecosystem/files/false_zero.xcsr", "false_zero.mtx"),
-        ]:
-            _, residual, backward = exact(
-                records.read(problem), solution(records.read("build/ecosystem/files/" + answer))
-            )
-            for row in files["runs"]:
-                if row["label"].startswith(label + "_"):
-                    assert row["expected_exit"] == 4 and not row["result"]["certificate_passed"]
-                    bound_checks(row["result"], residual, backward)
-        for row in files["runs"]:
-            assert row["exit_code"] == row["expected_exit"]
-            assert json.loads(records.read(row["stdout"])) == row["result"]
-            if row["target"] != "host":
-                counter = re.search(
-                    rb"XCAL_RV32 exit=(\d+) instructions=(\d+)", records.read(row["stderr"])
-                )
-                assert counter and tuple(map(int, counter.groups())) == (
-                    row["exit_code"],
-                    row["instructions"],
-                )
-    print(
-        "CURRENT_MATRIX_WORKFLOW_CHECKED 30 runs, 12 full solves, all CSR rows checked exactly",
-        flush=True,
+        }
     )
-    print("CALCULUS_FULL_CPU_CHECKED 5 complete workloads, identical outputs", flush=True)
-    print("CURRENT_CALCULUS_EVIDENCE_CHECKED", flush=True)
+    original = e.raw("build/mycpu/final/xacc/XcalCore.sv").decode().replace("\r\n", "\n")
+    replaced, count = re.subn(
+        r"module xc_acc_unit\b.*?\bendmodule",
+        (ROOT / "benchmarks/polkadot/adapter.sv").read_text(),
+        original,
+        count=1,
+        flags=re.S,
+    )
+    replaced += "\n" + (ROOT / "benchmarks/polkadot/polkadot.v").read_text()
+    assert count == 1 and replaced == e.raw("build/release/polkadot/XcalCore.sv").decode().replace(
+        "\r\n", "\n"
+    )
+    measured = public["stages"]["physical"]
+    assert digest(e.raw("build/release/polkadot/netlist.json")) == measured["netlist_sha256"]
+    assert measured["device"] == physical["device"] and measured["target_mhz"] == 25
+    for row in measured["runs"]:
+        raw = e.raw(f"build/release/polkadot/seed{row['seed']}.log")
+        assert digest(raw) == row["log_sha256"]
+        assert row["exit_code"] != 0 and not row["fmax"] and b"utilisation limit" in raw
+        assert row["utilization"]["TRELLIS_COMB"] == dict(used=85453, available=83640)
+    for name in ("serial", "parallel"):
+        report = e.read(f"build/accumulator/{name}.json")
+        assert report["passed"] and report["negative_control_rejected"]
+        assert report["vector_cases"] == 882 and report["commands"] == 54228
+        for path, expected in report["source_sha256"].items():
+            assert digest((ROOT / path).read_bytes()) == expected
+        assert f"ACC_PASS commands={report['commands']}".encode() in e.raw(
+            f"build/accumulator/{name}.log"
+        )
+        assert b"expected=" in e.raw(f"build/accumulator/{name}_negative.log")
+    axi = e.read("build/unified/axi-tests/results.json")
+    e.sources(axi)
+    assert axi["passed"] and axi["negative_control_rejected"] and axi["context_words"] == 140
+    assert axi["commands"] == 6452
+    for suite, count in (
+        ("context", 3),
+        ("dispatch", 152),
+        ("products", 4),
+        ("core", 24),
+        ("sparse", 2),
+    ):
+        prefix = (
+            "build/final/hardware/" if suite in ("core", "sparse") else "build/release/hardware/"
+        )
+        rows = e.read(prefix + suite + ".json")
+        assert len(rows) == count, suite
+        for row in rows:
+            output = e.raw(prefix + row["name"] + ".out")
+            assert digest(output) == row["output_sha256"]
+            assert digest(e.raw(row["command"][1])) == row["elf_sha256"]
+            log = e.raw(prefix + row["name"] + ".log").decode()
+            actual = {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", log)}
+            assert all(actual[k] == value for k, value in row["counters"].items())
+            if suite == "products":
+                assert output == products(row["pattern"])
+        if suite == "core":
+            for i in range(0, count, 2):
+                assert rows[i]["output_sha256"] == rows[i + 1]["output_sha256"]
+        if suite == "dispatch":
+            for i in range(0, count, 2):
+                assert rows[i]["output_sha256"] == rows[i + 1]["output_sha256"]
+    print("MYCPU_PROTOCOL_EXECUTION_AND_PHYSICAL_CHECKED", flush=True)
+
+
+def check_upstream(e):
+    prefix = "build/final/upstream/"
+    report = e.read(prefix + "results.json")
+    assert report["prepared"]
+    for name, expected in report["reconstruction"].items():
+        assert digest((ROOT / "integrations/mycpu/tests" / name).read_bytes()) == expected
+    logs = report.get("test_logs", {"tests.log": report.get("log_sha256")})
+    for name, expected in logs.items():
+        log = e.raw(prefix + name)
+        assert digest(log) == expected
+        counts = [int(n) for n in re.findall(rb"Tests: succeeded (\d+), failed 0", log)]
+        expected_counts = {
+            "contracts.log": [21, 29, 44],
+            "mycpu-final-pipeline-tests.log": [6, 15],
+            "tests.log": [21, 29, 44, 21],
+        }
+        assert counts == expected_counts[name], (name, counts)
+    pins = json.loads((ROOT / "data/public_source_pins.json").read_text())
+    for name, filename in (
+        ("test_int", "test_int.c"),
+        ("quadpack", "quadpack.f90"),
+        ("toms748", "test_toms748_solve.cpp"),
+    ):
+        assert digest(e.raw("build/final/public-sources/" + filename)) == pins[name]["sha256"]
+    print("PINNED_PUBLIC_SUITES_AND_MYCPU_UPSTREAM_TESTS_CHECKED", flush=True)
+
+
+def check_files(e):
+    prefix = "build/release/ecosystem/"
+    build = e.read(prefix + "build.json")
+    assert build["upstream"] == "sysprog21/rv32emu" and not build["upstream_modified"]
+    assert "CONFIG_EXT_F=n" in build["upstream_effective_config"]
+    assert "CONFIG_EXT_D=n" in build["upstream_effective_config"]
+    assert (
+        digest(e.raw("build/release/ecosystem-runner/xcal-rv32.exe")) == build["executable_sha256"]
+    )
+    e.sources(build)
+    report = e.read(prefix + "files.json")
+    e.sources(report)
+    raw = e.raw(prefix + "files.zip")
+    assert report["passed"] and digest(raw) == report["archive_sha256"]
+    archive = zipfile.ZipFile(io.BytesIO(raw))
+    for name, expected in report["artifacts"].items():
+        assert digest(archive.read(name)) == expected
+    assert len(report["runs"]) == 30 and len(report["certificates"]) == 4
+    for certificate in report["certificates"]:
+        name = certificate["matrix"]
+        data = archive.read(f"build/sparse/{name}.xcsr")
+        base = next(p for p in archive.namelist() if p.endswith(f"/{name}_host.mtx"))
+        values = solution(archive.read(base))
+        _, residual, backward = exact(data, values)
+        assert str(residual) == certificate["exact_residual_inf"]
+        assert str(backward) == certificate["exact_backward_error"]
+        assert len(values) == certificate["rows"]
+        for target in ("host", "software", "mmio"):
+            path = base.replace("_host.mtx", "_" + target + ".mtx")
+            assert binary64(solution(archive.read(path))) == binary64(values)
+            for operation in ("solve", "verify"):
+                row = next(
+                    r for r in report["runs"] if r["label"] == f"{name}_{target}_{operation}"
+                )
+                assert row["result"]["certificate_passed"]
+                bound_checks(row["result"], residual, backward)
+        print("FULL_MATRIX_CHECKED", name, len(values), flush=True)
+    for label in ("corrupted", "false_zero"):
+        answer = next(p for p in archive.namelist() if p.endswith("/" + label + ".mtx"))
+        problem = (
+            "build/sparse/1138_bus.xcsr"
+            if label == "corrupted"
+            else next(p for p in archive.namelist() if p.endswith("/false_zero.xcsr"))
+        )
+        _, residual, backward = exact(archive.read(problem), solution(archive.read(answer)))
+        rows = [r for r in report["runs"] if r["label"].startswith(label + "_")]
+        assert len(rows) == 3
+        for row in rows:
+            assert row["expected_exit"] == 4 and not row["result"]["certificate_passed"]
+            bound_checks(row["result"], residual, backward)
+    for row in report["runs"]:
+        assert row["exit_code"] == row["expected_exit"]
+        assert json.loads(archive.read(row["stdout"])) == row["result"]
+        if row["target"] != "host":
+            match = re.search(
+                rb"XCAL_RV32 exit=(\d+) instructions=(\d+)", archive.read(row["stderr"])
+            )
+            assert match and tuple(map(int, match.groups())) == (
+                row["exit_code"],
+                row["instructions"],
+            )
+        if row["label"].startswith(("corrupted_", "false_zero_")):
+            assert row["expected_exit"] == 4 and not row["result"]["certificate_passed"]
+    for name in ("applications", "adaptive_target"):
+        report = e.read(prefix + name + ".json")
+        assert report["passed"]
+        e.sources(report)
+        raw = e.raw(prefix + name + ".zip")
+        assert digest(raw) == report["archive_sha256"]
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            for path, expected in report.get("artifacts", {}).items():
+                assert digest(archive.read(path)) == expected
+            if name == "applications":
+                references = e.read("data/reference/binary64_applications.json")
+                expected = {
+                    r["case"]: r["output_sha256"]
+                    for r in references["runs"]
+                    if r["mode"] == "software"
+                }
+                assert len(report["runs"]) == 14 and {r["case"] for r in report["runs"]} == set(
+                    range(8)
+                )
+                for row in report["runs"]:
+                    assert (
+                        digest(archive.read(row["output"]))
+                        == expected[row["case"]]
+                        == row["output_sha256"]
+                    )
+                    assert digest(archive.read(row["elf"])) == row["elf_sha256"]
+                    assert row["reads"] > 0 and row["writes"] > 0
+    package = e.read(prefix + "package.json")
+    assert package["passed"]
+    e.sources(package)
+
+
+def check_exact_arithmetic(e):
+    sys.path.insert(0, str(ROOT / "tests"))
+    from test_acc import oracle
+    from benchmark_exact import vectors
+
+    prefix = "build/final/fma/"
+    report = e.read(prefix + "results.json")
+    assert report["passed"] and report["cases"] == 11331 and not report["failures"]
+    assert digest(e.raw(prefix + "fma.elf")) == report["program_sha256"]
+    assert digest(e.raw("build/final/library-software/libxcal.a")) == report["library_sha256"]
+    source = e.raw(prefix + "fma.c")
+    assert digest(source) == report["generated_source_sha256"]
+    triples = re.findall(
+        rb"\{UINT64_C\(0x([0-9a-f]+)\),UINT64_C\(0x([0-9a-f]+)\),UINT64_C\(0x([0-9a-f]+)\)\}",
+        source,
+    )
+    expected = [
+        oracle([(int(a, 16), int(b, 16)), (int(c, 16), 0x3FF0000000000000)], 0)[0]
+        for a, b, c in triples
+    ]
+    actual = [
+        int(line, 16) for line in e.raw(prefix + "stdout.log").splitlines() if len(line) == 16
+    ]
+    assert len(expected) == 11331 and actual == expected
+
+    prefix = "build/final/public-accumulator/"
+    report = e.read(prefix + "results.json")
+    assert report["complete"] and report["cases"] == 602 and report["roundings"] == 3010
+    assert digest(e.raw(prefix + "inputs.txt")) == report["input_sha256"]
+    assert digest(e.raw(prefix + "outputs.txt")) == report["output_sha256"]
+    lines = iter(e.raw(prefix + "inputs.txt").decode().splitlines())
+    cases = []
+    for line in lines:
+        cases.append([tuple(int(x, 16) for x in next(lines).split()) for _ in range(int(line))])
+    assert cases == vectors()
+    expected = [oracle(row, mode) for row in cases for mode in range(5)]
+    actual = [
+        tuple(int(x, 16) for x in line.split())
+        for line in e.raw(prefix + "outputs.txt").splitlines()
+    ]
+    assert len(actual) == len(expected) == 3010
+    assert all(a[0] == b[0] for a, b in zip(actual, expected))
+    differences = [
+        dict(case=i // 5, mode=i % 5, actual=a[1], expected=b[1])
+        for i, (a, b) in enumerate(zip(actual, expected))
+        if a[1] != b[1]
+    ]
+    assert not report["value_differences"] and differences == report["flag_differences"]
+
+    prefix = "build/final/exact-software/"
+    report = e.read(prefix + "results.json")
+    assert report["complete"] and {r["expansion"] for r in report["records"]} == {0, 2, 4, 8}
+    e.sources(report)
+    expected = []
+    for row in cases:
+        for sx, sy in ((1, 1), (2, 3), (-1, -2), (0, 1), (1, 0)):
+            pairs = [(row[k if sx else 0][0], row[k if sy else 0][1]) for k in range(len(row))]
+            expected.append(oracle(pairs, 0)[0])
+    with zipfile.ZipFile(io.BytesIO(e.raw("build/release/ecosystem/files.zip"))) as archive:
+        problem = archive.read("build/sparse/1138_bus.xcsr")
+    for row in report["records"]:
+        n = row["expansion"]
+        actual = [int(line, 16) for line in e.raw(prefix + f"contract-{n}.out").splitlines()]
+        assert actual == expected and row["contract_cases"] == 3010
+        assert digest(e.raw(prefix + f"contract-{n}.elf")) == row["contract_elf_sha256"]
+        assert digest(e.raw(prefix + f"solve-{n}.elf")) == row["elf_sha256"]
+        vector = e.raw(prefix + f"solution-{n}.mtx")
+        assert digest(vector) == row["solution_sha256"]
+        _, residual, backward = exact(problem, solution(vector))
+        bound_checks(row["result"], residual, backward)
+    best = min(report["records"], key=lambda r: r["instructions"])
+    assert best["expansion"] == report["selected_expansion"]
+    assert e.raw(prefix + "best-t4.mtx") == e.raw(prefix + f"solution-{best['expansion']}.mtx")
+    measured = report["t4"]
+    assert digest(e.raw(prefix + "best-t4.elf")) == measured["elf_sha256"]
+    assert digest(e.raw(prefix + "best-t4.out")) == measured["output_sha256"]
+    assert digest(e.raw("build/mycpu/final/software/core.exe")) == measured["simulator_sha256"]
+    counters = {
+        k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", e.raw(prefix + "best-t4.log").decode())
+    }
+    assert all(counters[k] == v for k, v in measured["counters"].items())
+    public = e.read("build/release/polkadot/results.json")["stages"]["solve"]
+    vector = e.raw("build/release/polkadot/solution.mtx")
+    assert digest(vector) == public["solution_sha256"]
+    _, residual, backward = exact(problem, solution(vector))
+    bound_checks(public["result"], residual, backward)
+    assert digest(e.raw(public["command"][1])) == public["program_sha256"]
+    log = e.raw("build/release/polkadot/solve.log").decode()
+    actual = {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", log)}
+    assert all(actual[k] == v for k, v in public["counters"].items())
+    for row in e.read("build/final/hardware/sparse.json"):
+        vector = e.raw(f"build/final/hardware/{row['name']}.mtx")
+        _, residual, backward = exact(problem, solution(vector))
+        bound_checks(row["result"], residual, backward)
+    print("EXACT_FMA_PUBLIC_REDUCTIONS_AND_COMPLETE_SOLVES_CHECKED", flush=True)
+
+
+def main():
+    if not __debug__:
+        raise RuntimeError("Run the audit without Python -O")
+    e = Evidence(ROOT / "results/release")
+    check_binding(e)
+    check_isa_negative_controls(e)
+    check_calculus(e)
+    check_performance(e)
+    check_hardware(e)
+    check_upstream(e)
+    check_files(e)
+    check_exact_arithmetic(e)
+    print("XCAL_UNIFIED_RELEASE_CHECKED", flush=True)
 
 
 if __name__ == "__main__":

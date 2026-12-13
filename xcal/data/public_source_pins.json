@@ -1,0 +1,15 @@
+{
+  "test_int": {
+    "url": "https://people.sc.fsu.edu/~jburkardt/c_src/test_int/test_int.c",
+    "sha256": "e178ac4addda5e901cc657e17120aa733fdde51c31a8eac0017cc968e82ba9ea"
+  },
+  "quadpack": {
+    "url": "https://github.com/jacobwilliams/quadpack/blob/ab42d50794280a8e7996f2ee4cda1f8753dfde5b/test/quadpack_test_module.F90",
+    "sha256": "6583d801d13851ac7626444aff65e6714e3e561f7d8442d5424655bcb50c56b4"
+  },
+  "toms748": {
+    "url": "https://github.com/boostorg/math/blob/boost-1.93.0/test/test_toms748_solve.cpp",
+    "version": "boost-1.93.0",
+    "sha256": "9239bd326b4f6d4d9e0f35fd1766d487ae3a7c6d0b6cc221a8480ff2031b3b88"
+  }
+}

@@ -1,8 +1,35 @@
 /* SPDX-License-Identifier: MIT
  * Explicit positive-series and geometric-tail bounds for removable functions
- * and Euler's constant. li still uses the shared numerical integrator.
+ * Euler's constant and the logarithmic integral.
  */
 #include "xc_interval_internal.h"
+
+int xi_xlog_power(xi *r, const xi *a, const xi *power, xi_precision p) {
+    int n;
+    if (bf_cmp(&power->lower, &power->upper) || bf_get_int32(&n, &power->lower, 0) || n < 1 ||
+        n > 256)
+        return BF_ST_INVALID_OP;
+    bf_t integer;
+    bf_init(&p.context->bf, &integer);
+    int status = bf_set_si(&integer, n);
+    int exact = !status && !bf_cmp(&integer, &power->lower);
+    bf_delete(&integer);
+    if (status)
+        return status;
+    if (!exact)
+        return BF_ST_INVALID_OP;
+    if (bf_is_zero(&a->lower) && bf_is_zero(&a->upper))
+        return xi_integer(r, 0);
+    xi logarithm;
+    xc_mp_interval_init(p.context, &logarithm);
+    int s = xi_log(&logarithm, a, p);
+    if (!s)
+        s = xi_pow_ui(&logarithm, &logarithm, (unsigned)n, p);
+    if (!s)
+        s = xi_mul(r, a, &logarithm, p);
+    xc_mp_interval_clear(&logarithm);
+    return s;
+}
 
 int xi_gamma(xi *result, xi_precision requested) {
     xc_mp_context *c = requested.context;
@@ -206,6 +233,142 @@ int xi_entire_coefficients(xc_mp_context *context, xi *r, const xi *x, unsigned 
     return s;
 }
 
+/* Ei(t)-gamma-log(|t|) = sum_(k>=1) t^k/(k*k!). For |t|<=1,
+ * the ratio of consecutive absolute summands is at most 1/(k+1).
+ * Twice the first omitted term therefore bounds the complete tail.
+ * Integrating exprel numerically would repeatedly construct these same
+ * Taylor coefficients at quadrature nodes. Integrate the series once. */
+static int li_small_series(xi *r, const xi *t, xi_precision p) {
+    xi term, weighted, sum, tail;
+    xi *values[] = {&term, &weighted, &sum, &tail};
+    for (unsigned i = 0; i < 4; ++i)
+        xc_mp_interval_init(p.context, values[i]);
+    bf_t tolerance, magnitude;
+    bf_init(&p.context->bf, &tolerance);
+    bf_init(&p.context->bf, &magnitude);
+    int s = xi_set(&term, t) | xi_integer(&sum, 0) | bf_set_ui(&tolerance, 1);
+    s |= bf_mul_2exp(&tolerance, -(slimb_t)p.bits - 8, BF_PREC_INF, BF_RNDN);
+    int bounded = 0;
+    for (limb_t k = 1; k < p.bits + 64 && !s; ++k) {
+        s = xi_scale(&weighted, &term, 1, k, p);
+        if (!s)
+            s = xi_add(&sum, &sum, &weighted, p);
+        if (!s)
+            s = xi_mul(&term, &term, t, p);
+        if (!s)
+            s = xi_scale(&term, &term, 1, k + 1, p);
+        if (!s)
+            s = xi_scale(&tail, &term, 2, k + 1, p);
+        if (!s)
+            s = xi_magnitude(&magnitude, &tail);
+        if (!s && bf_cmp(&magnitude, &tolerance) <= 0) {
+            s = bf_set(&tail.upper, &magnitude) | bf_set(&tail.lower, &magnitude);
+            bf_neg(&tail.lower);
+            if (!s)
+                s = xi_add(r, &sum, &tail, p);
+            bounded = 1;
+            break;
+        }
+    }
+    if (!s && !bounded)
+        s = XC_MP_NO_CONVERGENCE;
+    bf_delete(&tolerance);
+    bf_delete(&magnitude);
+    for (unsigned i = 0; i < 4; ++i)
+        xc_mp_interval_clear(values[i]);
+    return s;
+}
+
+/* For x>=0, erf(x)=2*x*exp(-x*x)/sqrt(pi) * sum t_k, with
+ * t_0=1 and t_(k+1)/t_k=2*x*x/(2*k+3). All terms are positive.
+ * Once k>=2*x*x, the remaining geometric tail is <=t_k.
+ * For x*x>=p+32, erfc(x)<exp(-x*x)/(sqrt(pi)*x)<2^(-p-32).
+ * The latter bound avoids constructing enormous exponentials. */
+static int erf_point(xi *r, const bf_t *x, xi_precision p) {
+    if (bf_is_zero(x))
+        return xi_integer(r, 0);
+    xi value, square, factor, term, sum, tail, threshold;
+    xi *values[] = {&value, &square, &factor, &term, &sum, &tail, &threshold};
+    for (unsigned i = 0; i < 7; ++i)
+        xc_mp_interval_init(p.context, values[i]);
+    int s = xi_point(&value, x);
+    value.lower.sign = value.upper.sign = 0;
+    if (!s)
+        s = xi_mul(&square, &value, &value, p);
+    if (!s)
+        s = xi_integer(&threshold, (int64_t)p.bits + 32);
+    if (!s && bf_cmp(&square.lower, &threshold.upper) >= 0) {
+        s = xi_integer(r, 1) | xi_integer(&tail, 1);
+        s |= bf_mul_2exp(&tail.upper, -(slimb_t)p.bits - 32, BF_PREC_INF, BF_RNDN);
+        if (!s)
+            s = bf_sub(&r->lower, &r->lower, &tail.upper, p.bits, BF_RNDD) & ~BF_ST_INEXACT;
+        goto finished;
+    }
+    if (!s)
+        s = xi_neg(&tail, &square);
+    if (!s)
+        s = xi_exp(&factor, &tail, p);
+    if (!s)
+        s = (bf_const_pi(&tail.lower, p.bits, BF_RNDD) |
+             bf_const_pi(&tail.upper, p.bits, BF_RNDU)) &
+            ~BF_ST_INEXACT;
+    if (!s)
+        s = xi_sqrt(&tail, &tail, p);
+    if (!s)
+        s = xi_div(&factor, &factor, &tail, p);
+    if (!s)
+        s = xi_mul(&factor, &factor, &value, p);
+    if (!s)
+        s = xi_scale(&factor, &factor, 2, 1, p);
+    if (!s)
+        s = xi_integer(&term, 1) | xi_integer(&sum, 1) | xi_integer(&threshold, 1);
+    s |= bf_mul_2exp(&threshold.upper, -(slimb_t)p.bits - 8, BF_PREC_INF, BF_RNDN);
+    int bounded = 0;
+    for (limb_t k = 1; k < 8 * (p.bits + 32) + 256 && !s; ++k) {
+        s = xi_mul(&term, &term, &square, p);
+        if (!s)
+            s = xi_scale(&term, &term, 2, 2 * k + 1, p);
+        if (!s)
+            s = xi_add(&sum, &sum, &term, p);
+        if (!s)
+            s = xi_integer(&tail, (int64_t)k);
+        if (!s)
+            s = bf_mul_2exp(&tail.lower, -1, BF_PREC_INF, BF_RNDN);
+        if (!s && bf_cmp(&square.upper, &tail.lower) <= 0) {
+            s = xi_mul(&tail, &term, &factor, p);
+            if (!s && bf_cmp(&tail.upper, &threshold.upper) <= 0) {
+                s = xi_mul(r, &sum, &factor, p);
+                if (!s)
+                    s = bf_add(&r->upper, &r->upper, &tail.upper, p.bits, BF_RNDU) & ~BF_ST_INEXACT;
+                bounded = 1;
+                break;
+            }
+        }
+    }
+    if (!s && !bounded)
+        s = XC_MP_NO_CONVERGENCE;
+finished:
+    if (!s && x->sign)
+        s = xi_neg(r, r);
+    for (unsigned i = 0; i < 7; ++i)
+        xc_mp_interval_clear(values[i]);
+    return s;
+}
+
+int xi_erf(xi *r, const xi *x, xi_precision p) {
+    xi left, right;
+    xc_mp_interval_init(p.context, &left);
+    xc_mp_interval_init(p.context, &right);
+    int s = erf_point(&left, &x->lower, p);
+    if (!s)
+        s = bf_cmp(&x->lower, &x->upper) ? erf_point(&right, &x->upper, p) : xi_set(&right, &left);
+    if (!s)
+        s = bf_set(&r->lower, &left.lower) | bf_set(&r->upper, &right.upper);
+    xc_mp_interval_clear(&left);
+    xc_mp_interval_clear(&right);
+    return s;
+}
+
 static int li_point(xi *r, const bf_t *x, xi_precision p) {
     xi input, logx, absolute, zero, integral, gamma;
     xi *v[] = {&input, &logx, &absolute, &zero, &integral, &gamma};
@@ -218,12 +381,22 @@ static int li_point(xi *r, const bf_t *x, xi_precision p) {
         s = BF_ST_INVALID_OP;
     if (!s)
         s = logx.upper.sign ? xi_neg(&absolute, &logx) : xi_set(&absolute, &logx);
+    int small = !s && absolute.upper.expn <= 1;
+    if (small) {
+        /* expn==1 includes [1,2); compare exactly with one. */
+        s = xi_integer(&integral, 1);
+        small = !s && bf_cmp(&absolute.upper, &integral.lower) <= 0;
+    }
     if (!s)
         s = xi_log(&absolute, &absolute, p);
     xc_enclosure_work work;
-    if (!s)
-        s = xc_integrate_enclosed_bounds(p.context, &integral, xi_entire_coefficients, NULL, &zero,
-                                         &logx, p.bits - 16, 4096, &work);
+    if (!s) {
+        if (small)
+            s = li_small_series(&integral, &logx, p);
+        else
+            s = xc_integrate_enclosed_bounds(p.context, &integral, xi_entire_coefficients, NULL,
+                                             &zero, &logx, p.bits - 16, 4096, &work);
+    }
     if (!s)
         s = xi_gamma(&gamma, p);
     if (!s)

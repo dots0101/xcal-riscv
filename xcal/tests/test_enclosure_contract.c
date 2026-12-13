@@ -219,6 +219,35 @@ static void run_contracts(void) {
         CHECK(xc_expression_integrate_enclosed(&c, &result, e, &a, &b, 64, 32, &work) != 0);
         xc_expression_destroy(e);
     }
+    /* Mellin endpoint formulas require both convergence and negative poles. */
+    const char *invalid_mellin[] = {"log(x)/(x+1)", "1/((x-1)*(x+2))", "1/(x*(x+1))"};
+    for (unsigned i = 0; i < 3; ++i) {
+        e = xc_expression_create(&c, invalid_mellin[i], NULL);
+        CHECK(e != NULL);
+        CHECK(!xc_mp_interval_parse(&a, "0", 128));
+        CHECK(!xc_mp_interval_parse(&b, "inf", 128));
+        CHECK(xc_expression_integrate_enclosed(&c, &result, e, &a, &b, 64, 8, &work) != 0);
+        xc_expression_destroy(e);
+    }
+    e = xc_expression_create(&c, "log(x)/(sqrt(x)*(x+1))", NULL);
+    CHECK(e != NULL);
+    enum xc_mp_accuracy saved_accuracy = c.accuracy;
+    c.accuracy = XC_MP_BOTH;
+    CHECK(!xc_expression_integrate_enclosed(&c, &result, e, &a, &b, 512, 8, &work));
+    CHECK(bf_is_zero(&result.lower) && bf_is_zero(&result.upper));
+    c.accuracy = saved_accuracy;
+    xc_expression_destroy(e);
+    /* Logarithmic moments cannot hide endpoint divergence or interior poles. */
+    const char *invalid_log_moments[] = {"exp(x)*log(x)/x", "log(x)^2*cos(x)/x^2",
+                                         "exp(x)*log(x)/cos(x)"};
+    for (unsigned i = 0; i < 3; ++i) {
+        e = xc_expression_create(&c, invalid_log_moments[i], NULL);
+        CHECK(e != NULL);
+        CHECK(!xc_mp_interval_parse(&a, "0", 128));
+        CHECK(!xc_mp_interval_parse(&b, i == 2 ? "2" : "1", 128));
+        CHECK(xc_expression_integrate_enclosed(&c, &result, e, &a, &b, 64, 8, &work) != 0);
+        xc_expression_destroy(e);
+    }
     /* Sharing an identical subtree must preserve its domain restrictions. */
     e = xc_expression_create(&c, "log(x)-log(x)", NULL);
     CHECK(e != NULL);
@@ -297,6 +326,20 @@ static void run_contracts(void) {
     CHECK(!xc_enclosure_meets_accuracy(&c, &result, 128));
     CHECK(!xc_mp_interval_parse(&result, "0", 128));
     CHECK(xc_enclosure_meets_accuracy(&c, &result, 128));
+    /* Endpoint separation proves that this input's uncertainty cannot meet
+     * the requested output width. Increasing arithmetic precision cannot
+     * change that fact, for either increasing or decreasing functions. */
+    CHECK(!xc_mp_interval_parse(&x, "1", 128));
+    CHECK(!bf_set_ui(&x.upper, 2));
+    const char *wide_inputs[] = {"x", "-x", "x*x"};
+    for (unsigned i = 0; i < 3; ++i) {
+        e = xc_expression_create(&c, wide_inputs[i], NULL);
+        CHECK(e != NULL);
+        CHECK(xc_evaluate_enclosed(&c, &result, xc_expression_taylor, e, &x, i == 2 ? 1 : 0, 64,
+                                   &work) == XC_MP_NO_CONVERGENCE);
+        CHECK(work.working_bits == 128);
+        xc_expression_destroy(e);
+    }
     xc_mp_interval_clear(&x);
     xc_mp_interval_clear(&result);
     xc_mp_interval_clear(&a);

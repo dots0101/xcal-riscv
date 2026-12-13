@@ -123,13 +123,4 @@ static int run(int argc, char **argv) {
     return status ? 1 : 0;
 }
 
-#ifdef XC_HEAT_CORE
-int main(void) {
-    char *arguments[] = {"heat-pipeline", "3", "exp(-x*x)"};
-    int status = run(3, arguments);
-    fflush(stdout);
-    return status;
-}
-#else
 int main(int argc, char **argv) { return run(argc, argv); }
-#endif
