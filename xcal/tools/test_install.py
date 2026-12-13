@@ -103,9 +103,9 @@ def main():
             )
         },
     }
-    (
-        Path(os.environ.get("XCAL_ECOSYSTEM_RESULTS", ROOT / "results/replay")) / "package.json"
-    ).write_text(json.dumps(result, indent=2) + "\n")
+    results = Path(os.environ.get("XCAL_ECOSYSTEM_RESULTS", ROOT / "results/replay"))
+    results.mkdir(parents=True, exist_ok=True)
+    (results / "package.json").write_text(json.dumps(result, indent=2) + "\n")
     print("INSTALLED_PACKAGE_PASS", r.stdout.strip())
 
 

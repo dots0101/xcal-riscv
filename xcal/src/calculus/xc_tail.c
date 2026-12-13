@@ -2092,7 +2092,7 @@ static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expre
          * function is defined throughout the interval. In particular,
          * log(abs(b))-log(abs(a)) must not hide a pole of 1/x. */
         s = bf_set(&width.lower, &a->lower) | bf_set(&width.upper, &b->upper);
-        if (!s) {
+        if (!s && !expression->nodes[expression->count - 1].real_signs) {
             xc_expression *domain =
                 expression->primitive_domain ? expression->primitive_domain : expression;
             s = xc_expression_taylor(context, coefficients, &width, 0, endpoint_precision.bits,
@@ -2248,6 +2248,15 @@ int xc_expression_integrate_enclosed(xc_mp_context *context, xi *result, xc_expr
     if (start->lower.sign && !end->upper.sign && !bf_cmp(&start->lower, &start->upper) &&
         !bf_cmp(&end->lower, &end->upper) && !bf_cmpu(&start->lower, &end->upper)) {
         int parity = xc_expression_parity(expression);
+        if (parity < 0 && !infinite_left && !infinite_right) {
+            xc_expression *reduced = xc_expression_without_odd_terms(expression);
+            if (reduced) {
+                int status = xc_expression_integrate_enclosed(context, result, reduced, a, b, bits,
+                                                              capacity, work);
+                xc_expression_destroy(reduced);
+                return status;
+            }
+        }
         if (parity >= 0) {
             xi zero, domain, range;
             xc_mp_interval_init(context, &zero);

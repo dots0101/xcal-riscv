@@ -4,6 +4,38 @@ OpenAI Codex assisted with implementation, review, experiment automation and
 documentation. The following records explain the resulting design decisions
 and the independently checkable tests.
 
+## 2026-12-13 · Calculus and the shared multiplier
+
+The working tree continued from the published f98339e experiments. Codex
+assisted with integration, implementation, testing, analysis and writing.
+The old archives describe 386 calculus checks. A development checker still
+expected 398 after tests had grown to 428. Each generation now has its own
+source manifest and independent offline checks.
+
+1. Recovered the unfinished fixed-point series, exact constant generator,
+   sign and domain analysis, exponential moments and stronger FLINT controls.
+   Protected the fixed-point alignment against extremely small exponents.
+   The installed-client test now creates a missing result directory.
+2. Removed a 65-word product cliff on custom-1. The shorter low product fits
+   the packed core and IMAC adds the high rows. An 81-word input still falls
+   back. Compared with ordinary RV32IM on adversarial boundary patterns.
+3. Tested the algorithm and hardware separately with a one-byte selector.
+   Built and routed IMAC-only, exact-only and full-scan controls alongside
+   standard T4 and XACC. This exposed the clock penalty and the small
+   incremental cost of IMAC on an existing exact accumulator.
+4. Added eight seeded mixed expressions to eight exploratory inputs. At
+   index 8, 128 bits, more internal precision alone failed the width test.
+   Increased FLINT's stopping goal by ten additional bits for this input.
+   Giving FLINT offline nodes reversed the cold-start result.
+5. Rebuilt a dedicated MPFR/GMP comparison under the same 1 MiB limit.
+   Sweeping eight working precisions reduced the 512-bit advantage from
+   1.39× to 1.25×. A low-precision regression remains visible.
+6. Retained all original application results and six intermediate studies.
+   Fresh CPU, numerical and routing receipts live under [study](../xcal/study/).
+   The release checker binds measurements to the tested source bytes.
+
+## Earlier development through f98339e
+
 ## Architectural decisions
 
 The production CPU is MyCPU T4, with the course's shared decode, arithmetic,

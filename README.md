@@ -11,20 +11,29 @@ The production processor is the course's five-stage **MyCPU T4**. Its optional
 arbitrary-precision integer multiplication. Software and extended-CPU builds
 use the same algorithms, interfaces and accuracy requirements.
 
-On a complete public 1,138-unknown power-network solve, XACC reduces T4 cycles
-from **1,833,918,934 to 520,254,884**, a **3.53×** speedup with identical outputs.
-The software build alone is **1.14×** faster than the strongest tested public
-xsum/TwoProduct adaptation on the same T4; XACC raises the combined gain to
-**4.01×**.
-Against the public parallel Polkadot accumulator in the same T4, it uses
-**85.38% fewer ECP5 logic cells** for **1.74% more solve cycles**. T4+XACC uses
-12,494 logic cells and routes above 25 MHz in three seeds; the parallel
-configuration requires 85,453 and exceeds the selected device's capacity.
+## What changes the cost of an integral?
 
-The [report](docs/REPORT.md) explains the digit-based accumulator, shared
-multiplier, accuracy proofs and measured tradeoffs. The
-[public comparison](docs/PUBLIC_BENCHMARK.md) includes stronger analytic FLINT
-baselines, complete case tables and public-source eligibility criteria.
+At 1,024 bits, integrating exp(−x²) on [0,1] takes **112,044,659** simulated
+cycles with general quadrature on T4. Recognizing the Gaussian lowers that
+to **8,307,412**. Running the same method with XACC lowers it to **6,739,705**.
+The [four-way experiment](docs/LAYERS.csv) isolates **13.49×** from the method
+and **1.23×** from instructions, or **16.62×** together.
+
+On a **1 MiB** T4 model without XACC, the runtime expression engine takes
+fewer cycles in **30 of 54** 512-bit Genz cases than a dedicated, directed
+MPFR/GMP implementation with per-input precision tuning. The geometric mean
+of MPFR cycles divided by Xcal cycles is **1.25×**. MPFR leads at 128 bits
+and has a smaller image. The [report](docs/REPORT.md) includes the stronger
+FLINT analytic control, 16 expressions without primitives, and failure cases.
+
+The same hardware also serves sparse systems. In the
+[original complete 1138_bus solve](docs/BASELINE_REPORT.md), T4+XACC uses
+**85.38% fewer ECP5 combinational cells** than T4 with a parallel Polkadot
+accumulator for **1.74% more simulated cycles**. Only the XACC configuration
+of this pair fits the target device. No board timing is claimed.
+
+[Current report](docs/REPORT.md) · [Numerical arguments](docs/NUMERICS.md) ·
+[Run the experiments](xcal/study/README.md) · [Development log](docs/DEVELOPMENT.md)
 
 ## Build and use
 
@@ -47,7 +56,7 @@ absolute and relative accuracy at the requested bit count. Other policies are
 Install `libxcal.a` and its public headers with `cmake --install`. A consumer
 uses `find_package(Xcal CONFIG REQUIRED)` and links `Xcal::xcal`.
 The [C example](xcal/examples/enclosed_client.c) demonstrates ownership and
-error handling. Python, FLINT and SymPy are development oracles; target
+error handling. Python, FLINT and SymPy supply reference results. Target
 programs use pinned libbf/musl sources and a bare-metal C runtime.
 
 ## Read and reproduce
@@ -55,7 +64,7 @@ programs use pinned libbf/musl sources and a bare-metal C runtime.
 - [中文導讀](docs/CURRENT_GUIDE_ZH_TW.md): functions, examples and architecture.
 - [English report](docs/REPORT.md): mathematical mechanisms and measured results.
 - [Reproduction](docs/REPRODUCE.md): host, RISC-V, RTL and physical-design commands.
-- [Public benchmarks](docs/PUBLIC_BENCHMARK.md): coverage, fairness and competitors.
+- [Baseline benchmarks](docs/PUBLIC_BENCHMARK.md): coverage, fairness and competitors.
 - [Development](docs/DEVELOPMENT.md): design decisions and verification.
 - [Instruction specification](xcal/XACC_SPEC.md) and [MyCPU integration](xcal/integrations/mycpu/README.md).
 
@@ -65,7 +74,7 @@ python xcal/tools/gauss_tables.py
 ```
 
 The release audit verifies source hashes, executable identities, full outputs,
-numerical certificates and physical reports without executing archived programs.
+numerical certificates and physical reports without running target executables. It runs the pinned Python checkers from the archived source snapshots.
 Fresh execution instructions are in the reproduction guide.
 
 ## Repository layout

@@ -1,6 +1,30 @@
 # Preserve the pinned upstream file and generate its portability fixes.
 set(LIBBF ${CMAKE_CURRENT_SOURCE_DIR}/vendor/libbf-2025-06-03)
 file(READ ${LIBBF}/libbf.c LIBBF_SOURCE)
+string(PREPEND LIBBF_SOURCE "#include \"xc_constants.h\"\n")
+# Seed the existing Ziv cache with rationally certified constant floors.
+# bf_can_round still decides whether a requested rounding is determined;
+# larger precisions retain upstream's arbitrary-precision algorithms.
+set(CONSTANT_ENTRY "            func(&c->val, prec1);\n            c->prec = prec1;")
+string(FIND "${LIBBF_SOURCE}" "${CONSTANT_ENTRY}" CONSTANT_OFFSET)
+if(CONSTANT_OFFSET EQUAL -1)
+  message(FATAL_ERROR "Pinned libbf constant cache no longer matches")
+endif()
+string(REPLACE "${CONSTANT_ENTRY}" [=[
+            if (prec1 <= XC_CONSTANT_BITS) {
+                if (bf_resize(&c->val, XC_CONSTANT_WORDS))
+                    return BF_ST_MEM_ERROR;
+                int pi = func == bf_const_pi_internal;
+                memcpy(c->val.tab, pi ? xc_constant_pi : xc_constant_log2,
+                       XC_CONSTANT_WORDS * sizeof(limb_t));
+                c->val.sign = 0;
+                c->val.expn = pi ? 2 : 0;
+                c->prec = XC_CONSTANT_BITS;
+                prec1 = c->prec;
+            } else {
+                func(&c->val, prec1);
+                c->prec = prec1;
+            }]=] LIBBF_SOURCE "${LIBBF_SOURCE}")
 string(REPLACE "return bf_get_int32(pres, a, flags);"
   "int value; int status = bf_get_int32(&value, a, flags); *pres = value; return status;"
   LIBBF_SOURCE "${LIBBF_SOURCE}")

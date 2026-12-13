@@ -39,7 +39,7 @@ target_compile_options(xcal_math PRIVATE -include ${MUSL}/adapter/rename.h -fno-
 include(cmake/libbf.cmake)
 set(XCAL_MP_SOURCES src/calculus/xc_mp.c src/calculus/xc_expression.c src/calculus/xc_interval.c src/calculus/xc_point.c
                     src/calculus/xc_taylor.c src/calculus/xc_enclosure.c src/calculus/xc_special_interval.c
-                    src/calculus/xc_tail.c src/calculus/xc_gauss.c src/calculus/xc_analytic.c src/calculus/xc_elementary.c)
+                    src/calculus/xc_tail.c src/calculus/xc_gauss.c src/calculus/xc_analytic.c src/calculus/xc_elementary.c src/calculus/xc_fixed.c)
 set_source_files_properties(${XCAL_MP_SOURCES} src/reduction/xc_mp_acc.c PROPERTIES
                            COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
 add_library(xcal_mp OBJECT ${CMAKE_CURRENT_BINARY_DIR}/libbf_portable.c

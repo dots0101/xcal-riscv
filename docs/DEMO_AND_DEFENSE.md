@@ -24,6 +24,28 @@ preparing the demonstrations.
 Long simulations can be demonstrated using their command, executable hash,
 complete saved output and independent checker. Label live and recorded runs.
 
+## Three live comparisons
+
+Start with the [current report](REPORT.md). Keep a terminal in xcal/ and
+open the three CSV files in a text editor. Use the same precision and
+accuracy option on each side.
+
+1. Show `integrate 'exp(-x*x)' 0 1 1024 --both`. In [LAYERS](LAYERS.csv)
+   identify the four cells, explain the 131-to-two evaluation change, and
+   calculate the two ratios. In [ISA](ISA.csv), show the 128-bit counterexample.
+2. Show `integrate 'exp(sin(x)+x*x/3)' 0 1 128 --relative`. Explain why
+   the callback needs panels. In [MIXED](MIXED.csv), compare cold, repeated
+   and pretabulated FLINT. Explain why the ratios change sign around one.
+3. In [GENZ_T4](GENZ_T4.csv), pick a win and a loss. Derive the reciprocal
+   formula in family 3. Explain the 54-to-48 reduction and the difference
+   between image size, heap increment and the 1 MiB model limit.
+
+For the separate AI defense, use four five-minute discussions and leave
+time for follow-up questions. Start from an unseen expression, a sign or
+domain error, a carry trace across words 65 and 66, and a challenge to
+the baseline choice. Demonstrate how an incorrect answer would be detected.
+The student must record the actual interaction.
+
 ## Questions to practice
 
 1. Derive the full-width contract for `--both`. Why is relative accuracy hard near zero?

@@ -167,7 +167,7 @@ static void product_square(uint32_t *r, const uint32_t *a, unsigned n) {
 }
 #endif
 
-void xc_mp_acc_product(uint32_t *result, const uint32_t *a, uint32_t an, const uint32_t *b,
+static void product_core(uint32_t *result, const uint32_t *a, uint32_t an, const uint32_t *b,
                        uint32_t bn) {
 #if defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
     unsigned chunk_threshold =
@@ -203,3 +203,36 @@ void xc_mp_acc_product(uint32_t *result, const uint32_t *a, uint32_t an, const u
 #endif
     product_chunks(result, a, an, b, bn);
 }
+
+#if XC_MP_ACC_LIMIT > XC_MP_ACC_MAX_WORDS
+// Add a positive row at the requested offset. Upper digits are initialized
+// to zero. Every partial sum is bounded by the full an+bn word product.
+static void add_row(uint32_t *r, uint32_t x, const uint32_t *v, unsigned n) {
+    r[0] = xc_acc_hw_imac_start(x, v[0], r[0]);
+    for (unsigned j = 1; j < n; ++j)
+        r[j] = xc_acc_hw_imac(x, v[j], r[j]);
+    uint32_t carry = xc_acc_hw_get(XC_ACC_CARRY_INDEX);
+    while (carry) {
+        uint32_t old = r[n];
+        r[n++] = old + carry;
+        carry = (uint32_t)(old + carry) < old;
+    }
+}
+
+void xc_mp_acc_product(uint32_t *r, const uint32_t *a, uint32_t an,
+                       const uint32_t *b, uint32_t bn) {
+    unsigned al = an > XC_MP_ACC_MAX_WORDS ? XC_MP_ACC_MAX_WORDS : an;
+    unsigned bl = bn > XC_MP_ACC_MAX_WORDS ? XC_MP_ACC_MAX_WORDS : bn;
+    product_core(r, a, al, b, bl);
+    for (unsigned k = al + bl; k < an + bn; ++k) r[k] = 0;
+    // A*B = Al*Bl + (Ah*B << 32al) + (Bh*Al << 32bl).
+    for (unsigned i = al; i < an; ++i) add_row(r+i, a[i], b, bn);
+    for (unsigned j = bl; j < bn; ++j) add_row(r+j, b[j], a, al);
+}
+
+#else
+void xc_mp_acc_product(uint32_t *r, const uint32_t *a, uint32_t an,
+                       const uint32_t *b, uint32_t bn) {
+    product_core(r, a, an, b, bn);
+}
+#endif

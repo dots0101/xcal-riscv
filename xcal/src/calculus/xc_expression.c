@@ -59,14 +59,115 @@ static int integer_literal(const xc_expression *e, int index, int *value) {
     const expression_node *n = e->nodes + index;
     if (n->operation != EX_NUMBER)
         return 0;
+    const char *digits = n->literal;
+    if (*digits == '-') {
+        sign = -sign;
+        ++digits;
+    }
     unsigned number = 0;
-    for (const char *p = n->literal; *p; ++p) {
+    for (const char *p = digits; *p; ++p) {
         if (*p < '0' || *p > '9' || number > (INT32_MAX - (unsigned)(*p - '0')) / 10)
             return 0;
         number = 10 * number + (unsigned)(*p - '0');
     }
     *value = sign * (int)number;
     return 1;
+}
+enum { REAL_NEGATIVE = 1, REAL_ZERO = 2, REAL_POSITIVE = 4, REAL_ANY = 7 };
+static unsigned negate_signs(unsigned signs) {
+    return ((signs & REAL_NEGATIVE) << 2) | (signs & REAL_ZERO) | ((signs & REAL_POSITIVE) >> 2);
+}
+/* A structural real-domain certificate, independent of integration bounds.
+ * Unproved children remain unproved even in 0*f or f-f: algebraic cancellation
+ * must not conceal a pole or an undefined logarithm. */
+static unsigned real_signs(const xc_expression *e, const expression_node *n) {
+    unsigned a = n->left < 0 ? 0 : e->nodes[n->left].real_signs;
+    unsigned b = n->right < 0 ? 0 : e->nodes[n->right].real_signs;
+    if (n->operation == EX_NUMBER) {
+        for (const char *s = n->literal; *s && *s != 'e' && *s != 'E'; ++s)
+            if (*s >= '1' && *s <= '9')
+                return n->literal[0] == '-' ? REAL_NEGATIVE : REAL_POSITIVE;
+        return REAL_ZERO;
+    }
+    if (n->operation == EX_X)
+        return REAL_ANY;
+    if (n->operation == EX_PI || n->operation == EX_E || n->operation == EX_GAMMA)
+        return REAL_POSITIVE;
+    if (!a || (n->right >= 0 && !b))
+        return 0;
+    switch (n->operation) {
+    case EX_NEGATE:
+        return negate_signs(a);
+    case XCMP_SUB:
+        b = negate_signs(b);
+        /* fall through */
+    case XCMP_ADD:
+        if (a == REAL_ZERO)
+            return b;
+        if (b == REAL_ZERO)
+            return a;
+        if (!((a | b) & REAL_NEGATIVE))
+            return a == REAL_POSITIVE || b == REAL_POSITIVE ? REAL_POSITIVE
+                                                            : REAL_ZERO | REAL_POSITIVE;
+        if (!((a | b) & REAL_POSITIVE))
+            return a == REAL_NEGATIVE || b == REAL_NEGATIVE ? REAL_NEGATIVE
+                                                            : REAL_ZERO | REAL_NEGATIVE;
+        return REAL_ANY;
+    case XCMP_DIV:
+        if (b & REAL_ZERO)
+            return 0;
+        /* fall through */
+    case XCMP_MUL: {
+        if (n->operation == XCMP_MUL && n->left == n->right)
+            return (a & REAL_ZERO) | ((a & ~REAL_ZERO) ? REAL_POSITIVE : 0);
+        unsigned signs = (a | b) & REAL_ZERO;
+        if (((a & REAL_POSITIVE) && (b & REAL_POSITIVE)) ||
+            ((a & REAL_NEGATIVE) && (b & REAL_NEGATIVE)))
+            signs |= REAL_POSITIVE;
+        if (((a & REAL_POSITIVE) && (b & REAL_NEGATIVE)) ||
+            ((a & REAL_NEGATIVE) && (b & REAL_POSITIVE)))
+            signs |= REAL_NEGATIVE;
+        return signs;
+    }
+    case XCMP_POW: {
+        int exponent;
+        if (integer_literal(e, n->right, &exponent)) {
+            if (exponent < 0 && (a & REAL_ZERO))
+                return 0;
+            if (!exponent)
+                return REAL_POSITIVE;
+            return exponent % 2 ? a : (a & REAL_ZERO) | ((a & ~REAL_ZERO) ? REAL_POSITIVE : 0);
+        }
+        return a == REAL_POSITIVE ? REAL_POSITIVE : 0;
+    }
+    case XCMP_EXP:
+    case XCMP_EXP2:
+    case XCMP_COSH:
+    case XCMP_SECH:
+        return REAL_POSITIVE;
+    case XCMP_LOG:
+    case XCMP_LOG2:
+    case XCMP_LOG10:
+        return a == REAL_POSITIVE ? REAL_ANY : 0;
+    case XCMP_SQRT:
+        return a & REAL_NEGATIVE ? 0 : a;
+    case EX_ABS:
+        return (a & REAL_ZERO) | ((a & ~REAL_ZERO) ? REAL_POSITIVE : 0);
+    case XCMP_SIN:
+    case XCMP_COS:
+    case XCMP_ATAN:
+    case XCMP_SINH:
+    case XCMP_TANH:
+    case XCMP_ASINH:
+    case XCMP_EXPM1:
+    case EX_CBRT:
+    case EX_SINC:
+    case EX_EXPREL:
+    case EX_ERF:
+        return REAL_ANY;
+    default:
+        return 0;
+    }
 }
 static int node(parser *p, int operation, int left, int right, const char *literal, size_t length) {
     xc_expression *e = p->expression;
@@ -138,6 +239,7 @@ static int node(parser *p, int operation, int left, int right, const char *liter
         n->literal[length] = 0;
     }
     bf_init(&e->owner->bf, &n->value);
+    n->real_signs = real_signs(e, n);
     p->intern[slot] = (unsigned)e->count + 1;
     return (int)e->count++;
 }
@@ -404,9 +506,40 @@ static int integer_node(parser *p, int value) {
     return node(p, EX_NUMBER, -1, -1, text, (size_t)length);
 }
 static int unary_node(parser *p, int operation, int a) {
+    if (!p->failed && a >= 0 && operation == EX_NEGATE) {
+        int integer;
+        if (p->expression->nodes[a].operation == EX_NEGATE)
+            return p->expression->nodes[a].left;
+        if (integer_literal(p->expression, a, &integer) && integer != INT32_MIN)
+            return integer_node(p, -integer);
+    }
     return node(p, operation, a, -1, NULL, 0);
 }
 static int binary_node(parser *p, int operation, int a, int b) {
+    if (!p->failed && a >= 0 && b >= 0) {
+        int av = 0, bv = 0;
+        int ai = integer_literal(p->expression, a, &av);
+        int bi = integer_literal(p->expression, b, &bv);
+        if (ai && bi) {
+            int64_t value = operation == XCMP_ADD   ? (int64_t)av + bv
+                            : operation == XCMP_SUB ? (int64_t)av - bv
+                            : operation == XCMP_MUL ? (int64_t)av * bv
+                            : operation == XCMP_DIV && bv && (int64_t)av % bv == 0
+                                ? (int64_t)av / bv
+                                : (int64_t)INT32_MAX + 1;
+            if (value >= INT32_MIN && value <= INT32_MAX)
+                return integer_node(p, (int)value);
+        }
+        if ((operation == XCMP_ADD && ai && !av) || (operation == XCMP_MUL && ai && av == 1))
+            return b;
+        if (((operation == XCMP_ADD || operation == XCMP_SUB) && bi && !bv) ||
+            ((operation == XCMP_MUL || operation == XCMP_DIV || operation == XCMP_POW) && bi &&
+             bv == 1))
+            return a;
+        if (operation == XCMP_MUL && ((ai && !av && p->expression->nodes[b].real_signs) ||
+                                      (bi && !bv && p->expression->nodes[a].real_signs)))
+            return integer_node(p, 0);
+    }
     return node(p, operation, a, b, NULL, 0);
 }
 
@@ -588,11 +721,68 @@ static int quadratic_coefficients(parser *p, const xc_expression *source, int ro
     return !p->failed;
 }
 
+/* Preserve a*u(x)^2+c when u is affine. The invariant while descending is
+ * original = factor*current + offset. This avoids expanding a small positive
+ * constant into large coefficients and recovering it by cancellation. */
+static int affine_square(parser *p, const xc_expression *source, int root, const int *map,
+                         const int *slope, int form[4]) {
+    int factor = integer_node(p, 1), offset = integer_node(p, 0);
+    while (!p->failed) {
+        const expression_node *n = source->nodes + root;
+        int power;
+        int argument =
+            n->operation == XCMP_POW && integer_literal(source, n->right, &power) && power == 2
+                ? n->left
+            : n->operation == XCMP_MUL && n->left == n->right ? n->left
+                                                              : -1;
+        if (argument >= 0 && slope[argument] >= 0) {
+            form[0] = factor;
+            form[1] = offset;
+            form[2] = map[argument];
+            form[3] = slope[argument];
+            return 1;
+        }
+        if (n->operation == EX_NEGATE) {
+            factor = unary_node(p, EX_NEGATE, factor);
+            root = n->left;
+            continue;
+        }
+        if (n->left < 0 || n->right < 0)
+            break;
+        int ac = source->nodes[n->left].constant;
+        int bc = source->nodes[n->right].constant;
+        if (ac == bc)
+            break;
+        int constant = map[ac ? n->left : n->right];
+        if (n->operation == XCMP_ADD || n->operation == XCMP_SUB) {
+            int term = binary_node(p, XCMP_MUL, factor, constant);
+            offset =
+                binary_node(p, n->operation == XCMP_SUB && bc ? XCMP_SUB : XCMP_ADD, offset, term);
+            if (n->operation == XCMP_SUB && ac)
+                factor = unary_node(p, EX_NEGATE, factor);
+        } else if (n->operation == XCMP_MUL || (n->operation == XCMP_DIV && bc))
+            factor = binary_node(p, n->operation, factor, constant);
+        else
+            break;
+        root = ac ? n->right : n->left;
+    }
+    return 0;
+}
+
 /* For q=a*x*x+b*x+c and D=4*a*c-b*b>0,
  * d[2*atan((2*a*x+b)/sqrt(D))/sqrt(D)]/dx = 1/q.
  * A nonpositive D makes the endpoint evaluation reject this candidate. */
 static int quadratic_primitive(parser *p, const xc_expression *source, int root, const int *map,
-                               int *normalized) {
+                               const int *slope, int *normalized) {
+    int form[4];
+    if (affine_square(p, source, root, map, slope, form)) {
+        int scale = unary_node(p, XCMP_SQRT, binary_node(p, XCMP_DIV, form[0], form[1]));
+        int argument = binary_node(p, XCMP_MUL, scale, form[2]);
+        int denominator =
+            binary_node(p, XCMP_MUL, form[1], binary_node(p, XCMP_MUL, scale, form[3]));
+        *normalized = map[root];
+        return binary_node(p, XCMP_DIV, unary_node(p, XCMP_ATAN, argument), denominator);
+    }
     int c[3];
     if (!quadratic_coefficients(p, source, root, map, c))
         return -1;
@@ -627,7 +817,20 @@ static int quadratic_primitive(parser *p, const xc_expression *source, int root,
 
 /* Complete the square for every exp(a*x*x+b*x+c) with a<0. The sqrt
  * domain enforces a<0; other quadratics retain the general integrator. */
-static int gaussian_primitive(parser *p, const xc_expression *source, int root, const int *map) {
+static int gaussian_primitive(parser *p, const xc_expression *source, int root, const int *map,
+                              const int *slope) {
+    int form[4];
+    if (affine_square(p, source, root, map, slope, form)) {
+        int scale = unary_node(p, XCMP_SQRT, unary_node(p, EX_NEGATE, form[0]));
+        int argument = binary_node(p, XCMP_MUL, scale, form[2]);
+        int pi = node(p, EX_PI, -1, -1, NULL, 0);
+        int factor = binary_node(p, XCMP_MUL, unary_node(p, XCMP_SQRT, pi),
+                                 unary_node(p, XCMP_EXP, form[1]));
+        int denominator =
+            binary_node(p, XCMP_MUL, integer_node(p, 2), binary_node(p, XCMP_MUL, scale, form[3]));
+        return binary_node(p, XCMP_MUL, binary_node(p, XCMP_DIV, factor, denominator),
+                           unary_node(p, EX_ERF, argument));
+    }
     int c[3];
     if (!quadratic_coefficients(p, source, root, map, c))
         return -1;
@@ -645,6 +848,33 @@ static int gaussian_primitive(parser *p, const xc_expression *source, int root, 
     int variable = node(p, EX_X, -1, -1, NULL, 0);
     int argument = binary_node(p, XCMP_MUL, scale, binary_node(p, XCMP_ADD, variable, shift));
     return binary_node(p, XCMP_MUL, factor, unary_node(p, EX_ERF, argument));
+}
+
+/* u^n*exp(v), with affine u and v. With z=(v'/u')u and c=v-z,
+ * dx=dz/v' and u=z*u'/v'. This reduces the whole family to one
+ * exponential moment, without constructing n nested expression nodes. */
+static int exponential_moment_primitive(parser *p, const xc_expression *source, int power_root,
+                                       int exp_root, const int *map, const int *slope) {
+    const expression_node *exponential = source->nodes + exp_root;
+    if (exponential->operation != XCMP_EXP || slope[exponential->left] < 0)
+        return -1;
+    const expression_node *power = source->nodes + power_root;
+    int n = 1, base = power_root;
+    if (power->operation == XCMP_POW) {
+        if (!integer_literal(source, power->right, &n) || n < 0 || n > 4096)
+            return -1;
+        base = power->left;
+    }
+    if (slope[base] < 0)
+        return -1;
+    int ratio = binary_node(p, XCMP_DIV, slope[exponential->left], slope[base]);
+    int z = binary_node(p, XCMP_MUL, ratio, map[base]);
+    int offset = binary_node(p, XCMP_SUB, map[exponential->left], z);
+    int factor = binary_node(p, XCMP_DIV, unary_node(p, XCMP_EXP, offset),
+                             binary_node(p, XCMP_MUL, slope[base],
+                                         binary_node(p, XCMP_POW, ratio, integer_node(p, n + 1))));
+    return binary_node(p, XCMP_MUL, factor,
+                       binary_node(p, EX_EXP_MOMENT, z, integer_node(p, n)));
 }
 
 xc_expression *xc_expression_primitive(xc_expression *source) {
@@ -711,6 +941,11 @@ xc_expression *xc_expression_primitive(xc_expression *source) {
                 slope[i] = binary_node(&p, XCMP_DIV, da, b);
             if (ia >= 0)
                 integral[i] = binary_node(&p, XCMP_DIV, ia, b);
+        } else if (n->operation == XCMP_MUL) {
+            integral[i] = exponential_moment_primitive(&p, source, n->left, n->right, map, slope);
+            if (integral[i] < 0)
+                integral[i] =
+                    exponential_moment_primitive(&p, source, n->right, n->left, map, slope);
         } else if (n->operation == XCMP_POW) {
             int power;
             if (integer_literal(source, n->right, &power)) {
@@ -728,7 +963,7 @@ xc_expression *xc_expression_primitive(xc_expression *source) {
             int primitive = affine_power_primitive(&p, b, db, -1);
             if (primitive < 0) {
                 int normalized = -1;
-                primitive = quadratic_primitive(&p, source, n->right, map, &normalized);
+                primitive = quadratic_primitive(&p, source, n->right, map, slope, &normalized);
                 if (normalized >= 0) {
                     domain[i] = binary_node(&p, XCMP_DIV, domain[n->left], normalized);
                     domain_changed = 1;
@@ -747,7 +982,7 @@ xc_expression *xc_expression_primitive(xc_expression *source) {
             if (primitive >= 0)
                 integral[i] = binary_node(&p, XCMP_MUL, a, primitive);
         } else if (n->operation == XCMP_EXP && source->nodes[n->left].degree == 2) {
-            integral[i] = gaussian_primitive(&p, source, n->left, map);
+            integral[i] = gaussian_primitive(&p, source, n->left, map, slope);
         } else if (da >= 0) {
             int primitive = -1;
             switch (n->operation) {
@@ -823,10 +1058,7 @@ xc_expression *xc_expression_primitive(xc_expression *source) {
     return source->primitive;
 }
 
-int xc_expression_parity(const xc_expression *e) {
-    signed char *parity = malloc(e->count);
-    if (!parity)
-        return -1;
+static void expression_parities(const xc_expression *e, signed char *parity) {
     for (size_t i = 0; i < e->count; ++i) {
         const expression_node *n = e->nodes + i;
         int a = n->left < 0 ? -1 : parity[n->left];
@@ -881,8 +1113,59 @@ int xc_expression_parity(const xc_expression *e) {
         }
         parity[i] = (signed char)value;
     }
+}
+int xc_expression_parity(const xc_expression *e) {
+    signed char *parity = malloc(e->count);
+    if (!parity)
+        return -1;
+    expression_parities(e, parity);
     int result = parity[e->count - 1];
     free(parity);
+    return result;
+}
+xc_expression *xc_expression_without_odd_terms(const xc_expression *source) {
+    /* Only a finite symmetric interval may use this identity. Requiring a
+     * total-real source here preserves every original domain restriction. */
+    if (!source->nodes[source->count - 1].real_signs)
+        return NULL;
+    signed char *parity = malloc(source->count);
+    int *map = malloc(2 * source->count * sizeof(*map));
+    xc_expression *e = calloc(1, sizeof(*e));
+    if (!parity || !map || !e) {
+        free(parity);
+        free(map);
+        free(e);
+        return NULL;
+    }
+    e->owner = source->owner;
+    parser p = {.expression = e};
+    int *filtered = map + source->count;
+    expression_parities(source, parity);
+    int zero = integer_node(&p, 0);
+    for (size_t i = 0; i < source->count && !p.failed; ++i) {
+        const expression_node *n = source->nodes + i;
+        int a = n->left < 0 ? -1 : map[n->left];
+        int b = n->right < 0 ? -1 : map[n->right];
+        map[i] = node(&p, n->operation, a, b, n->literal, n->literal ? strlen(n->literal) : 0);
+        filtered[i] = map[i];
+        if (parity[i] == 1)
+            filtered[i] = zero;
+        else if (n->operation == XCMP_ADD || n->operation == XCMP_SUB)
+            filtered[i] = binary_node(&p, n->operation, filtered[n->left], filtered[n->right]);
+        else if (n->operation == EX_NEGATE)
+            filtered[i] = unary_node(&p, EX_NEGATE, filtered[n->left]);
+        else if ((n->operation == XCMP_MUL || n->operation == XCMP_DIV) && parity[n->right] == 0)
+            filtered[i] = binary_node(&p, n->operation, filtered[n->left], b);
+        else if (n->operation == XCMP_MUL && parity[n->left] == 0)
+            filtered[i] = binary_node(&p, XCMP_MUL, a, filtered[n->right]);
+    }
+    size_t last = source->count - 1;
+    xc_expression *result =
+        !p.failed && map[last] != filtered[last] ? reachable_expression(e, filtered[last]) : NULL;
+    free(p.intern);
+    free(parity);
+    free(map);
+    xc_expression_destroy(e);
     return result;
 }
 xc_expression *xc_expression_symmetric_pair(const xc_expression *source) {

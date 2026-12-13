@@ -107,8 +107,18 @@ The multiprecision backend selects exact kernels by operand size:
   both operands by 2^-1074 aligns the integer product at accumulator bit zero.
   Zero chunks are omitted. Squares compute each cross product once and
   double it exactly.
-* Operands outside the hardware kernel's 2–65-word range use software/NTT
-  multiplication. This bounds the accelerator kernel, not public precision.
+* Native custom-1 accepts 2–80 words per operand. If either exceeds 65,
+  write A = Al + Ah·B^a and C = Cl + Ch·B^c, with B = 2^32, a and c
+  capped at 65. Compute Al·Cl with the original kernel. Add Ah·C at
+  offset a and Ch·Al at offset c with IMAC rows. Every partial sum is
+  nonnegative and bounded by the final product. The carry therefore
+  stays within the allocated A-length plus C-length words.
+* The packed core and MMIO limit remain 65 words. Longer native products,
+  short cases and unsupported shapes retain ordinary multiplication.
+  The 80-word cutoff bounds the extra rows and preserves the register ABI.
+  The 320 checks in [test_split.c](tests/test_split.c) include squares,
+  rectangular shapes, zero and all-ones inputs, guard words and rejection
+  at 81 words.
 
 For a full-width n-word operand, scaling by 2^-1074 puts its highest possible
 bit at exponent `32*n-1075`. Keeping that exponent at most 1023 gives

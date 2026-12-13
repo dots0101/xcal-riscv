@@ -1,0 +1,194 @@
+# Numerical methods and enclosure arguments
+
+## Numerical interface
+
+| Operation | Result and method |
+|---|---|
+| `eval` | Enclosure of a real expression at an enclosed argument |
+| `differentiate` | Enclosed derivative from Taylor coefficients, through order 256 |
+| `integrate` | Finite or improper integral with proved arithmetic, quadrature and tail bounds |
+| `integrate-weighted` | Rational algebraic endpoint weights, including logarithmic regular factors |
+| `pv` | Cauchy principal value of numerator(x)/(x-pole), with automatic divided-difference regularization |
+| `pv-infinity` | Symmetric limit at infinity, evaluated from the paired integrand |
+| `root` | Enclosed root in a continuous sign-changing bracket. Uniqueness reported when the derivative proves it |
+| `solve`, `verify` | PCG for sparse symmetric positive-definite systems with Jacobi or IC(0). Exact residual certificates also accept general real CSR systems |
+
+Expressions include arithmetic, rational powers, elementary trigonometric and
+hyperbolic families, their inverses, `abs`, `rootn`, `cbrt`, `sinc`, `exprel`
+and logarithmic integral `li`. Constants include pi, e and Euler's constant
+(`gamma`). Decimal input is parsed directly at the working precision.
+
+For requested bits b, `--absolute` requires full width ≤ 2^-b. `--relative`
+requires full width ≤ 2^-b times the smaller endpoint magnitude. `--both`
+requires both. Strict relative accuracy accepts a zero-containing result only
+when it is exactly [0,0]. The default mixed policy uses both requirements away
+from zero and absolute width across zero. Decimal output is rounded outward
+and parsed back before acceptance.
+
+`--estimate` and the binary64 callback APIs serve applications that need a
+convergence estimate. The enclosed APIs include a mathematical remainder bound.
+The return status distinguishes a certified answer from an unproved domain,
+unproved tail or exhausted work budget. This is essential for such inputs as
+1/x across zero: an ordinary improper integral diverges even when a principal
+value exists. A finite sampling algorithm cannot certify every arbitrary
+function. The callback contract requires valid enclosures over entire intervals.
+
+Precision is caller-selected and is not capped at binary64 or at the XACC
+kernel's 65-word range. Increasing precision increases limb storage and work.
+A strict relative request for a nonzero answer near zero also needs enough
+absolute precision to resolve that answer. Root finding requires a bracket.
+it does not claim to enumerate all roots of an arbitrary expression.
+
+## General simplifications and their proofs
+
+The parser interns a reusable expression DAG. Constant nodes and common
+subexpressions are evaluated once per precision. Unreachable transformed nodes
+are removed. These optimizations depend on the expression's structure, not its
+membership in a benchmark.
+
+**Input precision.** Disjoint enclosures of the two endpoint images give a
+directed lower bound on the range width. If it exceeds the largest tolerance
+compatible with the requested accuracy, additional arithmetic precision cannot
+repair that fixed input interval. The decimal-owning CLI then reparses its
+input more accurately. For `x-0.1+1e-100` at x=0.1 and 128 bits, this removes
+the ineffective escalation to 25,600 working bits. The same enclosed answer
+is reached with 800 working bits.
+
+**Analytic primitives.** Polynomial and affine elementary forms, reciprocal
+quadratics, even powers of sech and negative quadratic Gaussians have reusable
+primitive constructors. For a reciprocal quadratic, completing the square
+proves the denominator's sign and selects the appropriate real formula. For
+sech, t=tanh(u) reduces the even-power integral to a polynomial recurrence.
+Gaussian primitives use an interval erf implementation. The original domain
+must be valid before endpoint evaluation can replace quadrature.
+
+**Preserving the algebraic form.** For affine u, a supplied `a*u^2+c`
+keeps that form through primitive construction. Expanding it and then forming
+the discriminant would recover c by subtracting large, nearly equal numbers.
+The reciprocal primitive is `atan(sqrt(a/c)*u)/(c*sqrt(a/c)*u')` when its
+real-domain conditions hold. The Gaussian primitive is
+`exp(c)*sqrt(pi)*erf(sqrt(-a)*u)/(2*sqrt(-a)*u')` for a<0.
+Expanded input polynomials retain the coefficient-based constructor.
+Integer constant folding and neutral-element removal shorten the generated
+DAG. Cancellation never removes an unproved domain restriction.
+
+**Domain certificates and symmetry.** Each node carries a conservative set
+of possible signs on all real inputs. Composition proves, for example, that
+`1/(1+x*x)` is defined everywhere, whereas `1/x` remains unproved. A successful
+certificate replaces an entire wide-interval value evaluation before using
+the fundamental theorem of calculus. Other expressions retain the interval
+domain check. On finite symmetric bounds, linearity removes proved odd terms,
+including products or quotients with an even factor. Thus
+`sin(x)+exp(-200-x*x)` retains only the Gaussian contribution before numerical
+evaluation. This avoids losing about 289 bits by subtracting the cosine
+endpoints. The source must be defined on the whole real line for this
+structural shortcut. Ordinary infinite convergence is checked separately.
+
+**Elementary-function execution.** Narrow atan inputs use one center value
+and the bound |atan'|<=1. Three half-angle reductions put its positive argument
+below 1/8. A fixed-point, rectangular-splitting polynomial evaluates
+`atan(q)=q-q^3*(1/3-q^2/5+q^4/7-...)` with exact limb additions and truncated
+products. For N terms on a grid u=2^(-32n), `64*N^2*u` bounds accumulated
+arithmetic and truncation error. Input uncertainty adds its interval width.
+Division by a small denominator computes `v=floor((2^32-1)/d)` once. For each
+32-bit partial dividend t, `floor(t*v/2^32)` is the exact quotient or one less.
+one comparison and correction recover both quotient and remainder. This avoids
+repeated DIVU/REMU pairs in T4's iterative divider, as well as the software
+64-bit quotient routine. Products dispatch to the existing
+software or XACC integer kernel. Precision outside this reduced kernel's
+range uses the arbitrary-precision evaluator.
+
+The Gaussian erf series has positive terms, so one rounded recurrence and
+an accumulated relative error bound replace per-term directed interval
+operations. Its geometric tail remains enclosed. Since |erf'|<2, a narrow
+input needs only one endpoint series evaluation. Tanh and sech use a single
+negative exponential and rational reconstruction, with derivative bounds
+propagating input uncertainty. Pi and log(2) seed the existing rounding cache
+from 2048-bit integer floors proved by exact rational series. The ordinary
+rounding-decision test and higher-precision fallback remain active.
+
+These mechanisms build on established fixed-point and rectangular-splitting
+methods described by [Johansson](https://fredrikj.net/math/elefun.pdf).
+The implementation uses Xcal's 32-bit digits and RISC-V product backend.
+`tools/generate_constants.py --check` independently reconstructs both constant
+tables from rational bounds, without FLINT or host floating-point arithmetic.
+
+**Logarithmic endpoints.** With x=u^q/h, log(x)=q log(u)-log(h). The Jacobian
+and rational weight are transformed together. The primitive recurrence
+I_n(u)=u log(u)^n-n I_(n-1)(u), I_0(u)=u, uses the continuous limit
+u log(u)^n→0 at the endpoint. Tail bounds prove convergence before that limit
+is used. This handles whole classes such as x^(-9/10) log(x)^n and avoids
+hundreds of artificial panels near zero.
+
+**Exponential logarithmic moments.** For
+`C*x^p*log(x)^k*exp(a*x+c)*cos(b*x+d)` on `[0,L]`, set x=L*t,
+q=p+n+1 and z=(a+i*b)*L. The sine case uses the imaginary component instead.
+The complex coefficients satisfy `c_0=exp(i*d)` and
+`c_(n+1)=z*c_n/(n+1)`. Their exact weighted moments satisfy
+`M_0(q)=1/q` and `M_j(q)=((log L)^j-j*M_(j-1)(q))/q`.
+The result is `C*exp(c)*L^(p+1)*sum_n c_n*M_k(p+n+1)`.
+
+The implementation first proves p>-1. For integer R≥|aL|+|bL|,
+`|c_n|≤R^n/n!`. Replacing log L by |log L| and subtraction by addition
+in the moment recurrence gives an absolute-integral bound J_k(q), decreasing
+with q. After term N, when R<N+2, the omitted sum is bounded by
+`R^(N+1)/(N+1)! * J_k(p+N+2) / (1-R/(N+2))`.
+This is a geometric majorant of the factorial tail, not an estimate from
+successive sums. Directed arithmetic includes coefficient and summation error.
+the final full-width test still decides acceptance. Two guard bits per R
+account for Taylor cancellation because e^R≤2^(2R) for R≥0. Large carriers use interval
+subdivision when this extra precision exceeds the chosen direct-series budget.
+Affine factors, fractional powers, logarithm powers, phase shifts and arbitrary
+positive endpoints share the same rule. Degree k=0 includes algebraic weights
+without logarithms. With z=0, the first term is the complete power integral.
+Ten parameter regressions use FLINT
+generalized hypergeometric references. The public QUADPACK oscillatory-log
+case has a separate exponential-integral reference.
+
+**Rational Mellin moments.** A factored denominator with distinct negative
+poles gives a second general reduction. For positive b_j, let
+`c_j = 1 / product_(k != j)(b_k-b_j)` and
+`S(a) = sum_j c_j*b_j^(a-1)`. Partial fractions, the
+[beta integral](https://dlmf.nist.gov/5.12.E3) and the
+[gamma reflection identity](https://dlmf.nist.gov/5.5.E3) give
+`integral_0^inf x^(a-1)/product_j(x+b_j) dx = pi*S(a)/sin(pi*a)`.
+The code first proves `0<a<n`, where n is the number of factors. This proves
+absolute convergence at both endpoints, including one factor of log(x).
+Differentiating with respect to a supplies that logarithmic moment. The
+identity initially follows termwise for 0<a<1 and extends throughout the
+convergence strip by cancellation of the residue sum.
+
+At integer a=m, the vanishing sum cancels the sine's zero: the ordinary
+moment is `(-1)^m*S'(m)` and the logarithmic moment is
+`(-1)^m*S''(m)/2`. Half-integer sine and cotangent values are exact, so zero
+moments remain exactly zero. Affine slopes and coefficients are retained.
+pole intervals must be positive and separated. Repeated or unresolved poles
+use the existing enclosed integration path. No benchmark identifier or
+reference value participates in this recognition.
+
+**Oscillatory moments.** For x^m sin(w x^d) or cosine products, u=x^d gives
+alpha=(m+1)/d. At alpha=-1/2, 0 or 1/2, the damped integral
+Gamma(alpha)(epsilon-iw)^(-alpha) yields elementary limits. The implementation
+checks the zero phase, power, frequency and exact cosine cancellation required
+at zero. Product-to-sum uses equal carrier degree. A nondecaying zero-frequency
+term rejects the shortcut. Other supported tails use integration by parts with
+an explicit remainder bound. Divergent cos(x)/x and sin(x)^2/x are negative
+controls, not accepted oscillatory answers.
+
+**Enclosed quadrature.** Directed interval/Taylor arithmetic bounds an entire
+panel. Certified Gauss nodes and weights, plus the analytic or derivative
+remainder bound, enclose its integral. The controller increases order, precision
+or subdivision according to the failed bound. A change between successive
+estimates is not used as a proof of truncation error.
+
+**Improper integrals and PV.** Algebraic and exponential/Gaussian majorants
+bound infinite tails. Rational power substitutions remove endpoint weights.
+logarithmic factors retain a proved tail. PV evaluates the regular divided
+difference (f(x)-f(c))/(x-c) and adds f(c) log|(b-c)/(c-a)|. Taylor arithmetic
+supplies the removable value at the pole without subtracting nearly equal
+floating numbers. Symmetry is used only after the relevant ordinary or paired
+integral has a valid convergence argument.
+
+These mechanisms operate on arbitrary supported expressions and live
+parameters. The public test harness records supplied breakpoints and explicit
+changes of variables. Reference answers never appear in target expressions.

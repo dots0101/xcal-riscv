@@ -17,10 +17,13 @@ enum {
     EX_SINC,
     EX_EXPREL,
     EX_ERF,       /* Private Gaussian primitive; evaluated at endpoints only. */
-    EX_XLOG_POWER /* Continuous endpoint value x*log(x)^n, n a positive integer. */
+    EX_XLOG_POWER, /* Continuous endpoint value x*log(x)^n, n a positive integer. */
+    EX_EXP_MOMENT  /* Primitive of x^n*exp(x), n a nonnegative integer. */
 };
 typedef struct {
     int operation, left, right, constant, degree;
+    /* Possible signs on all real inputs. Zero means no domain proof. */
+    unsigned real_signs;
     char *literal;
     bf_t value;
     limb_t cached_precision;
@@ -48,6 +51,7 @@ xc_expression *xc_expression_primitive(xc_expression *expression);
 xc_expression *xc_expression_symmetric_pair(const xc_expression *source);
 /* 0 even, 1 odd, -1 unproved. Parity does not establish domain/convergence. */
 int xc_expression_parity(const xc_expression *source);
+xc_expression *xc_expression_without_odd_terms(const xc_expression *source);
 /* A log(x) or log(1-x) factor needing an improper endpoint after mapping. */
 int xc_expression_endpoint_log(const xc_expression *source);
 xc_expression *xc_expression_weighted_piece(const xc_expression *source, int numerator,

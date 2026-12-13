@@ -76,7 +76,11 @@ static int primitive(acb_t out, const acb_t x, const integrand *f, slong bits) {
             acb_neg(out, out);
         } else if (p->callback == f_atanderiv)
             acb_atan(out, x, bits);
-        else if (p->callback == f_exp)
+        else if (p->callback == f_factorial1000) {
+            /* d gamma(n+1,x)/dx = x^n*exp(-x), at the live endpoint. */
+            acb_set_ui(t, 1001);
+            acb_hypgeom_gamma_lower(out, t, x, 0, bits);
+        } else if (p->callback == f_exp)
             acb_exp(out, x, bits);
         else if (p->callback == f_spike) {
             /* The general even-sech recurrence, for the three public terms. */
@@ -115,6 +119,52 @@ static int analytic_integral(acb_t result, acb_calc_func_t callback, void *argum
     acb_t left, right;
     acb_init(left);
     acb_init(right);
+    if (f->problem->callback == f_sin_cos_frac && !strcmp(f->problem->a[f->piece], "0") &&
+        !strcmp(f->problem->b[f->piece], "pi")) {
+        /* g(x)=sin(x)/(1+cos(x)^2) satisfies g(pi-x)=g(x).
+         * Reflection gives integral x*g(x) = pi/2 * integral g(x),
+         * and -atan(cos(x)) gives the latter integral as pi/2.
+         * The symbolic endpoint strings establish the exact reflection;
+         * overlapping numerical balls would not prove endpoint equality. */
+        acb_const_pi(result, bits);
+        acb_mul(result, result, result, bits);
+        acb_mul_2exp_si(result, result, -2);
+        f->evaluations += 2;
+        acb_clear(left);
+        acb_clear(right);
+        return 0;
+    }
+    if (f->problem->callback == f_sin_plus_small) {
+        /* Linearity and reflection eliminate the odd sine on symmetric
+         * bounds before evaluating the tiny Gaussian contribution. */
+        acb_t factor, sine;
+        acb_init(factor);
+        acb_init(sine);
+        acb_neg(left, a);
+        int symmetric = acb_equal(left, b);
+        acb_hypgeom_erf(left, a, bits);
+        acb_hypgeom_erf(right, b, bits);
+        acb_sub(result, right, left, bits);
+        acb_set_si(factor, -200);
+        acb_exp(factor, factor, bits);
+        acb_const_pi(left, bits);
+        acb_sqrt(left, left, bits);
+        acb_mul(factor, factor, left, bits);
+        acb_mul_2exp_si(factor, factor, -1);
+        acb_mul(result, result, factor, bits);
+        if (!symmetric) {
+            acb_cos(left, a, bits);
+            acb_cos(right, b, bits);
+            acb_sub(sine, left, right, bits);
+            acb_add(result, result, sine, bits);
+        }
+        f->evaluations += 2;
+        acb_clear(factor);
+        acb_clear(sine);
+        acb_clear(left);
+        acb_clear(right);
+        return 0;
+    }
     int supported = primitive(left, a, f, bits) && primitive(right, b, f, bits);
     if (supported) {
         acb_sub(result, right, left, bits);

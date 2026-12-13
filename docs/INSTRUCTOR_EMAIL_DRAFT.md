@@ -1,44 +1,22 @@
 # Instructor email draft
 
-Subject: Xcal on MyCPU T4: 4.01× over matched exact software, with 85.38% less logic than parallel hardware
+Subject: CA2026 project confirmation — Xcal, certified calculus on MyCPU T4
 
 Dear Professor Huang,
 
-On a complete public 1,138-unknown power-network solve, my MyCPU T4 extension
-is 4.01× faster than the strongest tested xsum/TwoProduct software adaptation,
-and 3.53× faster than Xcal's own software, with identical complete outputs. Against a public
-parallel exact accumulator installed in the same T4, the complete CPU uses
-85.38% fewer ECP5 logic cells for 1.74% more solve cycles. The extended T4
-uses 12,494 logic cells and routes above 25 MHz in three seeds; the parallel
-configuration requires 85,453 and exceeds the selected ECP5's capacity.
+I would like to confirm Xcal as my Computer Architecture term project. The implementation, tests, measurement records and English report are available for review. I used OpenAI Codex for implementation, experiments and documentation, as described in the development log.
 
-Xcal provides enclosed expression evaluation, derivatives, finite and improper
-integrals, Cauchy principal values and bracketed roots through one C library.
-Its XACC unit shares a 53×53 multiplier between full-range exact binary64
-reductions and arbitrary-precision integer products. The implementation
-extends the course T4 pipeline, including operand forwarding, stalls,
-interrupts and context preservation. Software optimizations and the additional
-hardware benefit are measured separately on that same CPU.
+My main result is a comparison on a simulated 1 MiB MyCPU T4 without floating-point hardware. At 512-bit relative accuracy, Xcal parsed the integrands on target and used fewer cycles in 30 of 54 one-dimensional Genz configurations than a dedicated MPFR/GMP program I built. The geometric mean of MPFR cycles divided by Xcal cycles was 1.25, after giving MPFR the fastest valid choice of eight working precisions per input. MPFR led at 128 bits and used a smaller image.
 
-The complete applications also solve four public power, thermal, structural
-and circuit systems, up to 150,102 unknowns, on official rv32emu with the actual
-Chisel/AXI unit. Preconditioning, iteration, refinement and certification all
-execute on RISC-V. Every solution component is retained and every matrix row
-is independently checked with exact rational arithmetic. A heat-source example
-connects enclosed integrals to sparse loads and a final discrete error bound.
+I also implemented XACC, an optional instruction extension sharing a multiplier between multiprecision arithmetic and exact dot products. For a 1,024-bit Gaussian integral, changing the algorithm gave 13.49× on standard T4. XACC then gave another 1.23× with the same algorithm. The report includes the FPGA resource costs and cases where FLINT wins.
 
-The public evaluation includes fixed Genz/FLINT cases, compiled analytic FLINT
-competitors, all 57 Burkardt TEST_INT problems, QUADPACK examples and 154
-original TOMS748 root instances. Exact-software comparisons include public
-xsum with error-free products and four expansion choices. The English report
-derives the arithmetic and architectural mechanisms, credits prior work and
-publishes complete results, source-bound evidence and reproduction commands.
+Would this scope and comparison meet your expectations for the project?
 
-- [Source and quick start](https://github.com/dots0101/xcal-riscv)
-- [English report](https://github.com/dots0101/xcal-riscv/blob/main/docs/REPORT.md)
-- [Public comparison](https://github.com/dots0101/xcal-riscv/blob/main/docs/PUBLIC_BENCHMARK.md)
-- [中文導讀](https://github.com/dots0101/xcal-riscv/blob/main/docs/CURRENT_GUIDE_ZH_TW.md)
+Report and measurements
+https://github.com/dots0101/xcal-riscv/blob/main/docs/REPORT.md
 
-May I register Xcal as my final project for the 2026 computer-architecture
-course? I will prepare the personal presentation and defense around these
-implementations and experiments.
+Source and reproduction
+https://github.com/dots0101/xcal-riscv/tree/main/xcal/study
+
+Best regards,
+[Name and student ID]

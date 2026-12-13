@@ -325,19 +325,40 @@ static int erf_point(xi *r, const bf_t *x, xi_precision p) {
     s |= bf_mul_2exp(&threshold.upper, -(slimb_t)p.bits - 8, BF_PREC_INF, BF_RNDN);
     int bounded = 0;
     for (limb_t k = 1; k < 8 * (p.bits + 32) + 256 && !s; ++k) {
-        s = xi_mul(&term, &term, &square, p);
+        /* Positive terms need one center and a single accumulated error
+         * bound, rather than two endpoint products and divisions per term. */
+        s = bf_mul(&term.lower, &term.lower, &square.lower, p.bits, BF_RNDN);
+        s |= bf_mul_2exp(&term.lower, 1, BF_PREC_INF, BF_RNDN);
+        s |= bf_set_ui(&tail.lower, 2 * k + 1);
+        s |= bf_div(&term.lower, &term.lower, &tail.lower, p.bits, BF_RNDN);
+        s |= bf_add(&sum.lower, &sum.lower, &term.lower, p.bits, BF_RNDN);
+        s &= ~BF_ST_INEXACT;
         if (!s)
-            s = xi_scale(&term, &term, 2, 2 * k + 1, p);
-        if (!s)
-            s = xi_add(&sum, &sum, &term, p);
-        if (!s)
-            s = xi_integer(&tail, (int64_t)k);
+            s = bf_set_ui(&tail.lower, k);
         if (!s)
             s = bf_mul_2exp(&tail.lower, -1, BF_PREC_INF, BF_RNDN);
         if (!s && bf_cmp(&square.upper, &tail.lower) <= 0) {
-            s = xi_mul(&tail, &term, &factor, p);
+            s = bf_mul(&tail.upper, &term.lower, &factor.upper, p.bits, BF_RNDU);
+            s |= bf_mul_2exp(&tail.upper, 1, p.bits, BF_RNDU);
+            s &= ~BF_ST_INEXACT;
             if (!s && bf_cmp(&tail.upper, &threshold.upper) <= 0) {
-                s = xi_mul(r, &sum, &factor, p);
+                /* A term traverses <=3k roundings. For u=2^-p and
+                 * 3ku<1/2, 64(k+1)u times the computed positive sum bounds
+                 * rounding, including the conversion from exact to computed
+                 * sum. S'(z)<=S(z), since 2(k+1)/(2k+3)<1; input width d<1
+                 * therefore contributes <=2d*(sum+rounding). The tail is
+                 * <= exact t_k, bounded above by twice the computed term. */
+                s = bf_mul_ui(&term.upper, &sum.lower, 64 * (uint64_t)(k + 1), p.bits, BF_RNDU);
+                s |= bf_mul_2exp(&term.upper, -(slimb_t)p.bits, p.bits, BF_RNDU);
+                s |= bf_add(&sum.upper, &sum.lower, &term.upper, p.bits, BF_RNDU);
+                s |= bf_sub(&tail.lower, &square.upper, &square.lower, p.bits, BF_RNDU);
+                s |= bf_mul_2exp(&tail.lower, 1, p.bits, BF_RNDU);
+                s |= bf_mul(&tail.lower, &tail.lower, &sum.upper, p.bits, BF_RNDU);
+                s |= bf_add(&sum.upper, &sum.upper, &tail.lower, p.bits, BF_RNDU);
+                s |= bf_sub(&sum.lower, &sum.lower, &term.upper, p.bits, BF_RNDD);
+                s &= ~BF_ST_INEXACT;
+                if (!s)
+                    s = xi_mul(r, &sum, &factor, p);
                 if (!s)
                     s = bf_add(&r->upper, &r->upper, &tail.upper, p.bits, BF_RNDU) & ~BF_ST_INEXACT;
                 bounded = 1;
@@ -361,11 +382,166 @@ int xi_erf(xi *r, const xi *x, xi_precision p) {
     xc_mp_interval_init(p.context, &right);
     int s = erf_point(&left, &x->lower, p);
     if (!s)
-        s = bf_cmp(&x->lower, &x->upper) ? erf_point(&right, &x->upper, p) : xi_set(&right, &left);
+        s = xi_width(&right.upper, x, p);
+    if (!s && (bf_is_zero(&right.upper) || right.upper.expn <= -16)) {
+        /* erf is increasing and |erf'|=2*exp(-x*x)/sqrt(pi)<2.
+         * Reuse the left endpoint for narrow inputs; the width contribution
+         * is proved independently of the positive-series evaluation. */
+        s = bf_mul_2exp(&right.upper, 1, p.bits, BF_RNDU);
+        s |= bf_add(&right.upper, &left.upper, &right.upper, p.bits, BF_RNDU);
+        s &= ~BF_ST_INEXACT;
+    } else if (!s)
+        s = erf_point(&right, &x->upper, p);
     if (!s)
         s = bf_set(&r->lower, &left.lower) | bf_set(&r->upper, &right.upper);
     xc_mp_interval_clear(&left);
     xc_mp_interval_clear(&right);
+    return s;
+}
+
+/* Product chunks fit in one limb, reducing n! to a few hundred rounded
+ * multiplications even for degree 1000. Each endpoint remains directed. */
+static int moment_factorial(xi *r, unsigned n, xi_precision p) {
+    int s = xi_integer(r, 1);
+    uint32_t product = 1;
+    for (unsigned k = 2; k <= n && !s; ++k) {
+        if (product > UINT32_MAX / k) {
+            s = (bf_mul_ui(&r->lower, &r->lower, product, p.bits, BF_RNDD) |
+                 bf_mul_ui(&r->upper, &r->upper, product, p.bits, BF_RNDU)) &
+                ~BF_ST_INEXACT;
+            product = 1;
+        }
+        product *= k;
+    }
+    if (!s)
+        s = (bf_mul_ui(&r->lower, &r->lower, product, p.bits, BF_RNDD) |
+             bf_mul_ui(&r->upper, &r->upper, product, p.bits, BF_RNDU)) &
+            ~BF_ST_INEXACT;
+    return s;
+}
+
+static int exp_moment_point(xi *r, const bf_t *x, unsigned n, xi_precision p) {
+    xi argument, sum, term, scale, ratio, tail, one;
+    xi *v[] = {&argument, &sum, &term, &scale, &ratio, &tail, &one};
+    for (unsigned i = 0; i < 7; ++i)
+        xc_mp_interval_init(p.context, v[i]);
+    int s = xi_point(&argument, x) | xi_integer(&one, 1) | xi_integer(&sum, 1);
+    if (!s && (x->sign || bf_is_zero(x))) {
+        /* F_n(-t)=(-1)^n Gamma(n+1,t). For t<=n, use
+         * n!*exp(-t)*sum(t^k/k!). Above n, reverse the finite sum:
+         * t^n*exp(-t)*sum(n*(n-1)*...*(n-k+1)/t^k).
+         * Both have positive terms. Once ratios decrease below one, an
+         * explicit geometric tail permits early termination at any degree. */
+        argument.lower.sign = argument.upper.sign = 0;
+        s = xi_integer(&scale, n);
+        int reverse = !s && bf_cmp(&argument.lower, &scale.upper) > 0;
+        if (!s)
+            s = reverse ? xi_pow_ui(&scale, &argument, n, p) : moment_factorial(&scale, n, p);
+        if (!s)
+            s = xi_integer(&term, 1);
+        for (unsigned k = 1; k <= n && !s; ++k) {
+            if (reverse) {
+                s = xi_scale(&term, &term, n - k + 1, 1, p);
+                if (!s)
+                    s = xi_div(&term, &term, &argument, p);
+            } else {
+                s = xi_mul(&term, &term, &argument, p);
+                if (!s)
+                    s = xi_scale(&term, &term, 1, k, p);
+            }
+            if (!s)
+                s = xi_add(&sum, &sum, &term, p);
+            if (!s && k < n) {
+                if (reverse) {
+                    s = xi_integer(&ratio, n - k);
+                    if (!s)
+                        s = xi_div(&ratio, &ratio, &argument, p);
+                } else
+                    s = xi_scale(&ratio, &argument, 1, k + 1, p);
+                if (!s && bf_cmp(&ratio.upper, &one.lower) < 0) {
+                    s = xi_sub(&tail, &one, &ratio, p);
+                    if (!s)
+                        s = xi_div(&ratio, &ratio, &tail, p);
+                    if (!s)
+                        s = xi_mul(&tail, &term, &ratio, p);
+                    if (!s && (bf_is_zero(&tail.upper) ||
+                               tail.upper.expn < sum.lower.expn - (slimb_t)p.bits - 8)) {
+                        s = bf_add(&sum.upper, &sum.upper, &tail.upper, p.bits, BF_RNDU) &
+                            ~BF_ST_INEXACT;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!s)
+            s = xi_mul(&sum, &sum, &scale, p);
+        if (!s && (n & 1))
+            s = xi_neg(&sum, &sum);
+    } else if (!s) {
+        /* Integration by parts gives F_n(x)=(-1)^n*n!*exp(x)*sum((-x)^k/k!).
+         * Descending Horner evaluation uses H=1-x*H/k, k=n,...,1.
+         * Directed intervals retain cancellation
+         * at positive x; the outer precision controller decides accuracy. */
+        for (unsigned k = n; k && !s; --k) {
+            s = xi_mul(&sum, &sum, &argument, p);
+            if (!s)
+                s = xi_scale(&sum, &sum, 1, k, p);
+            if (!s)
+                s = xi_sub(&sum, &one, &sum, p);
+        }
+        if (!s)
+            s = moment_factorial(&scale, n, p);
+        if (!s)
+            s = xi_mul(&sum, &sum, &scale, p);
+        if (!s && (n & 1))
+            s = xi_neg(&sum, &sum);
+    }
+    if (!s)
+        s = xi_point(&argument, x);
+    if (!s)
+        s = xi_exp(&scale, &argument, p);
+    if (!s)
+        s = xi_mul(r, &sum, &scale, p);
+    for (unsigned i = 0; i < 7; ++i)
+        xc_mp_interval_clear(v[i]);
+    return s;
+}
+
+int xi_exp_moment(xi *r, const xi *x, const xi *power, xi_precision p) {
+    int n;
+    if (bf_cmp(&power->lower, &power->upper) || bf_get_int32(&n, &power->lower, 0) || n < 0 ||
+        n > 4096)
+        return BF_ST_INVALID_OP;
+    xi lower, upper, zero;
+    xc_mp_interval_init(p.context, &lower);
+    xc_mp_interval_init(p.context, &upper);
+    xc_mp_interval_init(p.context, &zero);
+    int s = xi_integer(&zero, n);
+    if (!s && bf_cmp(&zero.lower, &power->lower))
+        s = BF_ST_INVALID_OP;
+    if (!s)
+        s = exp_moment_point(&lower, &x->lower, (unsigned)n, p);
+    if (!s)
+        s = bf_cmp(&x->lower, &x->upper) ? exp_moment_point(&upper, &x->upper, (unsigned)n, p)
+                                       : xi_set(&upper, &lower);
+    /* F_n'=x^n*exp(x): increasing for even n; for odd n, decreasing
+     * below zero and increasing above it. Zero is the only interior minimum. */
+    if (!s && (n & 1) && xi_zero_in(x)) {
+        s = xi_integer(&zero, 0);
+        if (!s)
+            s = exp_moment_point(&zero, &zero.lower, (unsigned)n, p);
+        if (!s)
+            s = bf_set(&r->lower, &zero.lower) |
+                bf_set(&r->upper, bf_cmp(&lower.upper, &upper.upper) > 0 ? &lower.upper
+                                                                       : &upper.upper);
+    } else if (!s) {
+        int decreasing = (n & 1) && x->upper.sign;
+        s = bf_set(&r->lower, decreasing ? &upper.lower : &lower.lower) |
+            bf_set(&r->upper, decreasing ? &lower.upper : &upper.upper);
+    }
+    xc_mp_interval_clear(&lower);
+    xc_mp_interval_clear(&upper);
+    xc_mp_interval_clear(&zero);
     return s;
 }
 

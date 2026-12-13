@@ -29,6 +29,9 @@ int xi_log_reduced(xi *r, const xi *a, xi_precision p, int *used);
 int xi_exp_reduced(xi *r, const xi *a, xi_precision p, int *used);
 void xi_elementary_clear(xc_mp_context *context);
 int xi_atan(xi *r, const xi *a, xi_precision p);
+int xi_atan_reduced(xi *r, const xi *a, xi_precision p, int *used);
+int xi_atan_series(xi *r, const xi *a, xi_precision p);
+int xi_exp_series(xi *r, const xi *a, xi_precision p);
 int xi_asin(xi *r, const xi *a, xi_precision p);
 int xi_acos(xi *r, const xi *a, xi_precision p);
 int xi_asinh(xi *r, const xi *a, xi_precision p);
@@ -47,6 +50,7 @@ int xi_entire_coefficients(xc_mp_context *context, xi *r, const xi *x, unsigned 
                            void *sinc_mode);
 int xi_li(xi *r, const xi *x, xi_precision p);
 int xi_erf(xi *r, const xi *x, xi_precision p);
+int xi_exp_moment(xi *r, const xi *x, const xi *power, xi_precision p);
 struct xc_expression;
 #define XI_ANALYTIC_UNSUPPORTED (1 << 26)
 int xc_expression_gauss_remainder(xi *bound, unsigned *points, const xi *domain,

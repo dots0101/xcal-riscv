@@ -161,14 +161,81 @@ static int ball_elementary(ball *out, const ball *a, const ball *b, int operatio
         out->midpoint.sign = 0;
         return status;
     }
-    if (operation == XCMP_SIN || operation == XCMP_COS) {
+    if (operation == XCMP_TANH || operation == XCMP_SECH) {
+        magnitude input_radius = a->radius;
+        int sign = a->midpoint.sign;
+        if (bf_is_zero(&a->midpoint)) {
+            out->radius = input_radius;
+            return bf_set_ui(&out->midpoint, operation == XCMP_SECH);
+        }
+        ball z, one, numerator, denominator;
+        ball *values[] = {&z, &one, &numerator, &denominator};
+        for (unsigned i = 0; i < 4; ++i)
+            ball_init(values[i], p.context);
+        int status = bf_set(&z.midpoint, &a->midpoint) | bf_set_ui(&one.midpoint, 1);
+        z.midpoint.sign = 1;
+        if (!status && operation == XCMP_TANH)
+            status = bf_mul_2exp(&z.midpoint, 1, BF_PREC_INF, BF_RNDN);
+        if (!status)
+            status = ball_elementary(&z, &z, NULL, XCMP_EXP, p);
+        if (!status && operation == XCMP_TANH) {
+            status = ball_binary(&numerator, &one, &z, XCMP_SUB, p);
+            status |= ball_binary(&denominator, &one, &z, XCMP_ADD, p);
+        } else if (!status) {
+            status = ball_binary(&numerator, &z, &z, XCMP_ADD, p);
+            status |= ball_binary(&denominator, &z, &z, XCMP_MUL, p);
+            if (!status)
+                status = ball_binary(&denominator, &one, &denominator, XCMP_ADD, p);
+        }
+        if (!status)
+            status = ball_binary(out, &numerator, &denominator, XCMP_DIV, p);
+        if (!status) {
+            /* tanh(x)=sgn(x)*(1-exp(-2|x|))/(1+exp(-2|x|));
+             * sech(x)=2*exp(-|x|)/(1+exp(-2|x|)). One exponential
+             * suffices and cannot overflow. Both derivatives have |f'|<=1. */
+            if (operation == XCMP_TANH && sign)
+                bf_neg(&out->midpoint);
+            out->radius = mag_add(out->radius, input_radius);
+        }
+        for (unsigned i = 0; i < 4; ++i)
+            bf_delete(&values[i]->midpoint);
+        return status;
+    }
+    if (operation == XCMP_ATAN ||
+        (operation == XCMP_EXP && (!a->radius.mantissa || a->radius.exponent + 30 <= 0))) {
+        xi point, result;
+        xc_mp_interval_init(p.context, &point);
+        xc_mp_interval_init(p.context, &result);
+        magnitude radius = a->radius;
+        int used = 0, status = xi_point(&point, &a->midpoint);
+        if (!status)
+            status = operation == XCMP_ATAN ? xi_atan_reduced(&result, &point, p, &used)
+                                            : xi_exp_reduced(&result, &point, p, &used);
+        if (!status && used)
+            status = xc_ball_import(out, &result, p);
+        if (!status && used) {
+            if (operation == XCMP_EXP) {
+                /* exp(r)-1 <= 2r for 0<=r<=1. */
+                ++radius.exponent;
+                radius = mag_mul(radius, mag_abs(&result.upper, 1));
+            }
+            out->radius = mag_add(out->radius, radius);
+        }
+        xc_mp_interval_clear(&point);
+        xc_mp_interval_clear(&result);
+        if (status || used)
+            return status;
+    }
+    if (operation == XCMP_SIN || operation == XCMP_COS || operation == XCMP_ATAN) {
         magnitude radius = a->radius;
         int exact_zero = bf_is_zero(&a->midpoint);
         int status = operation == XCMP_SIN ? bf_sin(&out->midpoint, &a->midpoint, p.bits, BF_RNDF)
-                                           : bf_cos(&out->midpoint, &a->midpoint, p.bits, BF_RNDF);
+                     : operation == XCMP_COS
+                         ? bf_cos(&out->midpoint, &a->midpoint, p.bits, BF_RNDF)
+                         : bf_atan(&out->midpoint, &a->midpoint, p.bits, BF_RNDF);
         if (status & ~BF_ST_INEXACT)
             return status & ~BF_ST_INEXACT;
-        /* Real sin and cos are 1-Lipschitz. Faithful rounding contributes
+        /* Real sin, cos and atan are 1-Lipschitz. Faithful rounding contributes
          * at most one ulp, except their exact values at zero. */
         out->radius = exact_zero ? radius : mag_add(radius, mag_ulp(&out->midpoint, p.bits));
         return 0;
@@ -205,7 +272,8 @@ static int ball_elementary(ball *out, const ball *a, const ball *b, int operatio
             }
             if (out == a)
                 bf_move(&out->midpoint, &temporary);
-            magnitude rounding = mag_ulp(&out->midpoint, p.bits);
+            magnitude rounding =
+                status & BF_ST_INEXACT ? mag_ulp(&out->midpoint, p.bits) : (magnitude){0, 0};
             if (operation == XCMP_EXP) {
                 /* For 0 <= r <= 1, exp(r)-1 <= 2r. */
                 ++radius.exponent;
@@ -235,6 +303,8 @@ static int ball_elementary(ball *out, const ball *a, const ball *b, int operatio
         status = operation == EX_ERF ? xi_erf(&result, &left, p)
                  : operation == EX_XLOG_POWER
                      ? xi_xlog_power(&result, &left, &right, p)
+                 : operation == EX_EXP_MOMENT
+                     ? xi_exp_moment(&result, &left, &right, p)
                      : xc_interval_operation(&result, &left, b ? &right : NULL, operation, p);
     if (!status)
         status = xc_ball_import(out, &result, p);

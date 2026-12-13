@@ -80,6 +80,14 @@ FINITE = [
     ("1/((x^0+1)^3+x*x)", "-1", "2"),
     ("1/(x*x-1)", "2", "3"),
     ("1/(x*x+2*x+1)", "1", "2"),
+    ("x*exp(-x)", "0", "3"),
+    ("x^7*exp(-x)", "0", "12"),
+    ("x^8*exp(-x)", "-2", "1"),
+    ("(2*x+1)^7*exp(-3*x+2)", "-1", "2"),
+    ("(3*x-2)^4*exp(2*x+1)", "-2", "1"),
+    ("(2-3*x)^5*exp(4*x-1)", "-1", "2"),
+    ("x^3*exp(0*x+1)", "-1", "2"),
+    ("(x-x+2)^3*exp(2*x)", "-1", "1"),
 ]
 POINTS = [
     ("gamma", "0"),
@@ -142,7 +150,9 @@ def arguments():
         default=ROOT / "build/library-host" / ("xcal.exe" if os.name == "nt" else "xcal"),
     )
     parser.add_argument("--runner", type=Path, help="Run the executable through this RV32 emulator")
-    parser.add_argument("--runner-arg", action="append", default=[], help="Argument passed after the target ELF")
+    parser.add_argument(
+        "--runner-arg", action="append", default=[], help="Argument passed after the target ELF"
+    )
     parser.add_argument("--bits", default="128,256,512")
     parser.add_argument("--output", type=Path, default=ROOT / "build/calculus-tests.json")
     parser.add_argument("--skip-tails", action="store_true")
@@ -239,10 +249,35 @@ def main():
                 (["eval", "exp(x)", "1000"], flint.arb(1000).exp(), "relative"),
                 (["integrate", "x", "-1", "1"], flint.arb(0), "both"),
                 (["eval", "sin(x)+1e-100", "0"], tiny, "absolute"),
+                (
+                    ["integrate", "sin(x)+exp(-200-x*x)", "-10", "10"],
+                    flint.arb.pi().sqrt() * flint.arb(-200).exp() * flint.arb(10).erf(),
+                    "both",
+                ),
+                (
+                    ["integrate", "(x+exp(-80))/(1+x*x)", "-2", "2"],
+                    2 * flint.arb(-80).exp() * flint.arb(2).atan(),
+                    "both",
+                ),
+                (
+                    ["integrate", "cos(x)*(sin(x)+exp(-40))", "-1", "1"],
+                    2 * flint.arb(-40).exp() * flint.arb(1).sin(),
+                    "both",
+                ),
+                (["integrate", "(x+1)^2", "-1", "1"], flint.arb(8) / 3, "both"),
             ]
             for argv, value, accuracy in accuracy_cases:
                 check(argv, bounds(value), bits, accuracy=accuracy)
         with flint.ctx.workprec(bits + 400):
+            # Independent incomplete-gamma reference for the high-degree
+            # family; no reference value enters the target executable.
+            for degree, end in ((64, 100), (1000, 10000)):
+                shape = flint.arb(degree + 1)
+                reference = flint.arb(end).gamma_lower(shape)
+                check(
+                    ["integrate", f"x^{degree}*exp(-x)", "0", str(end)],
+                    bounds(reference), bits, accuracy="relative",
+                )
             for expression, a, b in FINITE:
                 if expression == "abs(x)":
                     left, right = flint.arb(a), flint.arb(b)

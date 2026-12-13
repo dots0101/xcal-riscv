@@ -4,7 +4,99 @@
  * No table entry or convergence estimate is assumed exact.
  */
 #include "xc_interval_internal.h"
+#include "xc_constants.h"
 #include <stdlib.h>
+
+/* Read only the leading table digits needed at this precision. Truncating
+ * a proved floor preserves a lower bound; one retained-grid ulp bounds the
+ * omitted digits and the original table error together. */
+static int constant_anchor(xi *result, const xc_constant_entry *entry, xi_precision p) {
+    unsigned n = (unsigned)((p.bits + 63) / 32);
+    if (n > XC_CONSTANT_WORDS)
+        n = XC_CONSTANT_WORDS;
+    uint32_t leading = UINT32_C(0x80000000);
+    bf_t value = {.ctx = &p.context->bf,
+                  .sign = 0,
+                  .expn = entry->exponent,
+                  .len = n,
+                  .tab = (limb_t *)entry->words + XC_CONSTANT_WORDS - n};
+    bf_t error = {.ctx = &p.context->bf,
+                  .sign = 0,
+                  .expn = value.expn - 32 * (slimb_t)n + 1,
+                  .len = 1,
+                  .tab = &leading};
+    int s = bf_set(&result->lower, &value);
+    s |= bf_round(&result->lower, p.bits, BF_RNDD);
+    s |= bf_add(&result->upper, &value, &error, p.bits, BF_RNDU);
+    return s & ~BF_ST_INEXACT;
+}
+
+int xi_atan_reduced(xi *result, const xi *input, xi_precision p, int *used) {
+    *used = 0;
+    if (p.bits < 32 || p.bits > 1536 || !xi_valid(input) || xi_zero_in(input) ||
+        input->lower.expn < -16 || input->upper.expn < -16)
+        return 0;
+    xi q, one, anchor, temporary, value;
+    xi *v[] = {&q, &one, &anchor, &temporary, &value};
+    for (unsigned i = 0; i < 5; ++i)
+        xc_mp_interval_init(p.context, v[i]);
+    limb_t requested = p.bits;
+    p.bits += 16;
+    int negative = input->upper.sign;
+    int s = (negative ? xi_neg(&q, input) : xi_set(&q, input)) | xi_integer(&one, 1);
+    int reciprocal = !s && bf_cmp(&q.lower, &one.lower) >= 0;
+    if (!s && reciprocal)
+        s = xi_div(&q, &one, &q, p);
+    if (!s && bf_cmp(&q.upper, &one.upper) <= 0) {
+        unsigned index =
+            q.lower.expn < -7 ? 0 : q.lower.tab[q.lower.len - 1] >> (24 - q.lower.expn);
+        if (index) {
+            /* atan(x)=atan(k/256)+atan((x-k/256)/(1+x*k/256)).
+             * The nonnegative residual is below 1/256 for a point input. */
+            s = xi_integer(&anchor, index);
+            if (!s)
+                s = (bf_mul_2exp(&anchor.lower, -8, BF_PREC_INF, BF_RNDN) |
+                     bf_mul_2exp(&anchor.upper, -8, BF_PREC_INF, BF_RNDN));
+            if (!s)
+                s = xi_mul(&temporary, &q, &anchor, p);
+            if (!s)
+                s = xi_add(&temporary, &one, &temporary, p);
+            if (!s)
+                s = xi_sub(&q, &q, &anchor, p);
+            if (!s)
+                s = xi_div(&q, &q, &temporary, p);
+        }
+        if (!s && bf_is_zero(&q.lower))
+            q.lower.sign = 0;
+        if (!s && !q.lower.sign && (bf_is_zero(&q.upper) || q.upper.expn <= -7)) {
+            *used = 1;
+            s = xi_atan_series(&value, &q, p);
+            if (!s)
+                s = index ? constant_anchor(&anchor, xc_constant_atan + index, p)
+                          : xi_integer(&anchor, 0);
+            if (!s)
+                s = xi_add(&value, &value, &anchor, p);
+            if (!s && reciprocal) {
+                s = (bf_const_pi(&temporary.lower, p.bits, BF_RNDD) |
+                     bf_const_pi(&temporary.upper, p.bits, BF_RNDU)) &
+                    ~BF_ST_INEXACT;
+                if (!s)
+                    s = xi_scale(&temporary, &temporary, 1, 2, p);
+                if (!s)
+                    s = xi_sub(&value, &temporary, &value, p);
+            }
+            if (!s)
+                s = negative ? xi_neg(result, &value) : xi_set(result, &value);
+            if (!s)
+                s = (bf_round(&result->lower, requested, BF_RNDD) |
+                     bf_round(&result->upper, requested, BF_RNDU)) &
+                    ~BF_ST_INEXACT;
+        }
+    }
+    for (unsigned i = 0; i < 5; ++i)
+        xc_mp_interval_clear(v[i]);
+    return s;
+}
 
 typedef struct {
     xi logarithm[33];
@@ -147,80 +239,6 @@ int xi_log_reduced(xi *result, const xi *input, xi_precision p, int *used) {
     return s;
 }
 
-/* Rectangular splitting evaluates N Taylor terms with about sqrt(N) full
- * products. Factorial ratios within each block fit in a 64-bit integer. */
-static int exp_residual(xi *result, const xi *q, xi_precision p) {
-    if (bf_is_zero(&q->upper) || q->upper.expn < -(slimb_t)p.bits - 2) {
-        /* 1 <= exp(q) <= 1+2q; avoid forming irrelevant tiny powers. */
-        int s = bf_set_ui(&result->lower, 1) | bf_set(&result->upper, &q->upper);
-        s |= bf_mul_2exp(&result->upper, 1, p.bits, BF_RNDU);
-        s |= bf_add_si(&result->upper, &result->upper, 1, p.bits, BF_RNDU);
-        return s & ~BF_ST_INEXACT;
-    }
-    unsigned block = p.bits < 320 ? 4 : 6, terms = 0, tail_bits = 0;
-    do {
-        ++terms;
-        unsigned k = terms, log = 0;
-        while (k >>= 1)
-            ++log;
-        tail_bits += 4 + log;
-    } while (tail_bits < p.bits + 16 || terms % block);
-    bf_t powers[7], sum, polynomial, term, integer, error, width, tail;
-    bf_t *v[] = {&sum, &polynomial, &term, &integer, &error, &width, &tail};
-    for (unsigned i = 0; i <= block; ++i)
-        bf_init(&p.context->bf, powers + i);
-    for (unsigned i = 0; i < sizeof(v) / sizeof(*v); ++i)
-        bf_init(&p.context->bf, v[i]);
-    int s = bf_set_ui(powers, 1);
-    for (unsigned i = 1; i <= block; ++i)
-        s |= bf_mul(powers + i, powers + i - 1, &q->lower, p.bits, BF_RNDN);
-    for (unsigned b = terms / block; b-- > 0 && !(s & ~BF_ST_INEXACT);) {
-        uint64_t weight = 1;
-        bf_set_zero(&polynomial, 0);
-        for (unsigned j = block; j-- > 0;) {
-            s |= bf_mul_ui(&term, powers + j, weight, p.bits, BF_RNDN);
-            s |= bf_add(&polynomial, &polynomial, &term, p.bits, BF_RNDN);
-            if (j)
-                weight *= b * block + j;
-        }
-        if (b + 1 < terms / block) {
-            uint64_t divisor = 1;
-            for (unsigned j = 0; j < block; ++j)
-                divisor *= (b + 1) * block + j;
-            s |= bf_set_ui(&integer, divisor);
-            s |= bf_div(&sum, &sum, &integer, p.bits, BF_RNDN);
-            s |= bf_mul(&sum, &sum, powers + block, p.bits, BF_RNDN);
-            s |= bf_add(&sum, &sum, &polynomial, p.bits, BF_RNDN);
-        } else
-            s |= bf_set(&sum, &polynomial);
-    }
-    unsigned factorial = 1;
-    for (unsigned j = 2; j < block; ++j)
-        factorial *= j;
-    s |= bf_set_ui(&integer, factorial);
-    s |= bf_div(&sum, &sum, &integer, p.bits, BF_RNDN);
-    /* For 0<=q<=1/16, the positive polynomial is <2. Every term has at
-     * most 4N rounded operations on its path. With u=2^-p, gamma_(4N)
-     * <8Nu, hence 64Nu bounds the absolute rounding error generously.
-     * Input uncertainty contributes <2*width(q). The omitted tail is
-     * <2/(16^N*N!) <= 2^(1-tail_bits). */
-    s |= bf_set_ui(&error, 64 * terms);
-    s |= bf_mul_2exp(&error, -(slimb_t)p.bits, BF_PREC_INF, BF_RNDN);
-    s |= bf_sub(&width, &q->upper, &q->lower, p.bits, BF_RNDU);
-    s |= bf_mul_2exp(&width, 1, p.bits, BF_RNDU);
-    s |= bf_add(&error, &error, &width, p.bits, BF_RNDU);
-    s |= bf_set_ui(&tail, 1);
-    s |= bf_mul_2exp(&tail, 1 - (slimb_t)tail_bits, BF_PREC_INF, BF_RNDN);
-    s |= bf_add(&error, &error, &tail, p.bits, BF_RNDU);
-    s |= bf_sub(&result->lower, &sum, &error, p.bits, BF_RNDD);
-    s |= bf_add(&result->upper, &sum, &error, p.bits, BF_RNDU);
-    for (unsigned i = 0; i <= block; ++i)
-        bf_delete(powers + i);
-    for (unsigned i = 0; i < sizeof(v) / sizeof(*v); ++i)
-        bf_delete(v[i]);
-    return s & ~BF_ST_INEXACT;
-}
-
 static int exp_exponent_hint(const bf_t *x) {
     if (bf_is_zero(x) || x->expn < 0)
         return 0;
@@ -235,7 +253,7 @@ static int exp_exponent_hint(const bf_t *x) {
 }
 int xi_exp_reduced(xi *result, const xi *input, xi_precision p, int *used) {
     *used = 0;
-    if (p.bits < 192 || p.bits > 1536 || !xi_valid(input) ||
+    if (p.bits < 32 || p.bits > 1536 || !xi_valid(input) ||
         (!bf_is_zero(&input->lower) && input->lower.expn > 20) ||
         (!bf_is_zero(&input->upper) && input->upper.expn > 20))
         return 0;
@@ -260,19 +278,34 @@ int xi_exp_reduced(xi *result, const xi *input, xi_precision p, int *used) {
         ++exponent;
         s = xi_sub(&q, &q, &log2, p);
     }
+    if (!s && bf_is_zero(&q.lower))
+        q.lower.sign = 0;
     if (!s && !q.lower.sign && bf_cmp(&q.upper, &one.lower) <= 0) {
-        *used = 1;
-        s = xi_scale(&q, &q, 1, 16, p);
+        unsigned index = bf_is_zero(&q.lower) || q.lower.expn < -7
+                             ? 0
+                             : q.lower.tab[q.lower.len - 1] >> (24 - q.lower.expn);
+        s = xi_integer(&multiple, index);
         if (!s)
-            s = exp_residual(&value, &q, p);
-        for (unsigned i = 0; i < 4 && !s; ++i)
-            s = xi_mul(&value, &value, &value, p);
+            s = (bf_mul_2exp(&multiple.lower, -8, BF_PREC_INF, BF_RNDN) |
+                 bf_mul_2exp(&multiple.upper, -8, BF_PREC_INF, BF_RNDN));
         if (!s)
-            s = (bf_mul_2exp(&value.lower, exponent, output_bits, BF_RNDD) |
-                 bf_mul_2exp(&value.upper, exponent, output_bits, BF_RNDU)) &
-                ~BF_ST_INEXACT;
-        if (!s)
-            s = xi_set(result, &value);
+            s = xi_sub(&q, &q, &multiple, p);
+        if (!s && bf_is_zero(&q.lower))
+            q.lower.sign = 0;
+        if (!s && !q.lower.sign && (bf_is_zero(&q.upper) || q.upper.expn <= -7)) {
+            *used = 1;
+            s = xi_exp_series(&value, &q, p);
+            if (!s && index)
+                s = constant_anchor(&multiple, xc_constant_exp + index, p);
+            if (!s && index)
+                s = xi_mul(&value, &value, &multiple, p);
+            if (!s)
+                s = (bf_mul_2exp(&value.lower, exponent, output_bits, BF_RNDD) |
+                     bf_mul_2exp(&value.upper, exponent, output_bits, BF_RNDU)) &
+                    ~BF_ST_INEXACT;
+            if (!s)
+                s = xi_set(result, &value);
+        }
     }
     for (unsigned i = 0; i < 5; ++i)
         xc_mp_interval_clear(v[i]);

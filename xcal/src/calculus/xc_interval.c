@@ -346,7 +346,10 @@ int xi_log(xi *r, const xi *a, xi_precision p) {
     int used, s = xi_log_reduced(r, a, p, &used);
     return s || used ? s : monotone(r, a, p, bf_log);
 }
-int xi_atan(xi *r, const xi *a, xi_precision p) { return monotone(r, a, p, bf_atan); }
+int xi_atan(xi *r, const xi *a, xi_precision p) {
+    int used, status = xi_atan_reduced(r, a, p, &used);
+    return status || used ? status : monotone(r, a, p, bf_atan);
+}
 int xi_asin(xi *r, const xi *a, xi_precision p) { return monotone(r, a, p, bf_asin); }
 int xi_acos(xi *r, const xi *a, xi_precision p) {
     xi t;

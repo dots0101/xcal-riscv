@@ -494,6 +494,8 @@ static int series_operation(xi *r, const xi *a, const xi *b, int operation, seri
         return c.order ? BF_ST_INVALID_OP : xi_erf(r, a, c.precision);
     case EX_XLOG_POWER:
         return c.order ? BF_ST_INVALID_OP : xi_xlog_power(r, a, b, c.precision);
+    case EX_EXP_MOMENT:
+        return c.order ? BF_ST_INVALID_OP : xi_exp_moment(r, a, b, c.precision);
     default:
         break;
     }

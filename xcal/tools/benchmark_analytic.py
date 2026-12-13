@@ -76,7 +76,17 @@ def main():
     supported = [
         i
         for i, case in enumerate(corpus["cases"])
-        if "family" in case or case.get("callback") in ("f_sin", "f_atanderiv", "f_exp", "f_spike")
+        if "family" in case
+        or case.get("callback")
+        in (
+            "f_sin",
+            "f_atanderiv",
+            "f_exp",
+            "f_spike",
+            "f_sin_plus_small",
+            "f_factorial1000",
+            "f_sin_cos_frac",
+        )
     ]
     report = dict(
         complete=False,
@@ -85,13 +95,14 @@ def main():
         runner_sha256=digest(args.runner),
         references=references["references"],
         case_indices=supported,
-        selection="All six Genz families; affine sin/exp, reciprocal quadratic, even sech powers. Other cases retain the public quadrature baseline.",
+        selection="All six Genz families; affine sin/exp, reciprocal quadratic, even sech powers, odd/even Gaussian decomposition, incomplete gamma, and reflected trigonometric moments. Other cases retain the public quadrature baseline.",
         tuning=[],
         records=[],
     )
     for bits in map(int, args.bits.split(",")):
         for index in supported:
             ref = references["references"][f"{bits}_{index}"]
+            candidates = []
             if chosen:
                 calibration = chosen["tuning"] or [
                     r for r in chosen["records"] if r["repeats"] == 1
@@ -101,8 +112,7 @@ def main():
                     for r in calibration
                     if r["bits"] == bits and r["index"] == index and r["valid"]
                 ]
-                if not candidates:
-                    raise ValueError((index, bits, "No prior analytic guard choice"))
+            if candidates:
                 guard = min(candidates, key=lambda r: r["instructions"])["guard"]
             else:
                 candidates = [

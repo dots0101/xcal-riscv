@@ -1,3 +1,5 @@
+> This document records f98339e and its three original CSV tables. The [current comparison](REPORT.md) expands analytic FLINT coverage from 58 to 61 and includes the separate 1 MiB experiment.
+
 # Public benchmarks and comparison contracts
 
 The release combines three experiments: numerical correctness on public

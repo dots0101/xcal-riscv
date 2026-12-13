@@ -1,3 +1,5 @@
+> Start with the [current reproduction steps](../xcal/study/README.md). The build and toolchain notes below also describe the frozen f98339e benchmark pipeline. Use that commit to regenerate its four original archives.
+
 # Build and reproduce
 
 Commands below run from `xcal/`. On Windows, host programs and simulators

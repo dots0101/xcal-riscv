@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "xc_interval_internal.h"
 #include "xc_limb_square.h"
+#include "xc_expression_internal.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -109,6 +110,58 @@ int main(void) {
     const limb_t precisions[] = {32, 64, 128, 256, 512, 1024, 1536};
     uint32_t state = 0x734629a1;
     unsigned checks = 0;
+    const limb_t atan_bits[] = {32, 64, 127, 128, 129, 511, 512, 513, 1024, 1536, 1600, 2048};
+    for (unsigned p = 0; p < sizeof(atan_bits) / sizeof(*atan_bits); ++p)
+        for (unsigned i = 0; i < 80; ++i) {
+            limb_t bits = atan_bits[p];
+            int s = bf_set_si(&input.lower, (int)(i % 19) - 9);
+            s |= bf_mul_2exp(&input.lower, (int)(i % 9) * 4 - 17, BF_PREC_INF, BF_RNDN);
+            s |= bf_set_ui(&width, 1);
+            s |= bf_mul_2exp(&width, i % 5 ? -(slimb_t)bits - 5 : -2, BF_PREC_INF, BF_RNDN);
+            s |= bf_add(&input.upper, &input.lower, &width, BF_PREC_INF, BF_RNDN);
+            s |= bf_atan(&lower, &input.lower, bits + 192, BF_RNDD);
+            s |= bf_atan(&upper, &input.upper, bits + 192, BF_RNDU);
+            s |= xi_atan(i & 1 ? &input : &result, &input, (xi_precision){&context, bits});
+            const xi *out = i & 1 ? &input : &result;
+            if ((s & ~BF_ST_INEXACT) || !xi_valid(out) || bf_cmp(&out->lower, &lower) > 0 ||
+                bf_cmp(&out->upper, &upper) < 0) {
+                fprintf(stderr, "ATAN_REDUCTION_FAIL bits=%u input=%u status=%d\n", (unsigned)bits,
+                        i, s);
+                return 1;
+            }
+            ++checks;
+        }
+    const struct {
+        const char *expression;
+        int proved;
+    } domains[] = {
+        {"cos(x)+exp(-x*x)", 1},
+        {"1/(1+x*x)", 1},
+        {"log(1+x^2)", 1},
+        {"sqrt(x*x)", 1},
+        {"1/cosh(x)^4", 1},
+        {"(2+x*x)^sin(x)", 1},
+        {"1/(x*x)", 0},
+        {"1/(x*x-1)", 0},
+        {"log(-1)", 0},
+        {"0*log(-1)", 0},
+        {"log(x)-log(x)", 0},
+        {"0/x", 0},
+        {"sqrt(-x*x)", 0},
+        {"(x*x)^(-1)", 0},
+        {"sin(1/x)", 0},
+        {"sin(x)/(x*x+0e100)", 0},
+        {"sin(x)/(x*x+1e-100)", 1},
+    };
+    for (unsigned i = 0; i < sizeof(domains) / sizeof(*domains); ++i) {
+        xc_expression *e = xc_expression_create(&context, domains[i].expression, NULL);
+        if (!e || !!e->nodes[e->count - 1].real_signs != domains[i].proved) {
+            fprintf(stderr, "DOMAIN_PROOF_FAIL %s\n", domains[i].expression);
+            return 1;
+        }
+        xc_expression_destroy(e);
+        ++checks;
+    }
     for (unsigned p = 0; p < sizeof(precisions) / sizeof(*precisions); ++p) {
         limb_t bits = precisions[p];
         xi_precision arithmetic = {&context, bits};

@@ -32,7 +32,14 @@ int main(void) {
                                         "(1+x*x)^0.5",
                                         "(1+x*x)^(-2)",
                                         "(1+x*x)^0",
-                                        "(1+x*x)^1"};
+                                        "(1+x*x)^1",
+                                        "atan(x)",
+                                        "atan(1000*x)",
+                                        "atan(x/1000)",
+                                        "tanh(x)",
+                                        "sech(x)",
+                                        "tanh(x/1000000)",
+                                        "sech(1000*x)"};
     const limb_t precisions[] = {64, 128, 512};
     xc_mp_context context;
     xc_mp_init(&context);

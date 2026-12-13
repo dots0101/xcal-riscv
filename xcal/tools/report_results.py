@@ -34,9 +34,9 @@ def tables(read):
     }
     for name, count in (
         ("public-iss", 504),
-        ("analytic-iss", 232),
+        ("analytic-iss", 244),
         ("public-t4", 189),
-        ("analytic-t4", 58),
+        ("analytic-t4", 61),
     ):
         assert reports[name]["complete"] and len(reports[name]["records"]) == count
         assert all(r["valid"] for r in reports[name]["records"])
