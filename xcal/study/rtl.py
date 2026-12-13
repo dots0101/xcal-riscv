@@ -2,8 +2,11 @@
 
 from area import root, out as model, sha
 from cases import task, arb_bounds, F
-from pathlib import Path
-import json, os, subprocess as sp, shutil, concurrent.futures as cf
+import concurrent.futures as cf
+import json
+import os
+import shutil
+import subprocess as sp
 
 if not __debug__:
     raise SystemExit("Run with assertions enabled")

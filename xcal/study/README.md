@@ -1,43 +1,50 @@
 # Reproducing the calculus study
 
-Run from the repository's `xcal/` directory. Use Python 3.11 or later
-without `-O`. The archived check uses only the standard library. It runs
-pinned Python audit code, never an archived RISC-V or simulator executable.
-Allow space for a temporary copy of the original release and several
-thousand short records.
+## Check the published results
+
+From `xcal/` run these commands with Python 3.11 or later and assertions
+enabled. Both use only the standard library.
 
 ```sh
 python study/test_verify.py
 python tools/check_calculus.py
-# Faster check of just the current measurements
-python tools/check_calculus.py --current
 ```
 
-The full check extracts the [original source snapshot](baseline.zip) of
-f98339e, adds the four unchanged archives in `results/release` and runs
-that revision's original audit. It then checks six intermediate experiments
-in `history/`. Their reports describe older versions. Finally it verifies
-the digest of [measurements.zip](measurements.zip), checks the
-[source manifest](sources.json) and individual records, regenerates the
-constant table with rational bounds and recomputes seven CSV files in
-memory. A byte difference fails the audit. `--write` regenerates those
-CSV files from an existing archive. The checker recomputes rational
-width and containment tests, heat error bounds and the pi estimate. It
-compares the host and RV32 numerical fields, checks rejection statuses,
-and cross-checks RTL and solver summaries against raw logs and outputs.
-The checker consumes saved reference bounds. Regenerating the independent
-oracles requires the fresh execution steps below. The separate 48-case
-reflection stress test runs on freshly built host executables in CI.
+The first command tests the checker with deliberately inconsistent records.
+The second verifies the Borwein table, unpacks [measurements.zip](measurements.zip)
+in a temporary directory, checks the [source hashes](sources.json)
+and compares seven regenerated tables to the files in `docs/`.
+It reads the saved measurements and reference intervals as data. It also
+reconstructs the elementary constants and sparse residuals using rational
+arithmetic. A successful run ends with `XCAL_MEASUREMENTS_VERIFIED`.
 
-## Fresh execution
+| File | Responsibility |
+|---|---|
+| [contracts.py](contracts.py) | Numerics, rejection codes, heat error bounds and host/guest agreement |
+| [verify.py](verify.py) | Processor counters, image comparisons, per-input ratios and CSV output |
+| [controls.py](controls.py) | Shared inputs for simulation and reference methods |
+| [package.py](package.py) | Measurement files, image hashes and source manifest |
 
-See [toolchains and source pins](../../docs/REPRODUCE.md) for building
-rv32emu, FLINT and the Chisel T4. Keep the original archives available.
-The current study starts from their emitted SystemVerilog, checks the XACC
-body against the source and generates the five area controls. It uses the
-original public headers, oracle intervals, baseline binaries and corpus.
-The target driver handles the actual integration. The oracle and harness
-do not supply answers to the guest.
+## Prepare a fresh run
+
+Regenerating the references runs numerical oracles and simulators. See
+the [build guide](../../docs/REPRODUCE.md) for the toolchains.
+[controls.zip](../data/controls.zip) contains six fixed inputs shared
+by the scripts. Two emitted T4 designs define the software and XACC
+cores. Two guest headers, one public results file and an RV32IM library
+provide the comparison inputs. The guest receives the integrand and
+its parameters. The host keeps the reference intervals.
+
+To check the six inputs against their original bytes in a full Git
+clone, run `python study/controls.py`. The interpreter measurements
+require the same instrumented rv32emu executable used for the public
+control. Its SHA-256 is
+`06516e9a059035d405dc97dd557c73ac7620eb5e4fb8fb3237382c3a618448f1`.
+On Windows, `python study/controls.py --extract-runner` also writes
+that MSYS2 executable to `build/controls/xcal-rv32.exe` from the
+pinned Git revision. Set `ISS` to its absolute path. A different
+runner requires a new [public control](../tools/benchmark_public.py)
+before combining instruction counts.
 
 The reference host used Windows, UCRT64 GCC, CMake, Ninja, xPack
 riscv-none-elf-gcc 15.2.0, Verilator, Yosys with Slang and nextpnr-ecp5.
@@ -52,27 +59,19 @@ python -m pip install -r requirements-test.txt
 python study/build.py
 python study/host.py
 python tools/test_reflection.py --exe build/candidate/host/xcal
+python tests/test_examples.py --exe build/candidate/host/xcal
 python tools/test_install.py --library-build build/candidate/host
 python tools/gauss_tables.py
 python tools/generate_constants.py --check
 python tools/test_calculus.py --runner "$ISS" --exe build/candidate/iss/xcal.elf --output build/candidate/iss-test.json
 ```
 
-`ISS` is the instrumented rv32emu runner. The public comparator uses the
-exact release runner with SHA-256
-`06516e9a059035d405dc97dd557c73ac7620eb5e4fb8fb3237382c3a618448f1`.
-Its Windows MSYS2 build is in `results/release/applications.zip` under
-`build/release/ecosystem-runner/xcal-rv32.exe`. A different host build
-changes that digest. To collect a separate study with a different runner,
-regenerate its public control first. The supplied scripts deliberately
-reject mixing those counts.
-
 `FLINT_PREFIX` contains the cross-built static archives of FLINT 3.6.0,
 MPFR 4.2.2 and GMP 6.3.0 and corresponding headers. `MATRICES` points to
 the directory containing `bcsstk01.tar.gz` and `bcsstk04.tar.gz` from
 [HB/bcsstk01](https://sparse.tamu.edu/HB/bcsstk01) and
 [HB/bcsstk04](https://sparse.tamu.edu/HB/bcsstk04). The sparse script
-verifies the decompressed Matrix Market hashes. It now loads the same
+verifies the decompressed Matrix Market hashes. It loads the same
 fresh software and custom1 binaries as the CLI cycle tests. The checker
 compares each recorded ELF digest to the corresponding archived CLI file.
 
@@ -102,7 +101,7 @@ timing. Keep the results of independent machines separate.
 
 ```sh
 python study/package.py
-python tools/check_calculus.py --current --write
+python tools/check_calculus.py --write
 python tools/check_calculus.py
 ```
 
@@ -112,7 +111,7 @@ python tools/check_calculus.py
 |---|---|
 | `mpfr` | `xcal` and `genz` use standard T4. The latter uses 48 guard bits. `gN` selects another MPFR guard. Exit 6 rejects the requested width. |
 | `small` | MinSizeRel and LTO. `b_i` denotes Genz precision and index. `mixed-i` denotes a 128-bit mixed expression. |
-| `public` | `x` denotes Xcal and `a` denotes the analytic FLINT client. Filenames encode index, bits, calls and extra bits. General FLINT receipts live in the original performance archive. |
+| `public` | `x` denotes Xcal and `a` denotes the analytic FLINT client. Filenames encode index, bits, calls and extra bits. The general FLINT results are in `public.json` inside the control archive. |
 | `mixed` | `s`, `o`, `f` and `t` denote software, previous library, FLINT and FLINT with ROM rules. `r` and `h` denote standard and extended T4. |
 | `rtl` | `soft`, `imac` and `auto` are three distinct CPU configurations. `boundary.log` records the native product test exit and counters. |
 | `layers` | `S0` and `H0` use control methods, `S1` and `H1` use optimized methods. The selector changes one byte per CPU. |

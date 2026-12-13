@@ -19,10 +19,9 @@ the repository's MIT license does not replace third-party terms.
 [`build_calculus_competitor.sh`](../tools/build_calculus_competitor.sh)
 downloads and verifies each original source archive, then builds the static
 libraries. [`benchmark_public.py`](../tools/benchmark_public.py) and
-[`benchmark_analytic.py`](../tools/benchmark_analytic.py) link the published
+[`study/public.py`](../study/public.py) link the published
 [general](../tests/benchmark_public.c) and
 [analytic](../tests/benchmark_public_analytic.c) clients, target runtime and
-fail-fast stubs for unused LLL functions. Each build receipt records the
-actual link command and library hashes. These sources and commands can rebuild
-the executables with modified dependency libraries; there is no signing or
-installation restriction on replacement executables.
+fail-fast stubs for unused LLL functions. To relink with a different build of the libraries, pass its installation
+prefix to the [public benchmark](../study/README.md). Replacement executables
+can be installed and run without signatures.

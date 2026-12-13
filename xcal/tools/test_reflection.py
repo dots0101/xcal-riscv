@@ -18,18 +18,19 @@ def check(exe, bits, a, shift, parameters):
 
     def direct(z, analytic):
         # Meromorphic, with poles excluded by interval division.
-        return (m*z+n)*z.sin()/(p+q*z.cos()**2)
+        return (m * z + n) * z.sin() / (p + q * z.cos() ** 2)
 
     oracle = acb.integral(direct, arb(a), arb(b), use_heap=True)
     assert oracle.imag.contains(0) and oracle.real.rel_accuracy_bits() > bits + 64
-    left, right = (Fraction(str(bound.fmpq())) for bound in
-                   (oracle.real.lower(), oracle.real.upper()))
+    left, right = (
+        Fraction(str(bound.fmpq())) for bound in (oracle.real.lower(), oracle.real.upper())
+    )
     command = [str(exe), "integrate", expr, a, b, str(bits), "--both"]
     result = json.loads(subprocess.check_output(command, text=True, timeout=60))
     lo, hi = Fraction(result["lower"]), Fraction(result["upper"])
     assert result["guarantee"] == "enclosure" and result["accuracy_goal"] == "both"
     assert result["precision_bits"] == bits and lo <= left <= right <= hi, command
-    assert lo * hi > 0 and (hi-lo) * (1 << bits) <= min(1, abs(lo), abs(hi)), command
+    assert lo * hi > 0 and (hi - lo) * (1 << bits) <= min(1, abs(lo), abs(hi)), command
     return result["panels"] == 0
 
 

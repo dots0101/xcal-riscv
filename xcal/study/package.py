@@ -1,7 +1,10 @@
 """Build a portable evidence archive from completed measurements. Run from xcal/."""
 
 from pathlib import Path
-import zipfile, json, shutil, hashlib
+import hashlib
+import json
+import shutil
+import zipfile
 from area import root, out, sha
 
 d = root / "build/candidate"
@@ -17,6 +20,10 @@ def package():
         # are omitted to avoid duplicating millions of per-net pin names.
         raw = json.loads(r.read_bytes())
         p.write_text(json.dumps({k: raw[k] for k in ("fmax", "utilization")}, indent=1))
+    # Sparse runs share the CLI executables. Refuse to archive mismatched runs.
+    for mode in ("software", "scan", "exact", "xacc"):
+        binary = "soft.elf" if mode == "software" else "auto.elf"
+        assert sha(d / "sparse" / (mode + ".elf")) == sha(d / "rtl" / binary)
     files = [
         d / "iss/xcal.elf",
         d / "area.json",
@@ -66,7 +73,10 @@ def package():
     ]
     sources += [
         root / "CMakeLists.txt",
+        root / "Makefile",
         root / "data/public_calculus.json",
+        root / "data/controls.zip",
+        root / "data/reference/binary64_applications.json",
         root / "data/quadpack.json",
         root / "data/gauss_rules.json",
         root / "requirements-test.txt",
@@ -76,13 +86,10 @@ def package():
         return f.relative_to(parent).as_posix()
 
     receipts = {key(f, root): sha(f) for f in sorted(sources)}
-    (here / "sources.json").write_text(
-        json.dumps(receipts, indent=1) + "\n", newline="\n"
-    )
+    (here / "sources.json").write_text(json.dumps(receipts, indent=1) + "\n", newline="\n")
     name = here / "measurements.zip"
-    with zipfile.ZipFile(
-        name, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=7
-    ) as z:
+    with zipfile.ZipFile(name, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=7) as z:
+
         def store(name, payload):
             # A second packaging of the same measurements must give the same SHA.
             entry = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))

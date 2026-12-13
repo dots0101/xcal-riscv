@@ -1,7 +1,8 @@
 """Run from xcal. Build the native tests and four bare-metal configurations."""
 
 from pathlib import Path
-import concurrent.futures as cf, subprocess as sp, os
+import concurrent.futures as cf
+import subprocess as sp
 
 base = Path("build/candidate")
 

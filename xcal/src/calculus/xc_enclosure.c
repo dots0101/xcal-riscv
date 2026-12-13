@@ -828,7 +828,8 @@ int xc_root_enclosed(xc_mp_context *context, xi *result, xc_taylor_function f, v
     }
     /* Newton or bisection can finish on the last allowed update. */
     if (!s && iteration == limit)
-        s = xi_narrow_enough(&domain, bits, p) ? xi_set(result, &domain) : (int)XC_MP_NO_CONVERGENCE;
+        s = xi_narrow_enough(&domain, bits, p) ? xi_set(result, &domain)
+                                               : (int)XC_MP_NO_CONVERGENCE;
     work->panels = iteration;
     work->order = 1;
 finished:

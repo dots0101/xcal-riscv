@@ -52,10 +52,13 @@ jobs:
           cmake -S xcal -B xcal/build/ci -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON
           cmake --build xcal/build/ci --parallel 4
           ctest --test-dir xcal/build/ci --verbose
-      - name: Check vector calculus and the shared sparse solver
+      - name: Check binary64 math, derivatives, vectors and sparse systems
         run: |
           ${{ matrix.compiler }} -shared -Wl,--whole-archive xcal/build/ci/libxcal.a -Wl,--no-whole-archive -lm -o xcal/build/ci/libxcal-test.so
+          /tmp/xcal-oracles/bin/python xcal/tests/test_math.py --library xcal/build/ci/libxcal-test.so
+          CC=${{ matrix.compiler }} /tmp/xcal-oracles/bin/python xcal/tests/test_dual.py --library xcal/build/ci/libxcal.a
           /tmp/xcal-oracles/bin/python xcal/tests/test_vector.py --library xcal/build/ci/libxcal-test.so
+          /tmp/xcal-oracles/bin/python xcal/tests/test_highprec.py
       - name: Check AVX2 host compatibility with the 32-bit limb ABI
         run: |
           cmake -S xcal -B xcal/build/avx2 -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.compiler }} -DXCAL_BUILD_TESTS=ON -DCMAKE_C_FLAGS="-mavx2 -mfma"
@@ -69,6 +72,13 @@ jobs:
         run: |
           /tmp/xcal-oracles/bin/python tools/test_calculus.py --exe build/ci/xcal --output build/ci/calculus-results.json
           /tmp/xcal-oracles/bin/python tools/test_reflection.py --exe build/ci/xcal
+      - name: Check the command guide and both Borwein sequences
+        working-directory: xcal
+        run: |
+          python3 tests/test_examples.py --exe build/ci/xcal
+          python3 examples/borwein.py --exe build/ci/xcal --csv build/ci/borwein.csv
+          /tmp/xcal-oracles/bin/python tests/test_borwein.py --exe build/ci/xcal --csv build/ci/borwein.csv
+          diff -u ../docs/BORWEIN.csv build/ci/borwein.csv
       - name: Check the coupled calculus and sparse-solver pipeline
         working-directory: xcal
         run: /tmp/xcal-oracles/bin/python tools/test_heat_pipeline.py --exe build/ci/heat-pipeline --output build/ci/heat-results.json

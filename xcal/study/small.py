@@ -1,7 +1,13 @@
 """Build a size-optimized standard T4 client under a hard 1 MiB limit."""
 
 from pathlib import Path
-import subprocess as sp, os, sys, json, zipfile, hashlib, re, concurrent.futures as cf
+from controls import public_control, read_control
+import concurrent.futures as cf
+import json
+import os
+import re
+import subprocess as sp
+import sys
 from fractions import Fraction as F
 
 d = Path("build/candidate/small").resolve()
@@ -27,9 +33,8 @@ sp.run(["cmake", "--build", size, "--parallel", "5", "--target", "xcal"], check=
 src = Path.cwd()
 model = Path(sys.argv[1]).resolve() / "model"
 inc = Path(sys.argv[2]).resolve()
-z = zipfile.ZipFile("results/release/performance.zip")
-q = zipfile.ZipFile("results/release/calculus.zip")
-ref = json.loads(z.read("build/final/public-iss/results.json"))["references"]
+
+ref = public_control()["references"]
 
 
 def put(n, s):
@@ -62,7 +67,7 @@ change(
 change("integrations/rv32emu/syscalls.c", [("48u * 1024u * 1024u", "0x000d0000u")])
 (d / "libxcal.a").write_bytes((size / "libxcal.a").read_bytes())
 (d / "public_cases.h").write_bytes(
-    z.read("build/final/public-t4/software/public_cases.h")
+    read_control("public_cases.h")
 )
 
 

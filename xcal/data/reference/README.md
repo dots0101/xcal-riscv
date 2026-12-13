@@ -1,10 +1,9 @@
 # Binary64 application reference
 
-`binary64_applications.json` records software-exact outputs for eight complete
-binary64 applications. The current installed library is replayed through the
-official RISC-V/AXI integration and compared with these full-output hashes.
-The reference is development evidence; target applications do not load it.
-
-Current MyCPU, RTL, physical-design and numerical evidence is packaged under
-`results/release/`. `tools/check_calculus.py` checks its source bindings and
-independently recomputes numerical certificates.
+[binary64_applications.json](binary64_applications.json) contains one
+SHA-256 digest per software-exact output of the eight application cases
+in [refine_bench.c](../../examples/refine_bench.c). The
+[rv32emu test](../../tools/test_ecosystem.py) checks the complete output
+bytes against these digests on the host. The target receives no reference
+values. The [experiment guide](../../study/README.md) describes the
+separate numerical and processor measurements.

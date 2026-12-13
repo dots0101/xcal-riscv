@@ -16,7 +16,7 @@ enum {
     EX_CBRT,
     EX_SINC,
     EX_EXPREL,
-    EX_ERF,       /* Private Gaussian primitive; evaluated at endpoints only. */
+    EX_ERF,        /* Private Gaussian primitive; evaluated at endpoints only. */
     EX_XLOG_POWER, /* Continuous endpoint value x*log(x)^n, n a positive integer. */
     EX_EXP_MOMENT  /* Primitive of x^n*exp(x), n a nonnegative integer. */
 };

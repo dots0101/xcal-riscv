@@ -2,7 +2,8 @@
 
 from area import root, source, out, run
 from pathlib import Path
-import concurrent.futures as cf, os
+import concurrent.futures as cf
+import os
 
 
 def build(name):

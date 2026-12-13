@@ -1,7 +1,10 @@
 """Rebuild from the xcal directory of this revision and run selected pairs."""
 
 from pathlib import Path
-import sys, os, json, zipfile, subprocess as sp, re
+import json
+import os
+import re
+import subprocess as sp
 from concurrent.futures import ThreadPoolExecutor
 
 d = Path("build/candidate/layers").resolve()

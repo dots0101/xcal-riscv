@@ -523,7 +523,7 @@ int xi_exp_moment(xi *r, const xi *x, const xi *power, xi_precision p) {
         s = exp_moment_point(&lower, &x->lower, (unsigned)n, p);
     if (!s)
         s = bf_cmp(&x->lower, &x->upper) ? exp_moment_point(&upper, &x->upper, (unsigned)n, p)
-                                       : xi_set(&upper, &lower);
+                                         : xi_set(&upper, &lower);
     /* F_n'=x^n*exp(x): increasing for even n; for odd n, decreasing
      * below zero and increasing above it. Zero is the only interior minimum. */
     if (!s && (n & 1) && xi_zero_in(x)) {
@@ -532,8 +532,8 @@ int xi_exp_moment(xi *r, const xi *x, const xi *power, xi_precision p) {
             s = exp_moment_point(&zero, &zero.lower, (unsigned)n, p);
         if (!s)
             s = bf_set(&r->lower, &zero.lower) |
-                bf_set(&r->upper, bf_cmp(&lower.upper, &upper.upper) > 0 ? &lower.upper
-                                                                       : &upper.upper);
+                bf_set(&r->upper,
+                       bf_cmp(&lower.upper, &upper.upper) > 0 ? &lower.upper : &upper.upper);
     } else if (!s) {
         int decreasing = (n & 1) && x->upper.sign;
         s = bf_set(&r->lower, decreasing ? &upper.lower : &lower.lower) |

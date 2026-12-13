@@ -1,7 +1,13 @@
 """Extra paired T4 tests. See study/README.md for inputs and execution."""
 
 from pathlib import Path
-import sys, hashlib, re, subprocess, json, concurrent.futures, tarfile
+import concurrent.futures
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import tarfile
 from area import root as src, out as models
 
 data = Path(sys.argv[1]).resolve()

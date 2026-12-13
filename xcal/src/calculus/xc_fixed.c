@@ -101,8 +101,8 @@ static int fixed_series(xi *result, const xi *q, xi_precision p, int exponential
         return XI_ANALYTIC_UNSUPPORTED;
     if (bf_is_zero(&q->upper))
         return xi_integer(result, exponential);
-    unsigned contraction = (exponential ? 1 : 2) *
-                           (q->upper.expn < -(slimb_t)bits ? bits : (unsigned)-q->upper.expn);
+    unsigned contraction =
+        (exponential ? 1 : 2) * (q->upper.expn < -(slimb_t)bits ? bits : (unsigned)-q->upper.expn);
     unsigned terms = (bits + contraction - 1) / contraction;
     if (exponential) {
         unsigned tail_bits = 0;
@@ -209,6 +209,4 @@ int xi_atan_series(xi *result, const xi *q, xi_precision p) {
     return fixed_series(result, q, p, 0);
 }
 
-int xi_exp_series(xi *result, const xi *q, xi_precision p) {
-    return fixed_series(result, q, p, 1);
-}
+int xi_exp_series(xi *result, const xi *q, xi_precision p) { return fixed_series(result, q, p, 1); }

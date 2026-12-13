@@ -1,7 +1,9 @@
 """Native checks against independent high-precision references."""
 
 from pathlib import Path
-import subprocess as sp, sys, os
+import os
+import subprocess as sp
+import sys
 
 d = Path("build/candidate")
 suffix = ".exe" if os.name == "nt" else ""

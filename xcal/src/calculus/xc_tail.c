@@ -2,8 +2,7 @@
  * Structural absolute-integrability certificates. Bounds hold over an entire
  * unbounded interval; sampled decay is never treated as a tail proof.
  */
-#include "xc_expression_internal.h"
-#include "xc_interval_internal.h"
+#include "xc_integration_internal.h"
 #include <stdlib.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -1725,14 +1724,6 @@ static int find_tail(xi *radius, xi *bound, const bf_t *minimum, limb_t bits, ta
     bf_delete(&decay);
     return s;
 }
-static void add_work(xc_enclosure_work *total, const xc_enclosure_work *part) {
-    total->panels += part->panels;
-    total->evaluations += part->evaluations;
-    if (total->working_bits < part->working_bits)
-        total->working_bits = part->working_bits;
-    if (total->order < part->order)
-        total->order = part->order;
-}
 static int reduce_weight(int *numerator, unsigned *denominator) {
     if (!*denominator)
         return 0;
@@ -1802,12 +1793,12 @@ int xc_expression_integrate_weighted_enclosed(xc_mp_context *context, xi *result
          * Keep the bounded fast path above, and prove any remaining improper
          * endpoint instead of treating it as a regular Taylor panel. */
         if (s && !(s & BF_ST_MEM_ERROR) && mapped && !logarithmic_endpoint) {
-            add_work(work, &piece);
+            xc_add_work(work, &piece);
             piece = (xc_enclosure_work){0};
             s = xc_expression_integrate_enclosed(context, &part, mapped, &a, &b, bits + 4, capacity,
                                                  &piece);
         }
-        add_work(work, &piece);
+        xc_add_work(work, &piece);
         if (p.bits < piece.working_bits)
             p.bits = piece.working_bits;
         if (!s)
@@ -2073,89 +2064,6 @@ static int carrier_moment(xi *result, tail_context c, const xi *length, limb_t b
     return s ? s : accepted ? 0 : (int)XC_MP_NO_TAIL_BOUND;
 }
 
-/* For g=sin(x) H(cos(x)) and H even, g(pi-x)=g(x). An affine L
- * satisfies L(x)+L(pi-x)=2L(pi/2). Thus the moment over [a,pi-a]
- * equals 2L(pi/2) times the integral of H from 0 to cos(a).
- * An interval enclosing pi is never an exact endpoint identity. Enclose
- * the signed integral on the remaining sliver by length times range. */
-static int trig_piece(xi *result, xc_expression *expression, const xi *a, const xi *b,
-                      limb_t bits, size_t capacity, xi_precision p, xc_enclosure_work *work) {
-    xc_expression *h, *weight;
-    int op = xc_expression_trig_kernel(expression, &h, &weight);
-    if (op < 0)
-        return XI_ANALYTIC_UNSUPPORTED;
-    xi lo, hi, pi, mirror, domain, delta, correction, scale, u, v;
-    xi *all[] = {&lo, &hi, &pi, &mirror, &domain, &delta, &correction, &scale, &u, &v};
-    for (unsigned i = 0; i < sizeof(all)/sizeof(*all); ++i)
-        xc_mp_interval_init(p.context, all[i]);
-    int cosine = op == XCMP_SIN;
-    int s = 0;
-    if (weight) {
-        s = (bf_const_pi(&pi.lower, p.bits, BF_RNDD) |
-             bf_const_pi(&pi.upper, p.bits, BF_RNDU)) & ~BF_ST_INEXACT;
-        if (!s)
-            s = xi_sub(&mirror, &pi, a, p);
-        if (!s)
-            s = xi_sub(&delta, b, &mirror, p);
-        /* This cutoff only avoids expensive, unpromising trials. */
-        if (!s && (delta.lower.expn > -(slimb_t)(bits / 4) ||
-                   delta.upper.expn > -(slimb_t)(bits / 4)))
-            s = XI_ANALYTIC_UNSUPPORTED;
-        if (!s)
-            s = bf_set(&domain.lower, bf_cmp(&mirror.lower, &b->lower) < 0 ? &mirror.lower : &b->lower) |
-                bf_set(&domain.upper, bf_cmp(&mirror.upper, &b->upper) > 0 ? &mirror.upper : &b->upper);
-        if (!s) {
-            s = xc_expression_taylor(p.context, &u, &domain, 0, p.bits, expression);
-            ++work->evaluations;
-        }
-        if (!s)
-            s = xi_mul(&correction, &delta, &u, p);
-        if (!s)
-            s = xi_scale(&u, &pi, 1, 2, p);
-        if (!s) {
-            s = xc_expression_taylor(p.context, &v, &u, 0, p.bits, weight);
-            ++work->evaluations;
-        }
-        if (!s)
-            s = xi_scale(&scale, &v, 2, 1, p);
-        if (!s)
-            s = xi_integer(&lo, 0);
-    } else {
-        s = xi_sin_cos(&lo, cosine ? b : a, cosine, p);
-    }
-    if (!s)
-        s = xi_sin_cos(&hi, cosine ? a : b, cosine, p);
-    xc_expression *primitive = s ? NULL : xc_expression_primitive(h);
-    if (!s && primitive) {
-        s = xc_expression_taylor(p.context, &u, &lo, 0, p.bits, primitive);
-        ++work->evaluations;
-        if (!s) {
-            s = xc_expression_taylor(p.context, &v, &hi, 0, p.bits, primitive);
-            ++work->evaluations;
-        }
-        if (!s)
-            s = xi_sub(result, &v, &u, p);
-    } else if (!s && h->nodes[h->count - 1].degree >= 0) {
-        xc_enclosure_work part = {0};
-        s = xc_integrate_enclosed_bounds(p.context, result, xc_expression_taylor, h, &lo, &hi,
-                                         bits + 8, capacity, &part);
-        add_work(work, &part);
-    } else if (!s)
-        s = XI_ANALYTIC_UNSUPPORTED;
-    if (!s && weight) {
-        s = xi_mul(result, result, &scale, p);
-        if (!s)
-            s = xi_add(result, result, &correction, p);
-    }
-    if (!s && !xc_enclosure_meets_accuracy(p.context, result, bits))
-        s = XI_ANALYTIC_UNSUPPORTED;
-    for (unsigned i = 0; i < sizeof(all)/sizeof(*all); ++i)
-        xc_mp_interval_clear(all[i]);
-    xc_expression_destroy(weight);
-    xc_expression_destroy(h);
-    return s;
-}
-
 static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expression, const xi *a,
                         const xi *b, limb_t bits, size_t capacity, xc_enclosure_work *work) {
     xi_precision p = {context, bits + 96};
@@ -2197,7 +2105,7 @@ static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expre
         }
     }
     if (!s && !primitive) {
-        int candidate = trig_piece(result, expression, a, b, bits, capacity, p, work);
+        int candidate = xc_integrate_trig(result, expression, a, b, bits, capacity, p, work);
         if (!candidate || (candidate & BF_ST_MEM_ERROR)) {
             s = candidate;
             goto finished;
@@ -2226,7 +2134,7 @@ static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expre
             s = xc_expression_integrate_weighted_enclosed(context, result, regular, numerator[0],
                                                           denominator[0], numerator[1],
                                                           denominator[1], bits, capacity, &mapped);
-            add_work(work, &mapped);
+            xc_add_work(work, &mapped);
             xc_expression_destroy(regular);
             goto finished;
         }
@@ -2308,7 +2216,7 @@ static int finite_piece(xc_mp_context *context, xi *result, xc_expression *expre
         s = xi_integrate_bounds(context, result, xc_expression_taylor, expression, &left, &right,
                                 bits + (trim[0] || trim[1] ? 8 : 0), capacity, coordinate_bits,
                                 &part);
-    add_work(work, &part);
+    xc_add_work(work, &part);
     if (!s)
         s = xi_add(result, result, &tails, p);
 finished:
@@ -2374,7 +2282,7 @@ int xc_expression_integrate_enclosed(xc_mp_context *context, xi *result, xc_expr
                 s = xc_expression_integrate_enclosed(context, &range, expression, &zero, end,
                                                      parity ? 16 : bits + 2, capacity, &half);
                 context->accuracy = saved;
-                add_work(work, &half);
+                xc_add_work(work, &half);
             }
             if (!s)
                 s = parity ? xi_integer(result, 0)
@@ -2497,17 +2405,17 @@ int xc_expression_infinity_pv_enclosed(xc_mp_context *context, xi *result,
         if (!s)
             s = xc_expression_integrate_enclosed(context, &part, expression, &minus_one, &zero,
                                                  bits, capacity, &check);
-        add_work(&local, &check);
+        xc_add_work(&local, &check);
         if (!s)
             s = xc_expression_integrate_enclosed(context, &part, expression, &zero, &one, bits,
                                                  capacity, &check);
-        add_work(&local, &check);
+        xc_add_work(&local, &check);
     }
     if (!s)
         s = xc_expression_integrate_enclosed(context, result, pair, &zero, &infinity, bits,
                                              capacity, work);
     if (!s)
-        add_work(work, &local);
+        xc_add_work(work, &local);
     for (unsigned i = 0; i < 6; ++i)
         xc_mp_interval_clear(v[i]);
     xc_expression_destroy(pair);

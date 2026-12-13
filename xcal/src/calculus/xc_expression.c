@@ -854,7 +854,7 @@ static int gaussian_primitive(parser *p, const xc_expression *source, int root, 
  * dx=dz/v' and u=z*u'/v'. This reduces the whole family to one
  * exponential moment, without constructing n nested expression nodes. */
 static int exponential_moment_primitive(parser *p, const xc_expression *source, int power_root,
-                                       int exp_root, const int *map, const int *slope) {
+                                        int exp_root, const int *map, const int *slope) {
     const expression_node *exponential = source->nodes + exp_root;
     if (exponential->operation != XCMP_EXP || slope[exponential->left] < 0)
         return -1;
@@ -873,8 +873,7 @@ static int exponential_moment_primitive(parser *p, const xc_expression *source, 
     int factor = binary_node(p, XCMP_DIV, unary_node(p, XCMP_EXP, offset),
                              binary_node(p, XCMP_MUL, slope[base],
                                          binary_node(p, XCMP_POW, ratio, integer_node(p, n + 1))));
-    return binary_node(p, XCMP_MUL, factor,
-                       binary_node(p, EX_EXP_MOMENT, z, integer_node(p, n)));
+    return binary_node(p, XCMP_MUL, factor, binary_node(p, EX_EXP_MOMENT, z, integer_node(p, n)));
 }
 
 xc_expression *xc_expression_primitive(xc_expression *source) {
@@ -1213,15 +1212,14 @@ static int trig_factor(const xc_expression *e, int i, int *affine) {
         l = n->right;
         r = n->left;
     }
-    if (trig_leaf(e, l) != XCMP_SIN || e->nodes[r].degree != 1 ||
-        !e->nodes[r].real_signs)
+    if (trig_leaf(e, l) != XCMP_SIN || e->nodes[r].degree != 1 || !e->nodes[r].real_signs)
         return -1;
     *affine = r;
     return XCMP_SIN;
 }
 
 static xc_expression *substitute_trig(const xc_expression *source, int root, int trig,
-                                       int reciprocal) {
+                                      int reciprocal) {
     xc_expression *part = reachable_expression(source, root);
     if (!part)
         return NULL;

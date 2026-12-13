@@ -2,7 +2,10 @@
 
 from mixed import d, expr, valid
 from area import out, sha
-import json, sys, subprocess as sp, concurrent.futures as cf
+import concurrent.futures as cf
+import json
+import subprocess as sp
+import sys
 from pathlib import Path
 
 if not __debug__:

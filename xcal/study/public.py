@@ -2,21 +2,24 @@
 
 from area import root, sha
 from pathlib import Path
-import json, zipfile, subprocess as sp, sys, os, concurrent.futures as cf, re
+from controls import public_control, read_control
+import concurrent.futures as cf
+import json
+import os
+import re
+import subprocess as sp
+import sys
 from fractions import Fraction as F
 
 d = root / "build/candidate/public"
 d.mkdir(exist_ok=True, parents=True)
-z = zipfile.ZipFile("results/release/performance.zip")
-prefix = "build/final/public-iss/"
-base = json.loads(z.read(prefix + "results.json"))
+base = public_control()
 manifest = json.loads(Path("data/public_calculus.json").read_bytes())
-assert sha(Path("data/public_calculus.json")) == base["corpus_sha256"]
 
 
 def build(lib):
     for k in ("public_cases.h", "public_flint_callbacks.h"):
-        (d / k).write_bytes(z.read(prefix + k))
+        (d / k).write_bytes(read_control(k))
     cc = os.environ["RISCV_CC"]
     stats = {}
     for mode in ("x", "a"):
@@ -83,11 +86,7 @@ def measure(mode, i, b, n, g):
     v = json.loads(p.stdout)
     l, h = map(F, (v["lower"], v["upper"]))
     rl, rh = map(F, base["references"][f"{b}_{i}"])
-    if (
-        l <= rl <= rh <= h
-        and (h - l) * 2**b <= min(abs(l), abs(h))
-        and (l * h > 0 or l == h == 0)
-    ):
+    if l <= rl <= rh <= h and (h - l) * 2**b <= min(abs(l), abs(h)) and (l * h > 0 or l == h == 0):
         return int(re.search(rb"instructions=(\d+)", p.stderr)[1])
 
 

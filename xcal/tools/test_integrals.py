@@ -10,23 +10,14 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
 from pathlib import Path
-import re
 import subprocess
 import time
 
+from target_status import target_exit
 from test_public_modes import check
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://people.sc.fsu.edu/~jburkardt/c_src/test_int/test_int.c"
-
-
-def target_exit(returncode, stderr, runner):
-    if not runner:
-        return returncode
-    match = re.search(r"(?:CORE_RESULT|XCAL_RV32) exit=(\d+)", stderr)
-    if not match:
-        raise ValueError("Runner did not report the target exit status: " + stderr)
-    return int(match[1])
 
 
 def cases():

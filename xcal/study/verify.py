@@ -1,16 +1,23 @@
 """Recompute all comparative counts from the raw RV32 records and bounds."""
 
-from pathlib import Path
-import hashlib, json, re, sys, zipfile, csv, statistics as st
+import csv
+import hashlib
+import json
+import re
+import statistics as st
+import sys
 from fractions import Fraction as F
 from area import root, source, sha
 from mixed import expr
 
 if not __debug__:
     raise SystemExit("Assertions required")
+sys.path.insert(0, str(root))
 sys.path.insert(0, str(root / "tools"))
 from matrix_reference import exact, solution, bound_checks
-from generate_constants import generate, DESTINATION, atan_inverse
+from tools.generate_constants import generate, DESTINATION
+from contracts import check_bounds, suites
+from controls import public_control
 from benchmark_public import loaded_image
 
 
@@ -113,9 +120,7 @@ def mixed(d, write):
                 t["t4_soft"], a = run("r", 1)
                 t["t4_xacc"], h = run("h", 1)
                 assert (a["lower"], a["upper"]) == (h["lower"], h["upper"])
-                t["small_cycles"] = record(
-                    d / "small", f"mixed-{i}", b, ref[str(i)], "cycles"
-                )[0]
+                t["small_cycles"] = record(d / "small", f"mixed-{i}", b, ref[str(i)], "cycles")[0]
             section.append(t)
         rows += section
         for y, x in [
@@ -135,10 +140,7 @@ def mixed(d, write):
 def corpus(d, write):
     folder = d / "public"
     opts = read(root / "data/public_calculus.json")
-    frozen = {
-        (r["index"], r["bits"], r["method"], r["repeats"]): r
-        for r in standard["records"]
-    }
+    frozen = {(r["index"], r["bits"], r["method"], r["repeats"]): r for r in standard["records"]}
     rows = []
     for b in (128, 512):
         section = []
@@ -176,11 +178,7 @@ def corpus(d, write):
                     p = folder / (stem + ".out")
                     log = folder / (stem + ".log")
                     assert p.exists() and log.exists()
-                    if (
-                        p.stat().st_size
-                        and "exit=0 " in log.read_text()
-                        and good(read(p), b, ref)
-                    ):
+                    if p.stat().st_size and "exit=0 " in log.read_text() and good(read(p), b, ref):
                         choices.append((count(log)["instructions"], g))
                 a, g = min(choices)
                 aw = record(folder, f"a-{i}-{b}-3-{g}", b, ref)[0]
@@ -212,8 +210,8 @@ def corpus(d, write):
     report("COMPARISON", rows, write)
 
 
-with zipfile.ZipFile(root / "results/release/performance.zip") as z:
-    standard = json.loads(z.read("build/final/public-iss/results.json"))
+# One independent set of bounds for both standard T4 and RV32IM.
+standard = public_control()
 
 
 def paired(d, write):
@@ -371,132 +369,16 @@ def rtl(d, write):
         print("RTL", b, ratio([r for r in rows if r["bits"] == b], "soft", "auto"))
 
 
-def check_bounds(v, ref, bits, goal):
-    """Check the actual requested accuracy, including the zero exception."""
-    assert v["guarantee"] == "enclosure" and v["precision_bits"] == bits
-    assert v["accuracy_goal"] == goal and goal in ("mixed", "absolute", "relative", "both")
-    lo, hi = F(v["lower"]), F(v["upper"])
-    a, b = map(F, ref)
-    assert lo <= a <= b <= hi or (lo == hi and a <= lo <= b)
-    scale = F(1)
-    if goal in ("relative", "both"):
-        assert lo * hi > 0 or lo == hi == a == b == 0
-        scale = min(abs(lo), abs(hi), abs(a), abs(b))
-        if goal == "both":
-            scale = min(scale, 1)
-    elif goal == "mixed" and lo * hi > 0:
-        scale = min(1, abs(lo), abs(hi))
-    assert (hi - lo) * (1 << bits) <= scale
-
-
-def check_heat(t):
-    k = int(t["arguments"][0])
-    v = t["result"]
-    assert json.loads(t["stdout"]) == v
-    center = F(v["center_temperature"])
-    error = F(v["discrete_forward_error_upper"])
-    assert v["unknowns"] == (1 << k) - 1 and 0 <= error < F(1, 10**8)
-    assert center - error <= F(t["reference_lower"]) <= F(t["reference_upper"]) <= center + error
-
-
-def check_cli(t, iss):
-    args = t["arguments"]
-    if t.get("rejected"):
-        usage = args[1] in ("unknown(x)", "x+") or any(a.startswith("--") for a in args)
-        expected = 2 if usage else 4
-        assert t["returncode"] == expected and t["stderr"].strip() and "result" not in t
-        if iss:
-            assert f"XCAL_RV32 exit={expected} " in t["stderr"]
-        return "rejected"
-    v = t["result"]
-    if "--estimate" in args:
-        assert args == ["eval", "pi", "0", "128", "--estimate"]
-        assert v["guarantee"] == "estimate" and v["precision_bits"] == 128
-        a, b = atan_inverse(5)
-        c, d = atan_inverse(239)
-        assert max(abs(F(v["value"]) - z) for z in (16*a-4*d, 16*b-4*c)) < F(1, 2**125)
-        return "estimate"
-    if iss:
-        assert "XCAL_RV32 exit=0 " in t["stderr"]
-    goal = args[-1][2:] if args[-1].startswith("--") else "mixed"
-    bits = args[-2 if goal != "mixed" else -1]
-    if args[0] == "differentiate" and len(args) - (goal != "mixed") == 5:
-        bits = args[3]
-    check_bounds(v, (t["reference_lower"], t["reference_upper"]), int(bits), goal)
-    return "enclosure"
-
-
-def suites(d):
-    from collections import Counter
-
-    host = read(d / "calculus.json")
-    for file, n, key in [
-        ("calculus", 461, "results"),
-        ("iss-test", 461, "results"),
-        ("roots", 154, "cases"),
-        ("public_modes", 86, "results"),
-        ("integrals", 97, "cases"),
-        ("heat_pipeline", 6, "records"),
-    ]:
-        data = read(d / (file + ".json"))
-        records = data[key]
-        assert data["passed"] and len(records) == n, (file, n)
-        for k, h in data.get("sources", {}).items():
-            assert sha(root / k) == h, k
-        if file == "heat_pipeline":
-            for t in records:
-                check_heat(t)
-            continue
-        if file == "public_modes":
-            assert data["corpus_sha256"] == sha(root / "data/quadpack.json")
-            assert data["executable_sha256"] == host["executable_sha256"]
-            for t in records:
-                assert json.loads(t["stdout"]) == t["result"]
-                check_bounds(t["result"], (t["reference_lower"], t["reference_upper"]), t["bits"], "both")
-            continue
-        if file in ("roots", "integrals"):
-            assert host["executable_sha256"] in data["programs"].values()
-            for t in records:
-                assert t["passed"] and t["exit_code"] == 0
-                goal = t["command"][-1][2:] if file == "roots" else "both"
-                check_bounds(t["result"], t["reference"], t["bits"], goal)
-            if file == "integrals":
-                controls = data["negative_controls"]
-                assert len(controls) == 6
-                for t in controls:
-                    assert t["rejected"] and t["exit_code"] == t["host_exit_code"] == 4
-                    assert t["stderr"].strip() and "result" not in t
-            continue
-        iss = file == "iss-test"
-        if iss:
-            assert data["runner_sha256"] == standard["runner_sha256"]
-            assert data["executable_sha256"] == sha(d / "iss/xcal.elf")
-            # Timing and simulator diagnostics are deliberately platform specific.
-            for actual, native in zip(records, host[key]):
-                for field in ("arguments", "result", "reference_lower", "reference_upper", "returncode"):
-                    assert actual.get(field) == native.get(field), (field, actual["arguments"])
-        assert len({tuple(t["arguments"]) for t in records}) == n
-        assert Counter(check_cli(t, iss) for t in records) == {
-            "enclosure": 434, "rejected": 26, "estimate": 1
-        }
-    print(
-        "CHECKED 2 x (434 enclosures + 26 rejections + 1 estimate), 154 roots, "
-        "97 integrals + 6 rejections, 86 public modes and 6 heat pipelines"
-    )
-
-
 def audit(d, write=False):
     assert DESTINATION.read_bytes() == generate()
-    suites(d)
+    suites(d, standard)
     manifest = read(d / "manifest.json")
     files = {p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file()}
     assert files == set(manifest) | {"manifest.json", "sources.json"}
     assert not {"manifest.json", "sources.json"}.intersection(manifest)
     for item, meta in manifest.items():
         assert sha(d / item) == meta, item
-    for file, ref in zip(
-        ["mpfr/xcal.elf", "mpfr/genz.elf"], read(d / "mpfr/sizes.json")
-    ):
+    for file, ref in zip(["mpfr/xcal.elf", "mpfr/genz.elf"], read(d / "mpfr/sizes.json")):
         seg = loaded_image((d / file).read_bytes())[2]
         assert [sum(len(r[-1]) for r in seg), sum(r[2] for r in seg)] == ref
     for folder in ["layers", "rtl"]:
@@ -509,15 +391,7 @@ def audit(d, write=False):
             assert fast[:2] == slow[:2]
             assert [a[:-1] for a in fast[2]] == [a[:-1] for a in slow[2]]
             x, y = [b"".join(a[-1] for a in f[2]) for f in [slow, fast]]
-            assert len(x) == len(y) and [(i, j) for i, j in zip(x, y) if i != j] == [
-                (n, 4)
-            ]
+            assert len(x) == len(y) and [(i, j) for i, j in zip(x, y) if i != j] == [(n, 4)]
     for f in [rtl, physical, paired, mixed, corpus]:
         f(d, write)
-    print("XCAL_CANDIDATE_VERIFIED", flush=True)
-
-
-if __name__ == "__main__":
-    # The canonical entry point also unpacks and validates the manifests.
-    import runpy
-    runpy.run_path(str(root / "tools/check_calculus.py"), run_name="__main__")
+    print("XCAL_MEASUREMENTS_VERIFIED", flush=True)

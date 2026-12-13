@@ -12,6 +12,10 @@ build:
 test: build
 	ctest --test-dir build/library-host --output-on-failure
 	$(PYTHON) tools/test_calculus.py
+	$(PYTHON) tools/test_reflection.py --exe build/library-host/xcal
+	$(PYTHON) tests/test_examples.py --exe build/library-host/xcal
+	$(PYTHON) examples/borwein.py --exe build/library-host/xcal --csv build/borwein.csv
+	$(PYTHON) tests/test_borwein.py --exe build/library-host/xcal --csv build/borwein.csv
 
 verify:
 	$(PYTHON) tools/check_calculus.py

@@ -1,4 +1,6 @@
-import json, subprocess as sp, re
+import json
+import re
+import subprocess as sp
 from fractions import Fraction as F
 
 

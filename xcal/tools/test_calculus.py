@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import flint
 import sympy as sp
+from tools.target_status import target_exit
 from tools.oracles.highprec import (
     Work,
     X,
@@ -167,7 +168,12 @@ def main():
     command = ([str(args.runner.resolve())] if args.runner else []) + [str(args.exe.resolve())]
     command += args.runner_arg
     precision_list = [int(n) for n in args.bits.split(",")]
-    source_names = ["CMakeLists.txt", "examples/calculus_command.c", "tools/test_calculus.py"]
+    source_names = [
+        "CMakeLists.txt",
+        "examples/calculus_command.c",
+        "tools/test_calculus.py",
+        "tools/target_status.py",
+    ]
     source_names += [
         p.relative_to(ROOT).as_posix()
         for directory in ("src", "include")
@@ -233,7 +239,8 @@ def main():
                 seconds=time.monotonic() - started,
             )
         )
-        save()
+        if len(records) % 32 == 0:
+            save()
         print("CALCULUS_PASS", bits, " ".join(parameters), flush=True)
         return value
 
@@ -272,10 +279,19 @@ def main():
                 check(argv, bounds(value), bits, accuracy=accuracy)
             for x, expected in [("1e-100", 1), ("-1e-100", -1)]:
                 check(["differentiate", "abs(x)", x], bounds(flint.arb(expected)), bits, order=1)
-            check(["differentiate", "log(x)", "1e-100"], bounds(1 / tiny),
-                  bits, order=1, accuracy="relative")
-            check(["eval", "1/(x-1)", "1." + "0"*79 + "1"],
-                  bounds(flint.arb("1e80")), bits, accuracy="relative")
+            check(
+                ["differentiate", "log(x)", "1e-100"],
+                bounds(1 / tiny),
+                bits,
+                order=1,
+                accuracy="relative",
+            )
+            check(
+                ["eval", "1/(x-1)", "1." + "0" * 79 + "1"],
+                bounds(flint.arb("1e80")),
+                bits,
+                accuracy="relative",
+            )
             # Keep the trigonometric substitution independent of any public
             # integrand. Include a nonmonotone change of variable.
             for expression, a, b in [
@@ -288,32 +304,32 @@ def main():
                     value = b0.sin().exp() - a0.sin().exp()
                 elif "/" in expression:
                     k = flint.arb(3).sqrt()
-                    value = ((2*a0.cos()/k).atan() - (2*b0.cos()/k).atan())/(2*k)
+                    value = ((2 * a0.cos() / k).atan() - (2 * b0.cos() / k).atan()) / (2 * k)
                 else:
-                    value = (a0.cos()**5-b0.cos()**5)/5
+                    value = (a0.cos() ** 5 - b0.cos() ** 5) / 5
                 check(["integrate", expression, a, b], bounds(value), bits, accuracy="both")
         with flint.ctx.workprec(bits + 400):
             # Direct complex-ball integration at the actual decimal endpoints.
             # For each sliver the shift exceeds 2^-bits, so treating a+b
             # as exactly pi would fail containment.
             a = flint.arb("0.25")
-            for sign in (-1,1):
-                stop = flint.arb.pi() - a + sign * flint.arb(2)**(-(bits*3//4))
-                b = stop.str(bits//3+60, radius=False)
-                f = lambda z, analytic: (2*z+3)*z.sin()/(3+4*z.cos()**2)
+            for sign in (-1, 1):
+                stop = flint.arb.pi() - a + sign * flint.arb(2) ** (-(bits * 3 // 4))
+                b = stop.str(bits // 3 + 60, radius=False)
+                f = lambda z, analytic: (2 * z + 3) * z.sin() / (3 + 4 * z.cos() ** 2)
                 ref = flint.acb.integral(f, a, flint.arb(b), use_heap=True)
-                assert ref.imag.contains(0) and ref.real.rel_accuracy_bits()>bits+100
+                assert ref.imag.contains(0) and ref.real.rel_accuracy_bits() > bits + 100
                 params = ["integrate", "(2*x+3)*sin(x)/(3+4*cos(x)^2)", "0.25", b]
                 result = check(params, bounds(ref.real), bits, accuracy="both")
                 assert result["panels"] == 0
             if bits == 128:
                 # These look similar but neither permits affine reflection.
                 for expression, integrand in [
-                    ("sin(x)/(1+x*x+cos(x)^2)", lambda z, _: z.sin()/(1+z*z+z.cos()**2)),
-                    ("x*sin(x)/(2+cos(x))", lambda z, _: z*z.sin()/(2+z.cos())),
+                    ("sin(x)/(1+x*x+cos(x)^2)", lambda z, _: z.sin() / (1 + z * z + z.cos() ** 2)),
+                    ("x*sin(x)/(2+cos(x))", lambda z, _: z * z.sin() / (2 + z.cos())),
                 ]:
                     ref = flint.acb.integral(integrand, 0, flint.arb("3.14"), use_heap=True)
-                    assert ref.imag.contains(0) and ref.real.rel_accuracy_bits() > bits+100
+                    assert ref.imag.contains(0) and ref.real.rel_accuracy_bits() > bits + 100
                     check(["integrate", expression, "0", "3.14"], bounds(ref.real), bits)
             # Independent incomplete-gamma reference for the high-degree
             # family; no reference value enters the target executable.
@@ -322,7 +338,9 @@ def main():
                 reference = flint.arb(end).gamma_lower(shape)
                 check(
                     ["integrate", f"x^{degree}*exp(-x)", "0", str(end)],
-                    bounds(reference), bits, accuracy="relative",
+                    bounds(reference),
+                    bits,
+                    accuracy="relative",
                 )
             for expression, a, b in FINITE:
                 if expression == "abs(x)":
@@ -409,26 +427,28 @@ def main():
                 ]
                 for expression, a, b, value in tails:
                     check(["integrate", expression, a, b], bounds(value), bits)
-    for argv in [
+    invalid_options = [
         ["eval", "x", "1", "64", "--relative", "--both"],
         ["eval", "x", "1", "64", "--estimate", "--certified"],
         ["differentiate", "x", "1", "64", "--estimate"],
-    ]:
-        process = subprocess.run([*command,*argv], capture_output=True, text=True, timeout=args.timeout)
-        assert process.returncode != 0 and not process.stdout.strip() and process.stderr
-        records.append(dict(arguments=argv, rejected=True, stderr=process.stderr,
-                            returncode=process.returncode))
-    for parameters in NEGATIVE:
+    ]
+    for argv in invalid_options + [params + ["64"] for params in NEGATIVE]:
         process = subprocess.run(
-            [*command, *parameters, "64"], capture_output=True, text=True, timeout=args.timeout
+            [*command, *argv], capture_output=True, text=True, timeout=args.timeout
         )
-        assert process.returncode != 0 and not process.stdout.strip(), (
-            parameters,
+        expected = 2 if argv in invalid_options or argv[1] in ("unknown(x)", "x+") else 4
+        status = target_exit(process.returncode, process.stderr, args.runner)
+        assert process.returncode != 0 and status == expected, (argv, process.stderr)
+        assert not process.stdout.strip() and process.stderr, (
+            argv,
+            process.returncode,
             process.stdout,
             process.stderr,
         )
-        records.append(dict(arguments=[*parameters, "64"], rejected=True, stderr=process.stderr, returncode=process.returncode))
-        save()
+        records.append(
+            dict(arguments=argv, rejected=True, stderr=process.stderr, returncode=status)
+        )
+    save()
     # Printed estimates must preserve the requested number of digits too.
     process = subprocess.run(
         [*command, "eval", "pi", "0", "128", "--estimate"],

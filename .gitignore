@@ -7,3 +7,8 @@ __pycache__/
 /xcal/integrations/mycpu/project/project/
 /xcal/integrations/mycpu/build/
 /xcal/results/replay/
+# Personal correspondence, rehearsal notes and local packaging.
+/private/
+/docs/INSTRUCTOR_EMAIL_DRAFT.md
+/docs/DEMO_AND_DEFENSE.md
+/xcal/results/release/

@@ -37,9 +37,21 @@ target_compile_options(xcal_math PRIVATE -include ${MUSL}/adapter/rename.h -fno-
 # The same installed archive contains both binary64 and arbitrary-precision
 # calculus. Static linking only extracts the operations used by the caller.
 include(cmake/libbf.cmake)
-set(XCAL_MP_SOURCES src/calculus/xc_mp.c src/calculus/xc_expression.c src/calculus/xc_interval.c src/calculus/xc_point.c
-                    src/calculus/xc_taylor.c src/calculus/xc_enclosure.c src/calculus/xc_special_interval.c
-                    src/calculus/xc_tail.c src/calculus/xc_gauss.c src/calculus/xc_analytic.c src/calculus/xc_elementary.c src/calculus/xc_fixed.c)
+set(XCAL_MP_SOURCES
+  src/calculus/xc_mp.c
+  src/calculus/xc_expression.c
+  src/calculus/xc_interval.c
+  src/calculus/xc_point.c
+  src/calculus/xc_taylor.c
+  src/calculus/xc_enclosure.c
+  src/calculus/xc_special_interval.c
+  src/calculus/xc_tail.c
+  src/calculus/xc_trig_integral.c
+  src/calculus/xc_gauss.c
+  src/calculus/xc_analytic.c
+  src/calculus/xc_elementary.c
+  src/calculus/xc_fixed.c
+)
 set_source_files_properties(${XCAL_MP_SOURCES} src/reduction/xc_mp_acc.c PROPERTIES
                            COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
 add_library(xcal_mp OBJECT ${CMAKE_CURRENT_BINARY_DIR}/libbf_portable.c
@@ -129,24 +141,22 @@ if(XCAL_BUILD_MP_EXAMPLES)
 endif()
 if(XCAL_BUILD_TESTS)
   enable_testing()
-  xcal_add_program(test-calculus-contract tests/test_calculus_contract.c)
-  xcal_add_program(test-enclosure-contract tests/test_enclosure_contract.c)
-  xcal_add_program(test-point-contract tests/test_point_contract.c)
-  xcal_add_program(test-elementary-contract tests/test_elementary_contract.c)
-  xcal_add_program(test-certified-contract tests/test_certified.c)
+  function(xcal_add_contract name source)
+    xcal_add_program(test-${name}-contract tests/${source})
+    if(NOT CMAKE_CROSSCOMPILING)
+      add_test(NAME ${name}-contract COMMAND test-${name}-contract)
+      set_tests_properties(${name}-contract PROPERTIES TIMEOUT 300)
+    endif()
+  endfunction()
+
+  xcal_add_contract(calculus test_calculus_contract.c)
+  xcal_add_contract(enclosure test_enclosure_contract.c)
+  xcal_add_contract(point test_point_contract.c)
+  xcal_add_contract(elementary test_elementary_contract.c)
+  xcal_add_contract(certified test_certified.c)
+  xcal_add_contract(review test_review_contract.c)
   target_compile_options(test-certified-contract PRIVATE -UNDEBUG)
-  xcal_add_program(test-review-contract tests/test_review_contract.c)
   target_include_directories(test-elementary-contract PRIVATE src/internal)
-  if(NOT CMAKE_CROSSCOMPILING)
-    add_test(NAME calculus-contract COMMAND test-calculus-contract)
-    add_test(NAME enclosure-contract COMMAND test-enclosure-contract)
-    add_test(NAME point-contract COMMAND test-point-contract)
-    add_test(NAME elementary-contract COMMAND test-elementary-contract)
-    add_test(NAME certified-contract COMMAND test-certified-contract)
-    add_test(NAME review-contract COMMAND test-review-contract)
-    set_tests_properties(review-contract calculus-contract enclosure-contract point-contract elementary-contract certified-contract
-                         PROPERTIES TIMEOUT 300)
-  endif()
 endif()
 
 include(GNUInstallDirs)

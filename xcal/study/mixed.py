@@ -1,6 +1,12 @@
+from controls import read_control
 from fractions import Fraction as F
+from textwrap import indent
 from pathlib import Path
-import sys, os, json, subprocess as sp, zipfile
+import json
+import os
+import random
+import subprocess as sp
+import sys
 
 here = Path(__file__).resolve().parent
 d = here.parent / "build/candidate/mixed"
@@ -14,6 +20,21 @@ expr = [
     "exp(sin(x))/(1+100*(x-0.375)^2)",
     "1/(2+x+sin(4*x))",
 ]
+
+
+# Freeze the eight extra cases before timing. Use integer coefficients so
+# parsing and binary conversion introduce no extra input uncertainty.
+rng = random.Random(20261213)
+coeff = [(rng.randrange(3, 15), rng.randrange(2, 10)) for j in range(8)]
+for j, (u, v) in enumerate(coeff):
+    expr.append(
+        [
+            f"cos({u}*x+sin({v}*x*x))/(2+x*x)",
+            f"exp(sin({u}*x)-x*x/{v})",
+            f"log(2+cos({v}*x))/({u}+x*x)",
+            f"1/({u}+x*x+sin({v}*x))",
+        ][j % 4]
+    )
 
 
 def formula(t, i, analytic=True):
@@ -44,7 +65,6 @@ def formula(t, i, analytic=True):
 
 
 def refs():
-    import flint
     from flint import acb, ctx
 
     ctx.prec = 720
@@ -63,34 +83,43 @@ def valid(val, b, i):
     return l <= a <= c <= h and (h - l) * (2**b) <= min(abs(l), abs(h))
 
 
-# Freeze the eight extra cases before timing. Use integer coefficients so
-# parsing and binary conversion introduce no extra input uncertainty.
-import random
-
-rng = random.Random(20261213)
-coeff = [(rng.randrange(3, 15), rng.randrange(2, 10)) for j in range(8)]
-for j, (u, v) in enumerate(coeff):
-    expr.append(
-        [
-            f"cos({u}*x+sin({v}*x*x))/(2+x*x)",
-            f"exp(sin({u}*x)-x*x/{v})",
-            f"log(2+cos({v}*x))/({u}+x*x)",
-            f"1/({u}+x*x+sin({v}*x))",
-        ][j % 4]
-    )
+# Each template receives the same (u, v) as the expression and reference above.
+CALLBACKS = (
+    """acb_sqr(a, x, p);
+acb_mul_ui(b, a, {v}, p);
+acb_sin(b, b, p);
+acb_add_ui(a, a, 2, p);
+acb_addmul_ui(b, x, {u}, p);
+acb_cos(b, b, p);
+acb_div(y, b, a, p);""",
+    """acb_mul_ui(a, x, {u}, p);
+acb_sin(a, a, p);
+acb_sqr(b, x, p);
+acb_div_ui(b, b, {v}, p);
+acb_sub(a, a, b, p);
+acb_exp(y, a, p);""",
+    """acb_mul_ui(a, x, {v}, p);
+acb_cos(a, a, p);
+acb_add_ui(a, a, 2, p);
+acb_log_analytic(a, a, order != 0, p);
+acb_sqr(b, x, p);
+acb_add_ui(b, b, {u}, p);
+acb_div(y, a, b, p);""",
+    """acb_mul_ui(a, x, {v}, p);
+acb_sin(a, a, p);
+acb_add_ui(a, a, {u}, p);
+acb_sqr(b, x, p);
+acb_add(a, a, b, p);
+acb_inv(y, a, p);""",
+)
 
 
 def callbacks():
-    c = (here / "opaque.h").read_text().split("#undef START")[0]
+    header = (here / "opaque.h").read_text().split("#undef START")[0]
     for j, (u, v) in enumerate(coeff):
-        body = [
-            f"acb_sqr(a,x,p);acb_mul_ui(b,a,{v},p);acb_sin(b,b,p);acb_add_ui(a,a,2,p);acb_addmul_ui(b,x,{u},p);acb_cos(b,b,p);acb_div(y,b,a,p);",
-            f"acb_mul_ui(a,x,{u},p);acb_sin(a,a,p);acb_sqr(b,x,p);acb_div_ui(b,b,{v},p);acb_sub(a,a,b,p);acb_exp(y,a,p);",
-            f"acb_mul_ui(a,x,{v},p);acb_cos(a,a,p);acb_add_ui(a,a,2,p);acb_log_analytic(a,a,order!=0,p);acb_sqr(b,x,p);acb_add_ui(b,b,{u},p);acb_div(y,a,b,p);",
-            f"acb_mul_ui(a,x,{v},p);acb_sin(a,a,p);acb_add_ui(a,a,{u},p);acb_sqr(b,x,p);acb_add(a,a,b,p);acb_inv(y,a,p);",
-        ][j % 4]
-        c += "START(%d)\n    %s\nEND\n" % (8 + j, body)
-    (d / "public_flint_callbacks.h").write_text(c + "#undef START\n#undef END\n")
+        body = CALLBACKS[j % len(CALLBACKS)].format(u=u, v=v)
+        header += f"START({8 + j})\n{indent(body, '    ')}\nEND\n"
+    (d / "public_flint_callbacks.h").write_text(header + "#undef START\n#undef END\n")
 
 
 def build(prefix):
@@ -177,10 +206,7 @@ def build(prefix):
                 / "libxcal.a"
             )
             if mode == "o":
-                with zipfile.ZipFile("results/release/calculus.zip") as z:
-                    lib.write_bytes(
-                        z.read("build/final/library-rv32emu-software/libxcal.a")
-                    )
+                lib.write_bytes(read_control("rv32im.a"))
             cmd += ["-Iinclude", "-Isrc/internal", "-Ivendor/libbf-2025-06-03", lib]
         sp.run(cmd + ["-lm", "-o", out], check=True)
         sz = (

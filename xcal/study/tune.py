@@ -4,7 +4,9 @@ from mixed import d, valid, expr
 from area import sha
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-import subprocess as sp, sys, json
+import json
+import subprocess as sp
+import sys
 
 
 def test(k):

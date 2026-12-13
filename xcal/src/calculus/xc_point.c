@@ -300,9 +300,8 @@ static int ball_elementary(ball *out, const ball *a, const ball *b, int operatio
     if (!status && b)
         status = xc_ball_export(&right, b, p);
     if (!status)
-        status = operation == EX_ERF ? xi_erf(&result, &left, p)
-                 : operation == EX_XLOG_POWER
-                     ? xi_xlog_power(&result, &left, &right, p)
+        status = operation == EX_ERF          ? xi_erf(&result, &left, p)
+                 : operation == EX_XLOG_POWER ? xi_xlog_power(&result, &left, &right, p)
                  : operation == EX_EXP_MOMENT
                      ? xi_exp_moment(&result, &left, &right, p)
                      : xc_interval_operation(&result, &left, b ? &right : NULL, operation, p);

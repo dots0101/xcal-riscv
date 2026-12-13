@@ -1,5 +1,11 @@
+from controls import public_control, read_control
 from pathlib import Path
-import os, sys, zipfile, json, subprocess as sp, re, struct
+import json
+import os
+import re
+import struct
+import subprocess as sp
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction as F
 
@@ -7,14 +13,9 @@ d = Path("build/candidate/mpfr").resolve()
 d.mkdir(exist_ok=True, parents=True)
 calc = Path(sys.argv[1]).resolve()
 prefix = Path(sys.argv[2]).resolve()
-z = zipfile.ZipFile("results/release/performance.zip")
-ref = json.loads(z.read("build/final/public-iss/results.json"))["references"]
-header = (
-    z.read("build/final/public-t4/software/public_cases.h")
-    .decode()
-    .split("    {0, 0,")[0]
-    + "};\n"
-)
+
+ref = public_control()["references"]
+header = read_control("public_cases.h").decode().split("    {0, 0,")[0] + "};\n"
 assert header.count(", NULL") == 54
 (d / "short.h").write_text(header)
 
@@ -126,8 +127,6 @@ def task(pair):
 
 
 with ThreadPoolExecutor(6) as ex:
-    rows = list(
-        ex.map(task, [(i, b, m) for m in modes for b in [128, 512] for i in range(54)])
-    )
+    rows = list(ex.map(task, [(i, b, m) for m in modes for b in [128, 512] for i in range(54)]))
 (d / "results.json").write_text(json.dumps(rows, indent=1))
 print("PASS", len(rows), sum(r is not None for r in rows))

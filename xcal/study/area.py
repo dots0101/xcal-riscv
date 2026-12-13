@@ -1,7 +1,13 @@
-"""Matched T4 area controls. Use the emitted T4 from the baseline hardware archive."""
+"""Matched T4 area controls. Use the two pinned T4 netlists."""
 
 from pathlib import Path
-import os, sys, json, hashlib, zipfile, subprocess as sp, concurrent.futures as cf
+from controls import read_control
+import concurrent.futures as cf
+import hashlib
+import json
+import os
+import subprocess as sp
+import sys
 
 here = Path(__file__).resolve().parent
 root = here.parent
@@ -9,13 +15,8 @@ out = root / "build/controls"
 
 
 def source(name):
-    with zipfile.ZipFile(root / "results/release/hardware.zip") as z:
-        variant = "software" if name == "software" else "xacc"
-        src = (
-            z.read("build/mycpu/final/" + variant + "/XcalCore.sv")
-            .decode()
-            .replace("\r", "")
-        )
+    variant = "software" if name == "software" else "xacc"
+    src = read_control(variant + ".sv").decode().replace("\r", "")
     if name == "software":
         return src
     st = src.index("module xc_acc_unit #")

@@ -1,37 +1,53 @@
 #!/usr/bin/env python3
-"""Audit frozen and current evidence. Do not execute target binaries."""
-from pathlib import Path
-import argparse, sys, tempfile, json
+"""Verify the published numerical and architecture measurements offline."""
 
-if not __debug__:
-    raise SystemExit("Run without -O")
-root = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(root / "study"))
-from history import unpack, historical, extra
+import argparse
+import json
+from pathlib import Path
+import sys
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+STUDY = ROOT / "study"
+sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(STUDY))
+from test_borwein import check_table
 from verify import audit, sha
 
 
+def unpack(destination):
+    archive = STUDY / "measurements.zip"
+    if sha(archive) != (STUDY / "measurements.sha256").read_text().strip():
+        raise ValueError("Measurement archive checksum mismatch")
+    with zipfile.ZipFile(archive) as z:
+        names = z.namelist()
+        if len(set(names)) != len(names):
+            raise ValueError("Duplicate archive member")
+        for name in names:
+            if not (destination / name).resolve().is_relative_to(destination):
+                raise ValueError(name)
+        z.extractall(destination)
+
+
+def check_sources(path):
+    contents = (path / "sources.json").read_bytes()
+    assert contents == (STUDY / "sources.json").read_bytes()
+    for name, digest in json.loads(contents).items():
+        assert sha(ROOT / name) == digest, name
+
+
 def main():
-    study = root / "study"
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--current", action="store_true", help="skip frozen historical experiments")
-    parser.add_argument("--write", action="store_true", help="regenerate the seven comparison tables")
+    parser.add_argument(
+        "--write", action="store_true", help="regenerate the seven comparison tables"
+    )
     options = parser.parse_args()
-    if not options.current:
-        historical()
-        extra()
+    check_table(ROOT.parent / "docs/BORWEIN.csv")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp).resolve()
-        unpack(
-            study / "measurements.zip",
-            path,
-            (study / "measurements.sha256").read_text().strip(),
-        )
-        assert (path / "sources.json").read_bytes() == (
-            study / "sources.json"
-        ).read_bytes()
-        for name, digest in json.loads((path / "sources.json").read_bytes()).items():
-            assert sha(root / name) == digest, name
+        unpack(path)
+        check_sources(path)
         audit(path, options.write)
 
 

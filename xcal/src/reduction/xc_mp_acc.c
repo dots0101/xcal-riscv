@@ -168,7 +168,7 @@ static void product_square(uint32_t *r, const uint32_t *a, unsigned n) {
 #endif
 
 static void product_core(uint32_t *result, const uint32_t *a, uint32_t an, const uint32_t *b,
-                       uint32_t bn) {
+                         uint32_t bn) {
 #if defined(XCAL_DOT_NATIVE) && XCAL_DOT_NATIVE
     unsigned chunk_threshold =
         a == b && an == bn ? XCAL_MP_ACC_SQUARE_CHUNKS : XCAL_MP_ACC_PRODUCT_CHUNKS;
@@ -219,20 +219,23 @@ static void add_row(uint32_t *r, uint32_t x, const uint32_t *v, unsigned n) {
     }
 }
 
-void xc_mp_acc_product(uint32_t *r, const uint32_t *a, uint32_t an,
-                       const uint32_t *b, uint32_t bn) {
+void xc_mp_acc_product(uint32_t *r, const uint32_t *a, uint32_t an, const uint32_t *b,
+                       uint32_t bn) {
     unsigned al = an > XC_MP_ACC_MAX_WORDS ? XC_MP_ACC_MAX_WORDS : an;
     unsigned bl = bn > XC_MP_ACC_MAX_WORDS ? XC_MP_ACC_MAX_WORDS : bn;
     product_core(r, a, al, b, bl);
-    for (unsigned k = al + bl; k < an + bn; ++k) r[k] = 0;
+    for (unsigned k = al + bl; k < an + bn; ++k)
+        r[k] = 0;
     // A*B = Al*Bl + (Ah*B << 32al) + (Bh*Al << 32bl).
-    for (unsigned i = al; i < an; ++i) add_row(r+i, a[i], b, bn);
-    for (unsigned j = bl; j < bn; ++j) add_row(r+j, b[j], a, al);
+    for (unsigned i = al; i < an; ++i)
+        add_row(r + i, a[i], b, bn);
+    for (unsigned j = bl; j < bn; ++j)
+        add_row(r + j, b[j], a, al);
 }
 
 #else
-void xc_mp_acc_product(uint32_t *r, const uint32_t *a, uint32_t an,
-                       const uint32_t *b, uint32_t bn) {
+void xc_mp_acc_product(uint32_t *r, const uint32_t *a, uint32_t an, const uint32_t *b,
+                       uint32_t bn) {
     product_core(r, a, an, b, bn);
 }
 #endif
